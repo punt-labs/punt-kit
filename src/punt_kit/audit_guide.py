@@ -189,10 +189,11 @@ class GuideAudit:
 
     @staticmethod
     def _has_grant(tool: str, rules: list[str]) -> bool:
-        server = "mic" if tool == "vox" else tool
+        binary = _CLI_NAMES.get(tool, tool)
+        server = "mic" if tool == "vox" else binary
         variant = re.escape(tool)
         return any(
-            (tool != "punt" and rule.startswith((f"Bash({tool}:", f"Bash({tool} ")))
+            (tool != "punt" and rule.startswith((f"Bash({binary}:", f"Bash({binary} ")))
             or rule.startswith((f"Skill({tool}:", f"mcp__{server}__"))
             or re.match(rf"mcp__plugin_{variant}_.+?__", rule) is not None
             for rule in rules

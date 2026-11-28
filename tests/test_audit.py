@@ -178,6 +178,22 @@ def test_guide_audit_recognizes_beadle_email_installation(
     ).findings()
 
 
+def test_guide_audit_rejects_native_beadle_grant_under_opt_out(tmp_path: Path) -> None:
+    beadle = tmp_path / ".punt-labs/beadle"
+    beadle.mkdir(parents=True)
+    (beadle / "opt-out").touch()
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_text(
+        json.dumps({"permissions": {"allow": ["mcp__beadle-email__*"]}})
+    )
+
+    assert any(
+        verdict == FAIL and "opt-out conflicts" in detail
+        for verdict, _, detail in GuideAudit(detect(tmp_path)).findings()
+    )
+
+
 def test_audit_fix_creates_markdownlint(tmp_path: Path) -> None:
     """--fix creates missing markdownlint config files."""
     _make_compliant_python(tmp_path)
