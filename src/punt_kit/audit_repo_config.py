@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
-from punt_kit.audit_guide import PuntGuideAudit
+from punt_kit.audit_guide import GuideAudit
 from punt_kit.audit_layout import LayoutAudit
 from punt_kit.audit_permissions import PermissionsAudit
 
@@ -37,7 +37,7 @@ class RepoConfigAudit:
     def checks(self) -> tuple[Callable[[], list[Finding]], ...]:
         """Return each audit separately so one unreadable file fails only its own."""
         return (
-            PuntGuideAudit(self._info).findings,
+            GuideAudit(self._info).findings,
             PermissionsAudit(self._info).findings,
             LayoutAudit(self._info).findings,
         )

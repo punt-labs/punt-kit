@@ -156,6 +156,7 @@ application = [
     "punt_kit.audit_layout",
     "punt_kit.audit_permissions",
     "punt_kit.enablement",
+    "punt_kit.enablement_paths",
     "punt_kit.status",
     "punt_kit.release",
     "punt_kit.phases",

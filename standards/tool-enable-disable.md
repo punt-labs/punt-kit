@@ -1,6 +1,6 @@
 # Tool Enable/Disable Standard
 
-**Introduced:** 2026-07-19 · **Updated:** 2026-11-27
+**Introduced:** 2026-07-19 · **Updated:** 2026-11-28
 
 How a tool turns its CLAUDE.md guidance composition on and off in a repo: one
 bare `@`-import line in the repo's `CLAUDE.md` (or, for one person,
@@ -871,6 +871,10 @@ marker written by `/<tool> enable` is identical to one written by
 `<tool> enable`, and either verb's `disable` removes it. Neither surface runs
 git — the marker is a working-tree change the user commits via a PR like any
 other, so enablement lands through review, not through a tool's side effect.
+
+Punt itself is a CLI-backed plugin and ships no MCP tools. Its
+`/punt:enable` and `/punt:disable` commands call the CLI instead; the
+same marker and scope contract applies.
 
 An MCP enable/disable tool takes an `action` argument constrained to
 `"enable" | "disable"` — **not** an `enabled: bool` — and a `scope` argument

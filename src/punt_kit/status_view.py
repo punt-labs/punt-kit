@@ -37,4 +37,5 @@ class StatusView:
             rows.append("Plugin:       yes")
         if info.is_mcp_server:
             rows.append("MCP server:   yes")
+        rows.append(f"Enablement:   {info.enablement.describe()}")
         return "\n".join(rows)

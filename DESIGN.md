@@ -2739,3 +2739,23 @@ off by hand.
   hooks gate with a file test; an empty file needs neither.
 - *Pin guide bytes by version stamp.* Still rewrites on every pin bump; an
   explicit refresh makes the upgrade one reviewable diff.
+
+## DES-047: Punt Adopts Scoped Enablement Through Its Existing CLI
+
+**Date:** 2026-11-28
+
+**Decision.** Punt ships the personal default immediately, matching the ethos,
+lux and vox rollouts, rather than staging the default change across two releases
+as described in TED-32. Existing project markers, guides, imports and grants stay
+where they are. A shared change must explicitly pass `--scope project`. In a
+checkout without the personal ignore baseline, punt provisions Git's local
+`info/exclude` and verifies the targets are ignored and untracked.
+Refusing personal enablement when the baseline is missing would make it
+unusable in otherwise valid checkouts; vox's local excludes showed that
+refusal is unnecessary.
+
+**TED-35 exception.** Punt's plugin is CLI-backed and ships no MCP tools (see the
+[permissions standard](standards/permissions.md)). `/punt:enable` and
+`/punt:disable` call the CLI, which calls the same library implementation; a
+dedicated MCP server would add another runtime without adding an enablement
+capability.
