@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -167,6 +168,26 @@ def test_status_json() -> None:
     assert "punt_kit_version" in data
     assert "language" in data
     assert "project_type" in data
+
+
+def test_status_uses_explicit_nested_project_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    nested = tmp_path / "nested"
+    marker = nested / ".punt-labs/punt/enabled"
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+
+    result = runner.invoke(app, ["--json", "status", str(nested)])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["enablement"]["deciding_file"] == (
+        ".punt-labs/punt/enabled"
+    )
+    monkeypatch.chdir(nested)
+    default = runner.invoke(app, ["--json", "status"])
+    assert default.exit_code == 0, default.output
+    assert json.loads(default.output)["enablement"]["deciding_file"] is None
 
 
 # --- seed ---
