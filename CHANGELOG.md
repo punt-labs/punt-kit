@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `punt enable` and `punt disable` now default to personal scope, matching
+  ethos, lux and vox rather than staging the default across two releases.
+  Use `--scope project` for team changes; existing shared activation stays in
+  place. Add explicit guide refresh, project opt-out, effective status,
+  CLI-backed slash commands and a fleet-wide enablement audit (DES-047).
+
 - The tool enable/disable standard now has two scopes. `enable --scope project`
   writes the committed marker, guide, `CLAUDE.md` import and
   `.claude/settings.json` grants; the default `--scope local` writes only

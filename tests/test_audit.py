@@ -11,6 +11,7 @@ import pytest
 
 from punt_kit import audit
 from punt_kit.audit import run_audit
+from punt_kit.audit_guide import GuideAudit
 from punt_kit.audit_report import AuditOptions
 from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.detect import detect
@@ -135,6 +136,46 @@ def test_audit_fails_the_linear_guide_check_when_claude_md_omits_the_import(
     out = capsys.readouterr().out
     assert f"✗ {_GUIDE_LABEL}" in out
     assert "does not import @.punt-labs/punt/CLAUDE.md" in out
+
+
+def test_guide_audit_checks_both_scopes_and_non_punt_tools(tmp_path: Path) -> None:
+    shared = tmp_path / ".punt-labs/fake-tool"
+    personal = tmp_path / ".punt-labs/local/fake-tool"
+    personal.mkdir(parents=True)
+    shared.mkdir()
+    (shared / "opt-out").touch()
+    (shared / "enabled").touch()
+    (personal / "enabled").touch()
+    (personal / "CLAUDE.md").touch()
+    line = "@.punt-labs/fake-tool/CLAUDE.md"
+    (tmp_path / "CLAUDE.md").write_text(f"{line}\n{line}\n")
+    failures = [
+        detail
+        for verdict, _, detail in GuideAudit(detect(tmp_path)).findings()
+        if verdict == FAIL
+    ]
+    assert any("Duplicate" in detail for detail in failures)
+    assert any("Missing .punt-labs/fake-tool/" in detail for detail in failures)
+    assert any("opt-out conflicts" in detail for detail in failures)
+    assert any("not installed on PATH" in detail for detail in failures)
+    assert any("CLAUDE.local.md does not import" in detail for detail in failures)
+
+
+def test_guide_audit_recognizes_beadle_email_installation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guide = tmp_path / ".punt-labs/beadle"
+    guide.mkdir(parents=True)
+    (guide / "enabled").touch()
+    (guide / "CLAUDE.md").touch()
+    (tmp_path / "CLAUDE.md").write_text("@.punt-labs/beadle/CLAUDE.md\n")
+    binary = tmp_path / "beadle-email"
+    binary.touch(mode=0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    assert (PASS, "beadle project guide", ".punt-labs/beadle/CLAUDE.md") in GuideAudit(
+        detect(tmp_path)
+    ).findings()
 
 
 def test_audit_fix_creates_markdownlint(tmp_path: Path) -> None:

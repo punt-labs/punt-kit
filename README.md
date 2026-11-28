@@ -87,17 +87,25 @@ Each command that takes `[path]` runs on the current directory when the path is 
 | `punt repo init [path]` | Set up a Punt Labs project: CI workflows, linter config, `CLAUDE.md`, and Claude Code permissions. `--language` overrides the detected language |
 | `punt repo audit [path]` | Check the project against the standards. Read-only unless you pass `--fix` |
 | `punt repo audit --fix [path]` | Also create missing files that need no judgment: markdownlint config, `py.typed`, and `CHANGELOG.md` |
-| `punt enable [path]` | Enable punt in the repo: deposit its guide, add the `@.punt-labs/punt/CLAUDE.md` import, and allow `Skill(punt:*)`, with `ask` rules for `/punt:auto`, `/punt:reconcile` and `/punt:issue-review` |
-| `punt disable [path]` | Remove punt's import, `enabled` marker and permission rules. The guide stays in place, dormant |
+| `punt enable [path]` | Enable punt for this checkout; pass `--scope project` to enable it for the team. Use `--refresh` to update the pinned guide |
+| `punt disable [path]` | Disable punt for this checkout; pass `--scope project` to remove shared activation. The deposited guide stays on disk |
 | `punt repo seed <target> [path]` | Write or update the punt-managed sections of a project file. Targets: `makefile` (Python projects only) and `settings` (`.claude/settings.json`). `--dry-run` shows the changes without writing them |
 | `punt release run [version]` | Run the 11-phase release, from preflight checks through PyPI publishing to updates in sibling repositories. Supports `--resume-from <phase>`, `--dry-run`, and `--path` |
 | `punt repo scan-pii [path]` | Scan tracked files for personal information (email addresses, home directory paths, `.local` hostnames). `--staged` scans only staged files, for use in a pre-commit hook |
 | `punt doctor` | Check the installation (Python, uv, ruff, mypy, pyright) |
-| `punt status [path]` | Show the detected language and project type, and whether the project is a plugin or MCP server |
+| `punt status [path]` | Show the detected project type and punt's effective enablement, including which marker decided it |
 | `punt version` | Print the installed punt-kit version |
 | `punt install` | Register or refresh the marketplace and install the plugin for the current user without changing this checkout |
 
-Work is tracked in Linear. `punt enable` deposits the workflow guide that tells agents how.
+Work is tracked in Linear. `punt enable` deposits the workflow guide and grants
+`Skill(punt:*)`. Personal enablement is ignored by Git and adds local Git exclude
+rules if needed. A personal disable of shared enablement leaves the shared guide
+and grants in place; `punt status` distinguishes that case.
+
+Use `punt disable --scope project --opt-out` to keep punt off for everyone.
+`punt enable --scope project --clear-opt-out` explicitly lifts that decision.
+In Claude Code, `/punt:enable [local|project]` and
+`/punt:disable [local|project]` call the same CLI with the same scope defaults.
 
 ### Global Flags
 

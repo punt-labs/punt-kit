@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Annotated, Self
 
 import typer
 
@@ -18,11 +18,17 @@ from punt_kit.cli_output import (
 )
 from punt_kit.cli_release import release_app
 from punt_kit.cli_repo import repo_app
+from punt_kit.enablement import PuntEnablement
+from punt_kit.enablement_paths import Scope
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.status_view import StatusView
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_kit.enablement import EnablementReport
+
+ScopeOption = Annotated[Scope, typer.Option(help="Local checkout or shared project.")]
 
 
 class PuntCli:
@@ -61,14 +67,18 @@ class PuntCli:
         """punt: standards, scaffolding, and compliance tooling."""
         OutputGroup.show_help(ctx, self._output)
 
-    def _toggle(self, output: Output, path: str, *, on: bool) -> None:
-        from punt_kit.enablement import PuntEnablement
-
-        root = output.project_path(path)
+    def _toggle(
+        self,
+        output: Output,
+        path: str,
+        scope: Scope,
+        operation: Callable[[PuntEnablement], EnablementReport],
+        state: str,
+    ) -> None:
+        directory = output.project_path(path)
         with output.engine_output():
-            punt = PuntEnablement(root)
-            report = punt.enable() if on else punt.disable()
-        self._report_toggle(output, report, "enabled" if on else "disabled")
+            report = operation(PuntEnablement.for_directory(directory, scope, path))
+        self._report_toggle(output, report, state)
 
     @staticmethod
     def _report_toggle(output: Output, report: EnablementReport, state: str) -> None:
@@ -81,17 +91,40 @@ class PuntCli:
         self,
         ctx: typer.Context,
         path: ProjectPath = ".",
+        scope: ScopeOption = Scope.LOCAL,
+        refresh: Annotated[
+            bool, typer.Option(help="Refresh the pinned guide.")
+        ] = False,
+        clear_opt_out: Annotated[
+            bool, typer.Option(help="Lift a project opt-out.")
+        ] = False,
     ) -> None:
         """Enable punt in this repo: guide, marker, import line, Skill rules."""
-        self._toggle(self._output.from_context(ctx), path, on=True)
+        self._toggle(
+            self._output.from_context(ctx),
+            path,
+            scope,
+            lambda punt: punt.enable(refresh=refresh, clear_opt_out=clear_opt_out),
+            "enabled",
+        )
 
     def disable(
         self,
         ctx: typer.Context,
         path: ProjectPath = ".",
+        scope: ScopeOption = Scope.LOCAL,
+        opt_out: Annotated[
+            bool, typer.Option(help="Record a project opt-out.")
+        ] = False,
     ) -> None:
         """Disable punt in this repo; the guide stays in place, dormant."""
-        self._toggle(self._output.from_context(ctx), path, on=False)
+        self._toggle(
+            self._output.from_context(ctx),
+            path,
+            scope,
+            lambda punt: punt.disable(opt_out=opt_out),
+            "disabled",
+        )
 
     def status(
         self,
