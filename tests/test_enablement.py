@@ -320,7 +320,16 @@ def test_bare_enable_uses_git_exclude_and_preserves_project_files(
     host = tmp_path / "CLAUDE.md"
     host.write_text("# Project\n")
     _git(tmp_path, "add", "CLAUDE.md")
-    _git(tmp_path, "commit", "-qm", "baseline")
+    _git(
+        tmp_path,
+        "-c",
+        "user.name=Test User",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "baseline",
+    )
     subdir = tmp_path / "subdir"
     subdir.mkdir()
     enabled = runner.invoke(app, ["enable", str(subdir)])
