@@ -34,23 +34,6 @@ _GUIDE_NAME: Final = "CLAUDE.md"
 IMPORT_LINE: Final = Scope.PROJECT.import_line
 
 
-def _shared_enabled(root: Path) -> bool:
-    return (root / Scope.PROJECT.subtree / "enabled").is_file()
-
-
-def _inventory_refusal(root: Path, inventory: Path, guide: Path) -> str:
-    if (
-        inventory.exists()
-        and guide.exists()
-        and _GUIDE_NAME not in inventory.read_text(encoding="utf-8").splitlines()
-    ):
-        return (
-            f"{inventory.relative_to(root)} does not list the shipped guide; "
-            "refusing refresh"
-        )
-    return ""
-
-
 @dataclass(frozen=True, slots=True)
 class EnablementReport:
     """What ``enable`` or ``disable`` changed, or why it refused."""
@@ -63,8 +46,10 @@ class EnablementReport:
 class PuntEnablement:
     """Enable or disable punt in the repo rooted at ``root``."""
 
-    __slots__ = ("_root", "_scope")
+    __slots__ = ("_guide", "_marker", "_root", "_scope")
 
+    _guide: Path
+    _marker: Path
     _root: Path
     _scope: Scope
 
@@ -73,6 +58,8 @@ class PuntEnablement:
         self = super().__new__(cls)
         self._root = root.resolve()
         self._scope = scope
+        self._guide = self._subtree / _GUIDE_NAME
+        self._marker = self._subtree / "enabled"
         return self
 
     @classmethod
@@ -107,14 +94,6 @@ class PuntEnablement:
             if path.exists() and not path.is_file():
                 return f"{self._relative(path)} is not a regular file; remove it first"
         return ""
-
-    @property
-    def _guide(self) -> Path:
-        return self._subtree / _GUIDE_NAME
-
-    @property
-    def _marker(self) -> Path:
-        return self._subtree / "enabled"
 
     def enable(
         self, *, refresh: bool = False, clear_opt_out: bool = False
@@ -179,7 +158,7 @@ class PuntEnablement:
         opt_out = self._root / OPT_OUT
         if (opt_out.exists() or opt_out.is_symlink()) and not clear_opt_out:
             return self._report("enable", error=f"punt opted out via {OPT_OUT}")
-        if self._scope is Scope.LOCAL and _shared_enabled(self._root):
+        if self._scope is Scope.LOCAL and self._shared_enabled():
             return self._unmask(refresh=refresh)
         if refusal := self._enable_refusal(refresh):
             return refusal
@@ -202,7 +181,7 @@ class PuntEnablement:
         inventory = self._subtree / _INVENTORY
         if refusal := self._refusal(self._guide, inventory, disabled):
             return refusal
-        if refusal := _inventory_refusal(self._root, inventory, self._guide):
+        if refusal := self._inventory_refusal(inventory):
             return refusal
         PersonalPaths(self._root, write_atomically).guard(
             self._guide, inventory, disabled
@@ -225,12 +204,22 @@ class PuntEnablement:
             return self._report(
                 "enable", error=UNCLOSED_FENCE, reason="unclosed guide fence"
             )
-        if refresh and (
-            refusal := _inventory_refusal(self._root, inventory, self._guide)
-        ):
+        if refresh and (refusal := self._inventory_refusal(inventory)):
             return self._report("enable", error=refusal)
         self._guard(self._guide, inventory, disabled)
         return None
+
+    def _inventory_refusal(self, inventory: Path) -> str:
+        if (
+            inventory.exists()
+            and self._guide.exists()
+            and _GUIDE_NAME not in inventory.read_text(encoding="utf-8").splitlines()
+        ):
+            return (
+                f"{self._relative(inventory)} does not list the shipped guide; "
+                "refusing refresh"
+            )
+        return ""
 
     def _apply_enable(self, refresh: bool, clear_opt_out: bool) -> EnablementReport:
         granted = self._permissions().grant()
@@ -291,7 +280,7 @@ class PuntEnablement:
             return self._report(
                 "disable", error=refusal, reason="unsafe activation target"
             )
-        mask_project = self._scope is Scope.LOCAL and _shared_enabled(self._root)
+        mask_project = self._scope is Scope.LOCAL and self._shared_enabled()
         if mask_project or self._has_activation_files():
             self._guard(disabled)
         revoked = self._permissions().revoke()
@@ -331,6 +320,9 @@ class PuntEnablement:
             if requested and not path.exists():
                 write_atomically(path, "")
                 changes.append(f"Wrote {marker}")
+
+    def _shared_enabled(self) -> bool:
+        return (self._root / Scope.PROJECT.subtree / "enabled").is_file()
 
     def _permissions(self) -> ProjectPermissions:
         return ProjectPermissions(self._root, local=self._scope is Scope.LOCAL)
