@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from punt_kit import __version__
-from punt_kit.enablement_paths import ActivationState, activation_state, checkout_root
+from punt_kit.enablement_paths import ActivationState, activation_state
 
 
 @dataclass(frozen=True)
@@ -31,9 +31,6 @@ def run_status(path: str = ".") -> StatusInfo:
 
     directory = Path(path).resolve()
     info = detect(directory)
-    activation_root = (
-        (checkout_root(directory) or directory) if path == "." else directory
-    )
 
     return StatusInfo(
         punt_kit_version=__version__,
@@ -41,5 +38,5 @@ def run_status(path: str = ".") -> StatusInfo:
         project_type=info.project_type,
         is_plugin=info.is_plugin,
         is_mcp_server=info.is_mcp_server,
-        enablement=activation_state(activation_root),
+        enablement=activation_state(ActivationState.resolve_root(directory, path)),
     )

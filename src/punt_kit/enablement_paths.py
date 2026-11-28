@@ -66,6 +66,16 @@ class ActivationState:
     deciding_file: str | None
     shared_guide_loads: bool
 
+    @staticmethod
+    def resolve_root(directory: Path, path: str, scope: Scope | None = None) -> Path:
+        """Resolve an activation target; status infers explicit targets from markers."""
+        if path != "." and (
+            scope is Scope.PROJECT
+            or (scope is None and activation_state(directory).deciding_file is not None)
+        ):
+            return directory
+        return checkout_root(directory) or directory
+
     def describe(self) -> str:
         """Return the effective state, its deciding file and shared guide caveat."""
         effective = "on" if self.enabled else "off"

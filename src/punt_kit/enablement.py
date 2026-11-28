@@ -16,9 +16,9 @@ from punt_kit.claude_permissions import ProjectPermissions
 from punt_kit.enablement_paths import (
     DISABLED,
     OPT_OUT,
+    ActivationState,
     PersonalPaths,
     Scope,
-    checkout_root,
 )
 
 if TYPE_CHECKING:
@@ -78,9 +78,7 @@ class PuntEnablement:
     @classmethod
     def for_directory(cls, directory: Path, scope: Scope, path: str) -> Self:
         """Resolve invocation inside a checkout without retargeting a project path."""
-        if path == "." or scope is Scope.LOCAL:
-            directory = checkout_root(directory) or directory
-        return cls(directory, scope)
+        return cls(ActivationState.resolve_root(directory, path, scope), scope)
 
     @property
     def _subtree(self) -> Path:

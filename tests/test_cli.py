@@ -190,6 +190,20 @@ def test_status_uses_explicit_nested_project_path(
     assert json.loads(default.output)["enablement"]["deciding_file"] is None
 
 
+def test_status_uses_checkout_for_subdirectory_without_markers(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    nested = tmp_path / "src"
+    nested.mkdir()
+    enabled = runner.invoke(app, ["enable", str(nested)])
+    assert enabled.exit_code == 0, enabled.output
+
+    status = runner.invoke(app, ["--json", "status", str(nested)])
+    assert status.exit_code == 0, status.output
+    assert json.loads(status.output)["enablement"]["deciding_file"] == (
+        ".punt-labs/local/punt/enabled"
+    )
+
+
 # --- seed ---
 
 
