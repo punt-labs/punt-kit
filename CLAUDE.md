@@ -290,6 +290,7 @@ Standards changes are normative for ~15 repos — treat every diff as a cross-re
 - [Workflow](https://github.com/punt-labs/punt-kit/blob/main/standards/workflow.md)
 - [CLI](https://github.com/punt-labs/punt-kit/blob/main/standards/cli.md)
 - [Shell](https://github.com/punt-labs/punt-kit/blob/main/standards/shell.md)
-@.punt-labs/vox/CLAUDE.md
 @.punt-labs/beadle/CLAUDE.md
+@.punt-labs/biff/CLAUDE.md
 @.punt-labs/punt/CLAUDE.md
+@.punt-labs/vox/CLAUDE.md
