@@ -6,6 +6,34 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `punt enable` and `punt disable` now default to personal scope, matching
+  ethos, lux and vox rather than staging the default across two releases.
+  Use `--scope project` for team changes; existing shared activation stays in
+  place. Add explicit guide refresh, project opt-out, effective status,
+  CLI-backed slash commands and a fleet-wide enablement audit (DES-047).
+
+- The tool enable/disable standard now has two scopes. `enable --scope project`
+  writes the committed marker, guide, `CLAUDE.md` import and
+  `.claude/settings.json` grants; the default `--scope local` writes only
+  ignored files (`.punt-labs/local/<tool>/`, `CLAUDE.local.md`,
+  `.claude/settings.local.json`). Tool-owned imports and permission entries
+  go in sorted position, unchanged bytes are never rewritten, guides change
+  only on `enable --refresh`, a committed `.punt-labs/<tool>/opt-out` keeps a
+  tool off, and "off" is defined for MCP tools, hooks and daemons. The
+  standard also adds a gitignore baseline and fleet-wide audit checks; the
+  hooks, integration and permissions standards follow (DES-046).
+- The tool enable/disable, hooks, integration and permissions standards now
+  carry stable clause IDs (`TED`, `HOOK`, `INT`, `PERM`) traced by new rules in
+  `lang-rules/python/python-enablement.md`, `lang-rules/python/python-hooks.md`
+  and `lang-rules/go/go-enablement.md`; section numbers and their anchors are
+  unchanged. Python hook code (non-blocking stdin, the hook dispatcher, the
+  import-tax fix) moved from `hooks.md` into the Python rules, per-project
+  status tables left the standards, and the integration matrix moved to
+  `docs/integration-matrix.md`. Plugin permission writes now insert new rules
+  in sorted position (PERM-19), matching TED-25.
+- HOOK-6 now has mutation handlers fail closed, as HOOK-16 already required,
+  and PERM-27 lets `enable` and `disable` reach MCP as the TED-35 enablement
+  tool instead of banning them from MCP outright.
 - The `/punt:bead-review` slash command and skill are renamed `/punt:issue-review`
   and now audit a repo's open Linear issues (label `repo:<name>`), proposing
   changes and asking before any write. The `autopilot` playbook now picks,
@@ -13,6 +41,10 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 
+- The makefile, permissions and standards rollout playbooks, the standards
+  scoreboard (its totals recounted to 129 checks) and punt-kit's copy of the
+  org profile README no longer name the archived repos (dungeon and the five
+  langlearn repos).
 - Beads support is removed from `punt repo init`, `punt repo audit`,
   `punt status` and the release preflight: init no longer runs `bd init` or
   creates `.beads/`, audit no longer checks for beads and now checks the Linear

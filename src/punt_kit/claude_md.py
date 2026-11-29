@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import os
+import re
 import stat
 import tempfile
 from contextlib import contextmanager
@@ -23,6 +24,7 @@ __all__ = ["UNCLOSED_FENCE", "ClaudeMdImport", "write_atomically"]
 _NEW_FILE_MODE = 0o644
 UNCLOSED_FENCE = "CLAUDE.md ends inside an unclosed code fence; close it first"
 _LOCK_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+TOOL_IMPORT = re.compile(r"@\.punt-labs/(?:local/)?[^/\s]+/CLAUDE\.md")
 
 
 @final
@@ -57,10 +59,8 @@ class ClaudeMdImport:
     def append_would_be_fenced(self) -> bool:
         """Return ``True`` when :meth:`register` would append into an open fence.
 
-        :meth:`register` appends at the end of the file, so an import added
-        after a fence that never closes would be inert while ``enable``
-        reported success. An import already present at top level is left
-        alone, so it never is. Callers check this before changing anything.
+        An existing top-level import is left alone. Callers check for an
+        unclosed fence before changing anything.
         """
         if not self._host.is_file():
             return False
@@ -69,7 +69,7 @@ class ClaudeMdImport:
         return not self._present(text) and open_at is not None
 
     def register(self) -> bool:
-        """Append the import line if absent. Return ``True`` if the file changed.
+        """Insert the import line if absent. Return whether the file changed.
 
         An existing top-level import is a no-op.
 
@@ -84,7 +84,7 @@ class ClaudeMdImport:
                 return False
             if self._scan_fences(self._physical_lines(text))[1] is not None:
                 raise ValueError(UNCLOSED_FENCE)
-            self._write(self._appended(text))
+            self._write(self._inserted(text))
             return True
 
     def prune(self) -> bool:
@@ -116,18 +116,23 @@ class ClaudeMdImport:
             for line, top in zip(lines, flags, strict=True)
         )
 
-    def _appended(self, text: str) -> str:
-        """Return *text* with the import line appended as one bare top-level line.
-
-        Ensures a separating newline first (so the import is never glued to the
-        user's last line) and uses the host file's existing EOL convention for
-        both the separator and the appended line.
-        """
+    def _inserted(self, text: str) -> str:
+        """Insert among top-level tool imports without moving existing lines."""
         eol = self._detect_eol(text)
-        result = text
-        if result and not result.endswith(("\n", "\r")):
-            result += eol
-        return f"{result}{self._import_line}{eol}"
+        lines = self._physical_lines(text)
+        index = len(lines)
+        for i, (line, top) in enumerate(
+            zip(lines, self.top_level_flags(lines), strict=True)
+        ):
+            bare = line.rstrip("\r\n")
+            if top and TOOL_IMPORT.fullmatch(bare):
+                if bare > self._import_line:
+                    index = i
+                    break
+                index = i + 1
+        separator = eol if index and not lines[index - 1].endswith(("\n", "\r")) else ""
+        lines.insert(index, f"{separator}{self._import_line}{eol}")
+        return "".join(lines)
 
     def _removed(self, text: str) -> str:
         """Return *text* with every top-level occurrence of the line removed."""
