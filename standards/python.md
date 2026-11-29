@@ -711,9 +711,13 @@ CLI-only tools (like `punt-kit`) install via `pip install` or `uv tool install` 
 
 Follow [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate)
 for the release gate and the [Python testing rules](../lang-rules/python/python-testing.md#pl-tt-7-test-the-live-and-distributed-entry-points)
-for candidate and published evidence. Build and validate the distributions
-with `uv build` and `uvx twine check dist/*`. Use the publication workflow
-and environments in [GitHub](github.md#release-workflow-releaseyml).
+for candidate and published evidence. Python releases still gate production
+publication on TestPyPI per
+[PL-DI-1](../lang-rules/python/python-distribution.md#pl-di-1-pypi-publishing)
+and use both registries per
+[PL-DI-2](../lang-rules/python/python-distribution.md#pl-di-2-trusted-publishing).
+Build and validate the distributions with `uv build` and `uvx twine check dist/*`.
+Use the publication environments in [GitHub](github.md#release-workflow-releaseyml).
 
 ### Developer steps
 
@@ -727,7 +731,7 @@ and environments in [GitHub](github.md#release-workflow-releaseyml).
 
 ### Trusted publishing setup (one-time per package)
 
-Authentication uses [trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) — no tokens or secrets needed. Configure each package on pypi.org, and on test.pypi.org only if the project uses staging:
+Authentication uses [trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) — no tokens or secrets needed. Configure each package on both pypi.org and test.pypi.org:
 
 - Owner: `punt-labs`
 - Repository: `<repo-name>`

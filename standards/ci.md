@@ -60,8 +60,9 @@ candidate timeout and a post-release verification budget under two minutes
 per run. Build each release artifact once. Gate promotion on verification
 of that exact candidate for every promised OS and install channel under
 [TST-7](testing.md#tst-7-prove-the-installed-candidate-before-promotion).
-An optional staging registry must not replace candidate identity checks;
-if used, staging failures also block promotion. After publishing, enforce
+A staging registry is optional unless required by a language rule.
+When configured, its install check must pass before production promotion;
+staging does not replace candidate identity checks. After publishing, enforce
 [TST-8](testing.md#tst-8-verify-the-published-distribution) separately:
 post-release smoke failure fails verification but cannot undo publication.
 

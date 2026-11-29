@@ -68,7 +68,8 @@ Every repository must have at least one GitHub Actions workflow that runs on pul
 [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate) owns
 the publication gate. For PyPI, publish using the `release` environment
 and trusted publishing through `pypa/gh-action-pypi-publish`. Use the
-`testpypi` environment only when the pipeline uses TestPyPI. Grant
+`testpypi` environment for the TestPyPI stage required by
+[PL-DI-1](../lang-rules/python/python-distribution.md#pl-di-1-pypi-publishing). Grant
 `id-token: write` only to publishing jobs. See [trusted publishing
 setup](python.md#trusted-publishing-setup-one-time-per-package).
 
