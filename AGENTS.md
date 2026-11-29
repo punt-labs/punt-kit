@@ -2,9 +2,9 @@
 
 This is **punt-kit** — the standards, design patterns, and scaffolding repo for Punt Labs. When working in any Punt Labs project, consult these standards and patterns.
 
-## Beads
+## Issue Tracking
 
-Read `.punt-labs/punt/CLAUDE.md` before planning or writing to the issue tracker. Linear is the tracker of record where this repo is migrated. Beads is a local mirror there and the tracker of record elsewhere.
+Read `.punt-labs/punt/CLAUDE.md` before planning or writing to the issue tracker. Linear is the tracker of record: team Punt Labs (key `PL`), scoped by the repo label (`repo:pkit` for this repo).
 
 ## Standards
 
@@ -15,13 +15,13 @@ Each standard lives in its own document under `standards/`.
 | [Standards and Rules](standards/standards.md) | Policy in `standards/`, per-language rules in `lang-rules/<lang>/`, stable clause IDs, rule citations and gates, no status, the `make check-standards` traceability check |
 | [Distribution](standards/distribution.md) | Install paths (marketplace, PyPI, .mcpb), dependency pinning, installation scope, init vs install, uninstall requirements |
 | [CLI](standards/cli.md) | CLI + plugin duality, required subcommands (install, doctor, version, serve), --json flag, shell completion |
-| [Tool Enable/Disable](standards/tool-enable-disable.md) | User-owned CLAUDE.md, the bare `@`-import line, the zoned `.punt-labs/<tool>/` subtree (vendored zone tool-owned), the `enabled` marker, enable/disable verbs, audit checks, sentinel migration |
+| [Tool Enable/Disable](standards/tool-enable-disable.md) | User-owned CLAUDE.md, the bare `@`-import line in sorted position, the zoned `.punt-labs/<tool>/` subtree (vendored zone tool-owned), shared and personal enable scopes, the `enabled` marker and committed opt-out, guide refresh, what "off" means, gitignore baseline, audit checks, sentinel migration; TED clauses with [Python](lang-rules/python/python-enablement.md) and [Go](lang-rules/go/go-enablement.md) rules |
 | [Plugins](standards/plugins.md) | plugin.json, MCP server declaration, extension points, required hooks (SessionStart + PostToolUse), tool naming, gitignore checklist |
-| [Hooks](standards/hooks.md) | Claude Code state machine, three-layer dispatch, shell gates, Python handlers, decision-block and workflow-gate patterns, startup performance, audit checklist |
-| [Permissions](standards/permissions.md) | Allow/prompt/deny tiers, settings.json vs settings.local.json, required allow and deny rules, plugin-distributed permissions |
+| [Hooks](standards/hooks.md) | Claude Code state machine, three-layer dispatch, shell gates, handlers, decision-block and workflow-gate patterns, startup performance, audit checklist; HOOK clauses with [Python](lang-rules/python/python-hooks.md) and [Go](lang-rules/go/go-enablement.md) rules |
+| [Permissions](standards/permissions.md) | Allow/prompt/deny tiers, settings.json vs settings.local.json, required allow and deny rules, plugin-distributed permissions; PERM clauses |
 | [Filesystem](standards/filesystem.md) | `~/.punt-labs/<tool>/` home layout, reserved subdirectories, per-project activation marker, migration from legacy dot-directories |
 | [Repo-Local State Directory](standards/punt-labs-dir.md) | PLD policy for shared/local/home placement, canonical paths, ownership and privacy; [Python rules](lang-rules/python/python-layout.md), [Go rules](lang-rules/go/go-layout.md), and [punt repo audit reference](docs/repo-layout.md) |
-| [Integration](standards/integration.md) | Peer-tool discovery tiers L0–L5, presence markers, graceful degradation, integration matrix, bundled integrations |
+| [Integration](standards/integration.md) | Peer-tool discovery tiers L0–L5, presence markers, graceful degradation, bundled integrations; INT clauses; the [integration matrix](docs/integration-matrix.md) lives in docs |
 | [Logging](standards/logging.md) | Language-neutral diagnostic policy: private files, multi-process-safe rotation, redaction; [Python rules](lang-rules/python/python-logging.md), [Go rules](lang-rules/go/go-logging.md), [Pharo rules](lang-rules/pharo/pharo-logging.md) |
 | [Telemetry](standards/telemetry.md) | Language-neutral OTel policy: privacy-safe schemas, local SQLite, retention, opt-in export; [Python rules](lang-rules/python/python-logging.md), [Go rules](lang-rules/go/go-logging.md), [Pharo rules](lang-rules/pharo/pharo-logging.md) |
 | [Naming](standards/naming.md) | Repo names, PyPI names, CLI names, slash commands, versioning (semver) |
@@ -122,7 +122,7 @@ Use this checklist to audit a project for compliance:
 - [ ] **plugin.json has version** — if the project is a Claude Code plugin ([plugins](standards/plugins.md))
 - [ ] **Required hooks exist** — SessionStart + PostToolUse for marketplace plugins with MCP tools ([plugins](standards/plugins.md))
 - [ ] **`.mcp.json` is gitignored** — if the project is a Claude Code plugin ([plugins](standards/plugins.md))
-- [ ] **Beads initialized** — `.beads/` directory exists and is committed ([workflow](standards/workflow.md))
+- [ ] **Linear repo label exists** — the repo has a `repo:<name>` label on team `PL` and `.punt-labs/punt/CLAUDE.md` is deposited ([workflow](standards/workflow.md))
 - [ ] **Quality gates defined** — project CLAUDE.md lists the quality gate commands for this project type ([workflow](standards/workflow.md))
 - [ ] **Design decision log exists** — `DESIGN.md` if the project has non-trivial architecture decisions ([workflow](standards/workflow.md))
 - [ ] **README documents installation** — clear, copy-pasteable install instructions
@@ -140,14 +140,13 @@ Use this checklist to audit a project for compliance:
 
 **When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
 
-1. **File issues for remaining work** — Create beads for anything that needs follow-up
+1. **File issues for remaining work** — Create Linear issues for anything that needs follow-up
 2. **Run quality gates** (if code changed) — Tests, linters, builds
 3. **Update issue status** — Close finished work, update in-progress items
 4. **PUSH TO REMOTE**:
 
    ```bash
    git pull --rebase
-   bd sync
    git push
    git status  # MUST show "up to date with origin"
    ```
