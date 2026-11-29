@@ -87,7 +87,8 @@ in their assigned tiers.
 
 Require every evidence-producing PR leg by its actual status name, or a
 single required aggregate that runs after all its required legs and succeeds
-only when all of them succeed. A missing, failed, cancelled, skipped or
+only when all of them succeed. A directly required leg must be configured
+to run on every PR covered by the gate. A missing, failed, cancelled, skipped or
 timed-out required leg cannot produce a passing gate. Change the required
 status configuration with changes to the gate. This does not turn advisory
 reviewers, notifications, Nightly or release runs into PR gates.

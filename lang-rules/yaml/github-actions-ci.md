@@ -73,10 +73,14 @@ repeat on the merged commit with the previous main commit as the baseline.
 Require the actual matrix contexts, or require a stable aggregate job with
 unconditional result evaluation of all necessary `needs`. Require each
 result to equal `success`; do not use `continue-on-error` for required
-evidence. If using separate workflows, require their contexts individually
-unless the aggregate independently verifies all of them on the same SHA.
-Do not path-filter a required workflow or make the aggregate conditional on
-inputs that may be absent. Require the PR Gitleaks job or include it in the
+evidence. GitHub can treat a skipped job as a passing required check.
+For a directly required context, do not use a job-level `if:` or an event
+path or branch filter that can skip it on a PR to main. If a required leg
+can skip, put it behind the aggregate and treat `skipped` as failure.
+Require an aggregate to run on every PR to main, even if its dependencies
+fail or skip. Across separate workflows, require the contexts directly
+unless the aggregate verifies their results on the same SHA.
+Require the PR Gitleaks job or include it in the
 aggregate. Run the version and committed config in
 [Git §10](../../standards/git.md#10-secret-scanning-pre-commit) against the
 PR change; a scan error must not pass.
