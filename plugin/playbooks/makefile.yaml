@@ -5,7 +5,7 @@ mode: once
 parameters:
   - name: projects
     type: string
-    default: "biff quarry vox langlearn-tts"
+    default: "biff quarry vox"
     description: >
       Space-separated list of Python project directories to update
       (relative to workspace root)

@@ -50,11 +50,11 @@ under `plugin/` (DES-025, DES-028):
 |------|----------|
 | `plugin/.claude-plugin/plugin.json` | Manifest. No `mcpServers` — punt is a prompt-and-command surface over the `punt` binary from PyPI. |
 | `plugin/commands/` | Slash commands (`name.md` + `name-dev.md` pairs). |
-| `plugin/skills/` | The `auto` playbook-executor skill. |
+| `plugin/skills/` | The `auto` playbook-executor skill and the `issue-review` backlog-audit skill. |
 | `plugin/playbooks/` | Playbook YAMLs the `auto` skill loads from `${CLAUDE_PLUGIN_ROOT}/playbooks/`. |
 
 `src/`, `tests/`, `standards/`, `lang-rules/`, `patterns/`, `docs/`,
-`scripts/`, `tools/`, and this repo's `.beads/` and `.punt-labs/` never reach a
+`scripts/`, `tools/`, and this repo's `.punt-labs/` never reach a
 plugin install. Repo-root *files* do: `git-subdir` is a cone sparse checkout,
 cone mode excludes directories rather than files, so `README.md`, `DESIGN.md`,
 `CHANGELOG.md`, `AGENTS.md`, `prfaq.*`, `.envrc`, and `.biff` all travel with
@@ -262,8 +262,6 @@ architecture. Log new decisions there when they involve rejected alternatives.
 
 ## Ethos & Delegation
 
-Identity: `agent: claude` per `.punt-labs/ethos.yaml`. Sub-agent calls (`Agent(subagent_type=…)`) match ethos identity handles.
-
 **Do not add the `punt-labs/team` submodule here.** The org convention of mounting the identity registry at `.punt-labs/ethos/` does not apply to this repo: it ships as a marketplace plugin, Claude Code clones plugin repos with `--recurse-submodules`, and an SSH gitlink aborts every install for a user without a GitHub SSH key. An HTTPS gitlink would still push ~1 MB of the org roster onto every consumer's disk. The registry resolves from the global `~/.punt-labs/ethos/`. The mount path is gitignored, which makes a re-add fail loudly rather than silently: `git submodule add` refuses an ignored path outright (`fatal: Failed to add submodule`). It is a guardrail, not a lock — `-f` overrides it on both `git add` and `git submodule add` — so the rule above is the one that binds.
 
 punt-kit is the *standards repo* for the entire Punt Labs org. It hosts (1) the `punt` Python CLI + plugin, (2) the canonical standards docs that all sibling repos reference, and (3) the multi-phase release playbook. Changes here ripple to ~15 sibling repos. Two distinct surfaces: the *standards* (markdown, normative) and the *tooling* (Python, executable). Within each row, the worker and evaluator must be distinct handles. Claude is the leader, never the evaluator.
@@ -283,7 +281,7 @@ punt-kit is the *standards repo* for the entire Punt Labs org. It hosts (1) the 
 
 Standards changes are normative for ~15 repos — treat every diff as a cross-repo breaking change unless it is purely additive. Before merging anything that removes or shifts a documented rule: (1) message every affected sibling repo's owning agent via biff; (2) wait for explicit confirmation; (3) merge here only after they acknowledge the impact. This mirrors the *Cross-repo breaking changes* protocol from the org-wide CLAUDE.md (org-level scope, not in this repo). Use the `standard` pipeline for new standards or new CLI commands; use `quick` only for typos or single-section clarifications.
 
-**Fleet reality check (required before authoring or amending any standard).** A bead records the world at filing time; the fleet moves. Before writing, survey the sibling repos via git for practice that has advanced past the standard: grep the standard's domain concepts across `../*/docs/` and implementations, sort hits by `git log` recency, and list everything newer than the bead or the current standard text. The standard then generalizes the most advanced deployed reality, or explicitly supersedes it with stated rationale — one or the other, stated in the deliverable. Every standards mission contract carries this as a validation step; evaluators verify it ran (fidelity to deployed reality is a review duty). Watch first adopters especially: whoever implements a standard first (biff for the §2.4 write contract, ethos for enable/disable) runs ahead of the text — when an adoption lands, diff it against the standard and harvest corrections. Precedent: the workflow.md rewrite initially missed the operator's three-loop structure already deployed in four repos' `docs/WORKFLOW.md`; scoped-from-the-bead is scoped-from-the-past.
+**Fleet reality check (required before authoring or amending any standard).** A Linear issue records the world at filing time; the fleet moves. Before writing, survey the sibling repos via git for practice that has advanced past the standard: grep the standard's domain concepts across `../*/docs/` and implementations, sort hits by `git log` recency, and list everything newer than the issue or the current standard text. The standard then generalizes the most advanced deployed reality, or explicitly supersedes it with stated rationale — one or the other, stated in the deliverable. Every standards mission contract carries this as a validation step; evaluators verify it ran (fidelity to deployed reality is a review duty). Watch first adopters especially: whoever implements a standard first (biff for the §2.4 write contract, ethos for enable/disable) runs ahead of the text — when an adoption lands, diff it against the standard and harvest corrections. Precedent: the workflow.md rewrite initially missed the operator's three-loop structure already deployed in four repos' `docs/WORKFLOW.md`; scoped-from-the-issue is scoped-from-the-past.
 
 ## Standards References
 
@@ -292,7 +290,7 @@ Standards changes are normative for ~15 repos — treat every diff as a cross-re
 - [Workflow](https://github.com/punt-labs/punt-kit/blob/main/standards/workflow.md)
 - [CLI](https://github.com/punt-labs/punt-kit/blob/main/standards/cli.md)
 - [Shell](https://github.com/punt-labs/punt-kit/blob/main/standards/shell.md)
-@.punt-labs/vox/CLAUDE.md
 @.punt-labs/beadle/CLAUDE.md
-@.punt-labs/ethos/CLAUDE.md
+@.punt-labs/biff/CLAUDE.md
 @.punt-labs/punt/CLAUDE.md
+@.punt-labs/vox/CLAUDE.md

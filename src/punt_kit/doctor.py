@@ -5,8 +5,12 @@ from __future__ import annotations
 import shutil
 import sys
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Self, final
 
 import typer
+
+from punt_kit.enablement_paths import activation_state, checkout_root
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +47,33 @@ def _check_binary(name: str, *, required: bool = True) -> CheckResult:
     return CheckResult(name, False, "not found", required=required)
 
 
+@final
+class _DoctorReport:
+    """Render the health checks and derive their exit code."""
+
+    _results: list[CheckResult]
+
+    def __new__(cls, results: list[CheckResult]) -> Self:
+        self = super().__new__(cls)
+        self._results = results
+        return self
+
+    def emit(self) -> None:
+        """Print each health check in the standard text format."""
+        for result in self._results:
+            mark = "\u2713" if result.passed else "\u2717"
+            typer.echo(
+                f"  {mark} {result.name}: {result.message}{result.status_suffix}",
+                color=True,
+            )
+
+    def exit_code(self) -> int:
+        """Return failure only when a required check failed."""
+        return int(
+            any(not result.passed and result.required for result in self._results)
+        )
+
+
 def run_doctor(*, print_results: bool = True) -> tuple[int, list[CheckResult]]:
     """Run all health checks, printing each result when ``print_results``.
 
@@ -57,11 +88,12 @@ def run_doctor(*, print_results: bool = True) -> tuple[int, list[CheckResult]]:
         _check_binary("mypy", required=False),
         _check_binary("pyright", required=False),
     ]
+    if root := checkout_root(Path.cwd()):
+        state = activation_state(root)
+        results.append(CheckResult("Repo enablement", True, state.describe()))
 
+    report = _DoctorReport(results)
     if print_results:
-        for r in results:
-            mark = "\u2713" if r.passed else "\u2717"
-            typer.echo(f"  {mark} {r.name}: {r.message}{r.status_suffix}", color=True)
+        report.emit()
 
-    failed_required = any(not r.passed and r.required for r in results)
-    return (1 if failed_required else 0, results)
+    return report.exit_code(), results
