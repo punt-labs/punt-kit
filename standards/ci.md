@@ -1,206 +1,143 @@
 # CI Standards
 
-**Introduced:** 2026-08-30 · **Updated:** 2026-11-26
+**Introduced:** 2026-08-30 · **Updated:** 2026-11-29
 
-What continuous integration must prove before a merge, for every Punt Labs
-repository. The floor is every supported OS; the rest is grounded in the published CI literature, cited inline. Where common practice
-and the evidence disagree, section 11 says so explicitly.
+CI owns required evidence, platform coverage, pipeline budgets and
+enforcement. [Testing](testing.md) owns suite placement and proof obligations,
+including coverage and isolation. [GitHub](github.md) owns repository
+rulesets and Actions configuration. [Makefile](makefile.md) owns local command
+contracts. [Release Process](release-process.md) owns publication.
 
-Reference implementation: z-spec's `.github/workflows/test.yml` + `lint.yml`.
+## Clauses
 
----
+### CI-1: Cover the promised platforms and install channels
 
-## 1. The floor: every supported OS
+Maintain a CI leg for every supported OS and install channel combination
+the product promises. Support is established by what the
+product advertises or ships (including installer platform branches). Apply
+CI-2 to the PR subset, CI-3 to the full scheduled matrix and CI-4 to the
+release matrix. Test the software and the applicable installation paths;
+one does not substitute for the other. Exercise installer branches that
+depend on optional tools where applicable. Repos that ship no software
+have no installer or release matrix.
 
-Two absolute rules. They are Punt Labs policy, not literature-derived — the
-canonical CI sources are silent on platform matrices (see §11), so these are
-cited to the operator, and they bind regardless of what any external source
-says.
+### CI-2: Bound the PR critical path
 
-**Rule 1: The installer must work on each supported OS.**
-**Rule 2: The software must work on each supported OS.**
+Developer wait time is the scarce resource before merge. Target five
+minutes and keep the required PR pipeline under ten minutes wall clock,
+not the sum of runner minutes ([Fowler][fowler], [DORA][dora]). Use Linux for
+portable work by default; use a supported native runner when Linux is not
+supported or when a promised installation or product path differs by OS.
+Retain the evidence required by
+[TST-1](testing.md#tst-1-assign-each-suite-to-the-earliest-suitable-trigger)
+and [TST-2](testing.md#tst-2-select-tests-by-kind-independently-of-the-trigger).
 
-### Criteria
+Run independent legs in parallel, run fast checks first, set job timeouts,
+reuse safely keyed dependency caches where practical, and cancel stale
+runs superseded by a newer revision of the same PR. Do not cancel unrelated
+PR, main, Nightly or release runs. Use the credential-free boundary of
+[TST-4](testing.md#tst-4-isolate-credential-free-runs-from-ambient-state)
+and [TST-6](testing.md#tst-6-keep-live-execution-explicit-and-trusted):
+no live provider calls in this tier. Document the slowest required leg;
+track budget overruns as defects rather than dropping required evidence.
 
-- Pass: every OS named in the README (or implied by the installer's own
-  platform branches) has CI legs for BOTH the installer and the software
-  test suite, via a matrix.
-- Fail: an OS is claimed but has no leg; the installer is matrixed but the
-  test suite is not (or vice versa).
+### CI-3: Spend scheduled runner time on broader evidence
 
-"Supported" is defined by what the repo ships: if `install.sh` carries a
-`Darwin` branch, macOS is supported and must be tested.
+Schedule one trusted Nightly opportunity per day against main, within
+one hour wall clock. Skip expensive jobs if main is unchanged from the
+most recent successful Nightly; a failed Nightly must not suppress the next
+attempt. Exercise the full supported OS and language version matrix and
+applicable installers and live provider checks. Run the full applicable
+coverage collection under
+[TST-5](testing.md#tst-5-measure-coverage-where-the-product-code-runs),
+not a universal percentage threshold. Nightly failures send a Biff alert
+to a named owner. Nightly is not a PR check.
 
-## 2. CI runs what ships, never a parallel copy
+### CI-4: Gate publication on the exact release candidate
 
-If a repo has an install script, CI executes **that script** — never a
-second inline copy of its steps that drifts from the shipped one.
+Spend the time needed for release evidence, with a documented bounded
+candidate timeout and a post-release verification budget under two minutes
+per run. Build each release artifact once. Gate promotion on verification
+of that exact candidate for every promised OS and install channel under
+[TST-7](testing.md#tst-7-prove-the-installed-candidate-before-promotion).
+An optional staging registry must not replace candidate identity checks;
+if used, staging failures also block promotion. After publishing, enforce
+[TST-8](testing.md#tst-8-verify-the-published-distribution) separately:
+post-release smoke failure fails verification but cannot undo publication.
 
-- Pass: the workflow invokes `./install.sh` (or the repo's equivalent).
-- Fail: the workflow contains its own clone/configure/build/install
-  sequence that also exists in the install script.
+### CI-5: Promote a Nightly check only after a missed regression
 
-Origin: z-spec shipped a sudo-free installer whose CI built the same tool
-via a separate, untested script for weeks. The shipped path had zero
-coverage while CI stayed green.
+Move an additional check from Nightly to PR CI only when it caught a
+regression after merge that needed to be blocked before merge. Record
+the failure and why the promoted check or a smaller reproduction would
+have prevented it. The new gate must fit CI-2 and preserve CI-7.
+This rule does not defer missing required evidence or checks on newly
+promised platform behavior.
 
-## 3. Verify through the installed artifact doing real work
+### CI-6: Run the applicable local quality gates in CI
 
-Resolving a binary on PATH is not evidence it functions. After installing,
-CI must run at least one real operation through the installed artifact and
-check its exit code — the tool's own doctor/status command plus one genuine
-domain operation (z-spec: `doctor` + `check` + `test` on a real spec).
+Use the same checks as the [local quality gate](makefile.md), in one job
+or split into equivalent parallel jobs. Run applicable lint, static
+checks and existing quality ratchets; compare ratchets to the PR merge
+base and repeat on main as a post-merge tripwire. Run
+[Testing's required suites](testing.md#tst-2-select-tests-by-kind-independently-of-the-trigger)
+in their assigned tiers.
 
-- Pass: post-install steps run real commands and fail the job on nonzero.
-- Fail: verification is `command -v`, `--version`, or file-existence only.
+### CI-7: Make required PR evidence fail closed
 
-## 4. Commit-stage speed budget: 10 minutes, hard
+Require every evidence-producing PR leg by its actual status name, or a
+single required aggregate that runs after all its required legs and succeeds
+only when all of them succeed. A missing, failed, cancelled, skipped or
+timed-out required leg cannot produce a passing gate. Change the required
+status configuration with changes to the gate. This does not turn advisory
+reviewers, notifications, Nightly or release runs into PR gates.
 
-The full PR-blocking pipeline completes in **under 10 minutes wall clock,
-targeting 5**. This is the strongest cross-source consensus number in the
-CI literature: Fowler's "ten minute build" [1], Humble & Farley's "under 5
-minutes, ceiling 10" [3], and DORA's Accelerate-sourced "a few minutes,
-upper limit about 10" [4] independently agree.
+### CI-8: Scan every PR for secrets
 
-- Independent jobs run in parallel; matrix legs run in parallel. A slow
-  pipeline is fixed by parallelizing or moving work to a later stage, not
-  by deleting tests.
-- Order checks fastest-first within a job so failures surface early [2], [3].
-- Each repo names its long pole (the slowest leg) in its CI docs so
-  slowness has an owner. Exceeding the budget files a Linear issue.
+Require a secret scan over the PR content in every repo. Match the pinned
+scanner and committed exceptions used by the
+[pre-commit gate](git.md#10-secret-scanning-pre-commit); fail on any
+finding that does not have a pinned exception. Neither a local hook nor
+server-side push protection replaces the CI gate.
 
-## 5. What the pipeline must contain
+### CI-9: Run the shipped installer itself
 
-| Layer | Requirement |
-|-------|-------------|
-| Lint/static | Everything `make check` runs locally, identically in CI. CI checking less than the local gate is a fail. |
-| Unit tests | The full default suite. Tests deselected by default must run somewhere in CI or be deleted. |
-| Quality ratchets | OO/coupling/suppression vs. merge-base, where the repo has them; post-merge tripwire on main. |
-| Installed-artifact | Build the wheel/binary, install it, drive it as a subprocess — entry points, packaging, data files. In-process tests cannot see these faults. |
-| Domain gate | The product's core function exercised for real (z-spec: the spec corpus type-checks and model-checks; lux: rendering; vox: synthesis). |
-| Installer | Per §1–§3, matrixed per OS, including dependency-availability legs where install behavior branches on an optional dependency (z-spec: TeX present/absent). |
-| Secret scan | A `gitleaks` job over the PR content, same pinned scanner and config as the pre-commit hook ([git.md § 10](git.md)); required check, fails on any unpinned finding (see § 9). |
+Where software ships an installer, execute it in the applicable CI legs
+instead of copying its steps into a workflow. Verify the result through the
+installed path using the applicable [Testing proof obligations](testing.md).
 
-The shape follows the test pyramid [2] and Google's size/scope split
-(roughly 80% unit / 15% integration / 5% system) [6]: many small fast
-tests, few large slow ones. The inverted shape ("ice-cream cone") is an
-anti-pattern [2].
+### CI-10: Diagnose failing gates before rerunning them
 
-## 6. Flaky tests: zero tolerance
+Classify a failure before retrying and preserve the failed evidence. Fix
+or quarantine a flaky test the day it is identified; use the quarantine
+lifecycle in [TST-9](testing.md#tst-9-make-quarantines-temporary-and-visible).
 
-A pass must mean releasable; a fail must mean a real defect. DORA's
-guidance is literal: "don't tolerate flaky tests" [5]. Fowler: "99.9%
-green is still red" [1].
+### CI-11: Recover broken main before merging unrelated work
 
-- A test observed to flake is fixed or quarantined **the same day** it is
-  identified; a quarantined test gets a Linear issue and does not silently return.
-- Retrying a failed job to get a green run without diagnosing the failure
-  is prohibited. Re-run only after reading the logs and classifying the
-  failure (real defect / infrastructure / flake), and record the class.
+Treat a broken main as the top priority for whoever merged. Revert first
+by default, and merge only the fix or revert while main is broken
+([Fowler][fowler], [DORA][dora]).
 
-## 7. Broken main: revert first
+### CI-12: Protect the pipeline's trust boundary
 
-A red main is the top priority for whoever merged. The default remedy is
-reverting the offending commit, not debugging in place on mainline [1], [4].
-Nobody merges onto a broken main except the fix or the revert.
+Lock external workflow dependencies to immutable versions and scope each
+job to the privileges it needs. Never interpret untrusted input as commands
+or let a privileged job execute untrusted PR code. Apply the hosting
+implementation in [GitHub](github.md#workflow-standards)
+([GitHub hardening][hardening], [OpenSSF Scorecard][scorecard]).
 
-## 8. Every leg is a required check
+### CI-13: Demonstrate a new gate rejecting bad evidence
 
-Every CI leg the pipeline runs is a required status check in the branch
-ruleset. An advisory leg is a leg that can silently fail forever.
+Before relying on a new gate, observe it fail on a deliberately invalid
+input and record the result in the PR description.
 
-- Pass: the ruleset's `required_status_checks` lists every job and matrix
-  leg by exact name; adding a leg to the workflow and to the ruleset is
-  one change.
-- Fail: any test leg that can be red while the PR merges. A ruleset that
-  requires only `docs` leaves every real gate advisory.
+### CI-14: Set a provenance target for shipped binaries and installers
 
-External advisory reviewers (Bugbot) may stay unrequired with a bounded
-grace policy, per the org workflow's merge gate.
+Document the target assurance level for release provenance. Use
+[SLSA][slsa] as the vocabulary; the org target range is L1–L2.
 
-## 9. Security hardening (machine-checkable)
-
-GitHub's own hardening guide [7] and OpenSSF Scorecard's checks [8] mirror
-each other exactly; this section is verifiable by running Scorecard.
-
-- Third-party actions pinned to full-length commit SHAs, never mutable
-  tags.
-- Top-level workflow `permissions:` read-only; write permissions declared
-  per-job where needed.
-- Untrusted input (`github.event.*`, `github.head_ref`) never interpolated
-  into `run:` bodies — pass through `env:` and quote.
-- `pull_request_target` and secret-bearing `workflow_run` triggers never
-  check out or execute untrusted PR code; widening such a filter requires
-  an explicit head-repository check.
-- A `gitleaks` secret-scanning job is a required check on every PR. It runs
-  the same pinned `gitleaks` and committed `.gitleaks.toml` the pre-commit
-  hook uses ([git.md § 10](git.md)), over the PR's content, so a commit made
-  with `--no-verify` or on a machine without the hook is still caught. The
-  job fails on any unpinned finding. This is the CI half of the secret-scan
-  gate whose local half is the pre-commit hook; GitHub push protection is the
-  server-side backstop behind both.
-
-## 10. Release pipelines: staged promotion, gates seen failing
-
-- Tag-triggered releases promote through stages: build → staging registry
-  (TestPyPI) → install-from-staging smoke test → production. A staging
-  failure blocks production [3].
-- **A new gate is not trusted until it has been observed failing.** Before
-  a new CI check ships, run it once against a deliberately broken input
-  and record where that was done (PR description). A check that has never
-  been seen red proves nothing. (Promoted from z-spec's TESTING.md, where
-  this rule surfaced a model-check gate that could not fail.)
-- Repos that ship installers or binaries should state a SLSA level target
-  for their release pipeline [9]; SLSA is a single-framework ladder, cited
-  as such, and L1–L2 (hosted build, signed provenance) is the ceiling for
-  this org.
-
-## 11. What this standard deliberately does NOT require
-
-Stated explicitly so these do not creep back in under an unearned "best
-practice" label.
-
-- **No code-coverage percentage gate.** DORA does not validate coverage %
-  as a performance predictor [4], [5]; Google frames its own internal bands
-  as "a floor, not a ceiling" [6]. Chasing a number rewards trivial
-  assertions. The enforced alternative is a **test policy**: new
-  functionality ships with tests, per the OpenSSF Best Practices Badge
-  criterion [10], and reviewers hold that line.
-- **No appeal to authority for the OS matrix.** Per-OS testing appears
-  nowhere in the canonical CI literature [1], [3], [4] — §1 is operator
-  policy driven by what we ship, and is cited as exactly that.
-- **No monolithic blocking mega-suite.** The literature's model is staged
-  and parallel, fast things first [1], [2], [3]; a single serial job that runs
-  everything before every merge is the anti-pattern, even though it is
-  common. Parallel jobs inside the §4 budget are the required shape.
-
----
-
-## References
-
-1. Fowler, "Continuous Integration" —
-   <https://martinfowler.com/articles/continuousIntegration.html>
-2. Vocke, "The Practical Test Pyramid" (on martinfowler.com) —
-   <https://martinfowler.com/articles/practical-test-pyramid.html>
-3. Humble & Farley, *Continuous Delivery*, ch. 7 (commit stage);
-   <https://continuousdelivery.com/implementing/patterns/>;
-   <https://martinfowler.com/bliki/DeploymentPipeline.html>
-4. DORA, "Continuous integration" capability —
-   <https://dora.dev/capabilities/continuous-integration/>
-5. DORA, "Test automation" capability —
-   <https://dora.dev/capabilities/test-automation/>
-6. Winters, Manshreck & Wright, *Software Engineering at Google*,
-   ch. 11–12 — <https://abseil.io/resources/swe-book>
-7. GitHub, "Security hardening for GitHub Actions" —
-   <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions>
-8. OpenSSF Scorecard checks —
-   <https://github.com/ossf/scorecard/blob/main/docs/checks.md>
-9. SLSA v1.0 levels — <https://slsa.dev/spec/v1.0/levels>
-10. OpenSSF Best Practices Badge criteria —
-    <https://www.bestpractices.dev/en/criteria/0>
-
-Note on evidence strength: DORA/Accelerate findings are strong practitioner
-research, not fully peer-reviewed causal proof; the 5–10 minute budget and
-flakiness stance are held by three independent sources and are the safest
-claims here. Farley's later per-stage confidence model and Google's coverage
-bands are single-source opinions and are deliberately not normative above.
+[fowler]: https://martinfowler.com/articles/continuousIntegration.html
+[dora]: https://dora.dev/capabilities/continuous-integration/
+[hardening]: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions
+[scorecard]: https://securityscorecards.dev/
+[slsa]: https://slsa.dev/spec/v1.0/levels

@@ -1,6 +1,6 @@
 # Python Standards
 
-**Updated:** 2026-11-24
+**Updated:** 2026-11-29
 
 Standards for all Punt Labs Python projects. This document is the canonical reference — individual project CLAUDE.md files should reference it, not duplicate it.
 
@@ -709,20 +709,11 @@ CLI-only tools (like `punt-kit`) install via `pip install` or `uv tool install` 
 
 ## Release Workflow
 
-Releases are automated via `release.yml`. A tag push (`v*`) triggers the full pipeline:
-
-```text
-build → testpypi → test-install → pypi → published smoke
-```
-
-1. **build** — `uv build` + `uvx twine check dist/*`, uploads artifact
-2. **testpypi** — Publishes to TestPyPI via trusted publishing (OIDC)
-3. **test-install** — Installs and exercises the exact candidate as required by [TST-7](testing.md#tst-7-prove-the-installed-candidate-before-promotion)
-4. **pypi** — Publishes to production PyPI via trusted publishing (OIDC)
-5. **published smoke** — Installs the exact published version from production PyPI in a clean environment and asserts its identity and a representative real operation, as required by [TST-8](testing.md#tst-8-verify-the-published-distribution)
-
-TestPyPI or candidate test failure blocks PyPI publication. A failed published
-smoke fails release verification and alerts the release owner.
+Follow [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate)
+for the release gate and the [Python testing rules](../lang-rules/python/python-testing.md#pl-tt-7-test-the-live-and-distributed-entry-points)
+for candidate and published evidence. Build and validate the distributions
+with `uv build` and `uvx twine check dist/*`. Use the publication workflow
+and environments in [GitHub](github.md#release-workflow-releaseyml).
 
 ### Developer steps
 
@@ -736,7 +727,7 @@ smoke fails release verification and alerts the release owner.
 
 ### Trusted publishing setup (one-time per package)
 
-Authentication uses [trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) — no tokens or secrets needed. Configure each package on both pypi.org and test.pypi.org:
+Authentication uses [trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) — no tokens or secrets needed. Configure each package on pypi.org, and on test.pypi.org only if the project uses staging:
 
 - Owner: `punt-labs`
 - Repository: `<repo-name>`

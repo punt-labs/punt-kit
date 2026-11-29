@@ -9,7 +9,7 @@ Every Punt Labs project with quality gates must include a `Makefile` at the proj
 - **Universal**: `make test` works for every developer, every CI system, every agent. No need to know whether the project uses uv, hatch, npm, or xcodegen.
 - **Discoverable**: `make help` lists available targets. New contributors and agents don't need to read CLAUDE.md to find the right incantation.
 - **Stable interface**: The underlying commands change (uv replaces hatch, ruff replaces flake8), but `make check` stays the same.
-- **Composable**: `check` composes `lint`, `type`, and `test`. CI runs `make check`. Humans run the piece they need.
+- **Composable**: `check` composes `lint`, `type`, and `test`. Humans run the piece they need. [CI-6](ci.md#ci-6-run-the-applicable-local-quality-gates-in-ci) owns how CI runs the same checks.
 
 ## Required targets
 

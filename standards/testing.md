@@ -1,6 +1,6 @@
 # Testing
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-11-29
 
 Run the fastest useful checks first, then test what can break at process,
 platform, provider and distribution boundaries. [vox's testing guide](https://github.com/punt-labs/vox/blob/main/TESTING.md)
@@ -13,7 +13,7 @@ verification, and [Release Process](release-process.md) owns publication.
 For test timing and release test evidence, this standard supersedes the
 numbered tiers and version-only release checks in the legacy [Python
 standard](python.md). The test kinds remain useful selectors. The
-required status checks in [CI §8](ci.md#8-every-leg-is-a-required-check)
+required status checks in [CI-7](ci.md#ci-7-make-required-pr-evidence-fail-closed)
 apply to PR legs; scheduled and release runs have their own gates below.
 
 ## Clauses
@@ -36,11 +36,11 @@ gates required before committing under [Workflow](workflow.md).
 |---|---|---|---|
 | Pre-commit | Before a local commit | <30 s | Run a relevant subset; failure stops commit. |
 | Pre-push | Before a local push | <3 min | Run the default suite and fast local boundary checks; failure stops push. |
-| PR | On the proposed change in CI | <10 min | Run required checks per [CI](ci.md#5-what-the-pipeline-must-contain); failure blocks merge. |
-| Merge to main | On the actual main commit in CI | PR budget for the repeated suite | Repeat required PR checks and publish any successful coverage reference keyed by commit; handle red main per [CI](ci.md#7-broken-main-revert-first). |
-| Nightly | Scheduled against main in trusted CI | ≤1 h | Broader checks; notify an owner on failure. Not a PR status check. |
-| Release candidate | After building the candidate, before production promotion, in trusted release CI | Document a bounded timeout | Automated installed-candidate checks; failure blocks promotion. |
-| Post-release | Immediately after publication, in release CI | <2 min | Published-version smoke; failure triggers release triage. |
+| PR | On the proposed change in CI | [CI-2](ci.md#ci-2-bound-the-pr-critical-path) | Run required checks; failure blocks merge. |
+| Merge to main | On the actual main commit in CI | PR budget for the repeated suite | Repeat required PR checks and publish any successful coverage reference keyed by commit; handle red main per [CI-11](ci.md#ci-11-recover-broken-main-before-merging-unrelated-work). |
+| Nightly | Scheduled against main in trusted CI | [CI-3](ci.md#ci-3-spend-scheduled-runner-time-on-broader-evidence) | Broader checks; report failure to the pipeline. |
+| Release candidate | After building the candidate, before production promotion, in trusted release CI | [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate) | Automated installed-candidate checks; failure blocks promotion. |
+| Post-release | Immediately after publication, in release CI | [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate) | Published-version smoke; failure triggers release triage. |
 
 ### TST-2: Select tests by kind independently of the trigger
 
@@ -100,7 +100,7 @@ must not share mutable resources unless the test is about sharing.
 
 **Applies to:** c, go, pharo, python, rust, swift
 
-Exercise new behavior and regressions under the existing [CI](ci.md#5-what-the-pipeline-must-contain)
+Exercise new behavior and regressions under the existing [CI](ci.md#ci-6-run-the-applicable-local-quality-gates-in-ci)
 and [Workflow](workflow.md) test policies. Report coverage for credential-free
 suites, with line and branch results where supported. State what the report
 includes and excludes. Instrument the child or installed artifact if claiming
@@ -128,10 +128,10 @@ or explicitly incomplete run, not a green check.
 Install the exact candidate in a clean environment. Drive its entry points
 and release-critical workflows, including applicable live and agent cases.
 Reuse Nightly suites where they can target that artifact. Promote the tested
-artifact, not a later rebuild. A staging install check required by [CI](ci.md)
-still applies. Automated success is the test gate; this standard does not
-require manual installed-candidate signoff and does not remove separate
-publication approval or change-level human verification.
+artifact, not a later rebuild. [CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate)
+governs the use of a staging registry. Automated success is the test gate;
+this standard does not require manual installed-candidate signoff and does
+not remove separate publication approval or change-level human verification.
 
 ### TST-8: Verify the published distribution
 
@@ -147,7 +147,7 @@ release owner to triage recovery; it cannot undo publication.
 
 **Applies to:** c, go, pharo, python, rust, swift
 
-Follow the [CI flake policy](ci.md#6-flaky-tests-zero-tolerance). Quarantines
+Follow the [CI flake policy](ci.md#ci-10-diagnose-failing-gates-before-rerunning-them). Quarantines
 must be visible and separately selectable, with a tracked issue, named owner
 and a fix-or-remove deadline within 14 days. Diagnose failures before reruns;
 retries must not erase failed evidence. Review quarantines daily and restore

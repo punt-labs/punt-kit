@@ -1,6 +1,6 @@
 # GitHub Standards
 
-**Updated:** 2026-11-26
+**Updated:** 2026-11-29
 
 Rules for repository configuration, CI/CD, branch protection, and code review across all Punt Labs projects.
 
@@ -65,32 +65,21 @@ Every repository must have at least one GitHub Actions workflow that runs on pul
 
 ### Release workflow (`release.yml`)
 
-Python projects must have a `release.yml` that publishes to PyPI via TestPyPI gate:
-
-```text
-Trigger: tag push (v*) or workflow_dispatch
-
-Pipeline: build → testpypi → test-install → pypi
-```
-
-| Job | Environment | Permissions | What it does |
-|-----|-------------|-------------|-------------|
-| `build` | — | — | `uv build` + `uvx twine check dist/*`, uploads artifact |
-| `testpypi` | `testpypi` | `id-token: write` | Publishes to TestPyPI via trusted publishing |
-| `test-install` | — | — | Installs from TestPyPI, verifies CLI entry point |
-| `pypi` | `release` | `id-token: write` | Publishes to production PyPI via trusted publishing |
-
-**Trusted publishing (OIDC):** Uses `pypa/gh-action-pypi-publish` with `id-token: write` permission. No `PYPI_TOKEN` secret needed. Requires one-time setup of trusted publishers on pypi.org and test.pypi.org (see [Python standards](python.md#trusted-publishing-setup-one-time-per-package)).
-
-**Required GitHub environments:** `testpypi` and `release` (no protection rules for solo dev; add approval gates when team grows).
+[CI-4](ci.md#ci-4-gate-publication-on-the-exact-release-candidate) owns
+the publication gate. For PyPI, publish using the `release` environment
+and trusted publishing through `pypa/gh-action-pypi-publish`. Use the
+`testpypi` environment only when the pipeline uses TestPyPI. Grant
+`id-token: write` only to publishing jobs. See [trusted publishing
+setup](python.md#trusted-publishing-setup-one-time-per-package).
 
 ### Workflow standards
 
 - Pin action versions to full SHA, not tags: `actions/checkout@<sha>` not `actions/checkout@v4`. Tags are mutable.
 - Use `uv` for Python dependency installation (not `pip`).
-- Cache dependencies where possible (`actions/cache` or tool-specific caching).
-- Set timeout for jobs (default: 10 minutes for lint, 20 minutes for tests).
-- Use matrix strategy for multi-version testing only when the project supports multiple Python/Node versions.
+- Configure dependency caches, job timeouts, concurrency and runner matrices
+  using the [Actions rules](../lang-rules/yaml/github-actions-ci.md).
+  [CI-2](ci.md#ci-2-bound-the-pr-critical-path) and
+  [CI-3](ci.md#ci-3-spend-scheduled-runner-time-on-broader-evidence) own the budgets.
 
 ### Markdownlint configuration
 
@@ -160,15 +149,20 @@ Rulesets keep `required_review_thread_resolution` and the required status checks
 
 ## 4. Required Status Checks
 
-Branch protection must require the following status checks to pass before merge:
+Configure required status contexts for [CI-7](ci.md#ci-7-make-required-pr-evidence-fail-closed).
+The following are conventional names when exposing standalone jobs:
 
-| Project type | Required checks |
+| Project type | Conventional standalone checks |
 |-------------|----------------|
 | Python | `lint`, `test`, `docs` |
 | Swift | `Build and Unit Tests`, `Lint`, `docs` |
 | Plugin / docs | `docs` |
 
-Status check names must match the job names in the workflow files so GitHub can match them. Every repo requires the `docs` check (markdownlint).
+Use the exact status contexts emitted by Actions, including matrix names
+when required individually. Include document validation and the
+[PR secret scan](ci.md#ci-8-scan-every-pr-for-secrets) in the required
+contexts or as inputs to a required aggregate. The table is not an
+exhaustive list of required evidence.
 
 ---
 
