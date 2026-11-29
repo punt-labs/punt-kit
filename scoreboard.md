@@ -12,12 +12,11 @@ section with updated dates and data.
 
 ### Projects to Survey
 
-**Python CLI+MCP**: punt-kit, biff, quarry, langlearn-tts, langlearn,
-langlearn-anki, langlearn-imagegen, langlearn-types
+**Python CLI+MCP**: punt-kit, biff, quarry
 
 **Swift**: quarry-menubar, koch-trainer-swift
 
-**Claude Code Plugins**: prfaq, dungeon, z-spec
+**Claude Code Plugins**: prfaq, z-spec
 
 **Org Infrastructure**: .github, claude-plugins
 
@@ -65,15 +64,9 @@ For each project, check:
 | punt-kit | Y | Y | Y | Y | Y |
 | biff | Y | Y | Y | Y | Y |
 | quarry | Y | Y | Y | Y | Y |
-| langlearn-tts | Y | Y | Y | Y | Y |
-| langlearn | Y | - | Y | Y | Y |
-| langlearn-anki | Y | - | Y | Y | Y |
-| langlearn-imagegen | Y | - | Y | Y | Y |
-| langlearn-types | Y | - | Y | Y | Y |
 | quarry-menubar | Y | Y | Y | Y | Y |
 | koch-trainer-swift | Y | Y | Y | Y | Y |
 | prfaq | Y | Y | Y | Y | Y |
-| dungeon | Y | Y | Y | Y | Y |
 | z-spec | Y | Y | Y | Y | Y |
 | .github | Y | Y | Y | Y | . |
 | claude-plugins | Y | Y | Y | Y | . |
@@ -85,15 +78,9 @@ For each project, check:
 | punt-kit | Y | Y | Y | Y |
 | biff | Y | Y | Y | Y |
 | quarry | Y | Y | Y | Y |
-| langlearn-tts | Y | ~ | ~ | Y |
-| langlearn | Y | Y | Y | - |
-| langlearn-anki | Y | Y | Y | - |
-| langlearn-imagegen | Y | Y | Y | - |
-| langlearn-types | Y | Y | Y | - |
 | quarry-menubar | Y | ~ | ~ | - |
 | koch-trainer-swift | Y | ~ | ~ | - |
 | prfaq | Y | . | . | . |
-| dungeon | Y | . | . | . |
 | z-spec | Y | . | . | . |
 | .github | Y | . | . | . |
 | claude-plugins | Y | . | . | . |
@@ -107,11 +94,6 @@ For each project, check:
 | punt-kit | Y | Y | Y | Y |
 | biff | Y | Y | Y | Y |
 | quarry | Y | Y | Y | Y |
-| langlearn-tts | Y | Y | Y | Y |
-| langlearn | Y | Y | Y | Y |
-| langlearn-anki | Y | Y | Y | Y |
-| langlearn-imagegen | Y | Y | Y | Y |
-| langlearn-types | Y | Y | Y | Y |
 
 ### Distribution
 
@@ -120,15 +102,9 @@ For each project, check:
 | punt-kit | . | . | . | Y (punt) |
 | biff | Y | Y | Y | Y (biff) |
 | quarry | Y | Y | Y | . |
-| langlearn-tts | Y | Y | Y | . |
-| langlearn | - | - | - | . |
-| langlearn-anki | - | - | - | . |
-| langlearn-imagegen | - | - | - | . |
-| langlearn-types | . | . | . | . |
 | quarry-menubar | . | . | . | . |
 | koch-trainer-swift | . | . | . | . |
 | prfaq | Y | Y | Y | Y (prfaq) |
-| dungeon | Y | Y | Y | Y (dungeon) |
 | z-spec | . | . | . | - |
 | .github | . | . | . | . |
 | claude-plugins | Y | Y | Y | . |
@@ -137,14 +113,7 @@ For each project, check:
 
 | ID | Repo | Priority | Title |
 |----|------|:--------:|-------|
-| punt-kit-8wd | punt-kit | P2 | Add release.yml to langlearn projects |
-| punt-kit-18i | punt-kit | P2 | Add install.sh to langlearn projects |
-| punt-kit-zud | punt-kit | P2 | Investigate langlearn CI path dependency resolution |
-| punt-kit-t2a | punt-kit | P3 | Add .biff to langlearn projects |
-| punt-kit-4ob | punt-kit | P3 | Pin action SHAs consistently across langlearn CI |
 | punt-kit-3vr | punt-kit | P3 | Automated TestPyPI + PyPI release workflow (template) |
-| langlearn-a8t | langlearn | P3 | Evaluate langlearn-types CLI/MCP surface |
-| langlearn-anki-5eo | langlearn-anki | P3 | Pin setup-uv action to v7.3.0 |
 
 ### Blockers
 

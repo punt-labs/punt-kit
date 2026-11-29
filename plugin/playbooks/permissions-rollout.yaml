@@ -75,9 +75,8 @@ steps:
       duplicates), and write it back. Use jq-style ordering — keep existing
       rules, append new ones.
 
-      Projects to patch: biff, quarry, vox, langlearn-tts, langlearn,
-      langlearn-anki, langlearn-imagegen, langlearn-types, prfaq, dungeon,
-      z-spec, public-website, quarry-menubar, koch-trainer-swift.
+      Projects to patch: biff, quarry, vox, prfaq, z-spec, public-website,
+      quarry-menubar, koch-trainer-swift.
 
       Skip any project that doesn't have .claude/settings.json.
 

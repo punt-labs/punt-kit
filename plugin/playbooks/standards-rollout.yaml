@@ -11,7 +11,7 @@ parameters:
       'CLAUDE.md quality gates', 'GitHub workflow timeout')
   - name: projects
     type: string
-    default: "biff quarry vox langlearn-tts prfaq dungeon z-spec"
+    default: "biff quarry vox prfaq z-spec"
     description: >
       Space-separated list of project directories to update
       (relative to workspace root)
@@ -62,7 +62,7 @@ steps:
     context: |
       For each patched project that has quality gates (Makefile with check
       target, or commands in CLAUDE.md), run them. Fix any failures.
-      Skip projects that are documentation-only (prfaq, dungeon).
+      Skip projects that are documentation-only (prfaq).
 
   - id: commit-and-push
     description: Commit and push changes in each project

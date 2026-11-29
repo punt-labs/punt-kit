@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- The makefile, permissions and standards rollout playbooks, the standards
+  scoreboard and the org profile README no longer name the archived repos
+  (dungeon and the five langlearn repos).
+
 ### Changed
 
 - `punt enable` and `punt disable` now default to personal scope, matching
