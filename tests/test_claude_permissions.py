@@ -131,7 +131,14 @@ class TestGrant:
         assert not [rule for rule in _ALL if rule.startswith("Bash(")]
 
     def test_file_editing_commands_are_ask_carve_outs(self) -> None:
-        assert _ASK == ("Skill(punt:auto)", "Skill(punt:reconcile)")
+        assert _ASK == (
+            "Skill(punt:auto)",
+            "Skill(punt:issue-review)",
+            "Skill(punt:reconcile)",
+        )
+
+    def test_issue_review_writes_to_linear_so_it_must_ask(self) -> None:
+        assert "Skill(punt:issue-review)" in _ASK
 
 
 class TestRevoke:
@@ -234,11 +241,11 @@ class TestHardening:
         moved = tmp_path / "moved"
         real_read = claude_permissions._read  # pyright: ignore[reportPrivateUsage]
 
-        def swap_then_read(dir_fd: int) -> tuple[dict[str, object], int]:
+        def swap_then_read(dir_fd: int, name: str) -> tuple[dict[str, object], int]:
             if not moved.exists():
                 (repo / ".claude").rename(moved)
                 (repo / ".claude").symlink_to(outside, target_is_directory=True)
-            return real_read(dir_fd)
+            return real_read(dir_fd, name)
 
         monkeypatch.setattr(claude_permissions, "_read", swap_then_read)
         change = ProjectPermissions(repo).grant()

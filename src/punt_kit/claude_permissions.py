@@ -1,4 +1,4 @@
-"""punt's allow and ask rules in a project's ``.claude/settings.json``.
+"""Punt's allow and ask rules in scoped Claude Code settings.
 
 ``punt enable`` is the operator's explicit opt-in, so it grants Claude Code
 permission to run the punt plugin's slash commands without a prompt. The rules
@@ -26,16 +26,15 @@ if TYPE_CHECKING:
 
 __all__ = ["PUNT_RULES", "PermissionChange", "ProjectPermissions"]
 
-# Ask beats allow, so release and editing commands still prompt.
+# Ask beats allow, so release, editing and Linear-writing commands still prompt.
 # The Bash(punt:*) rule belongs to the punt repo init baseline.
 PUNT_RULES: Final[dict[str, tuple[str, ...]]] = {
     "allow": ("Skill(punt:*)",),
-    "ask": tuple(f"Skill(punt:{cmd})" for cmd in ("auto", "reconcile")),
+    "ask": tuple(f"Skill(punt:{cmd})" for cmd in ("auto", "issue-review", "reconcile")),
 }
 
 _NEW_FILE_MODE: Final = 0o644
 _SETTINGS: Final = "settings.json"
-_LOCK: Final = ".settings.json.punt-import.lock"
 _NOFOLLOW: Final = os.O_NOFOLLOW | os.O_CLOEXEC
 
 
@@ -51,11 +50,11 @@ class PermissionChange:
     changed: tuple[str, ...] = ()
     error: str = ""
 
-    def lines(self, verb: str) -> list[str]:
+    def lines(self, verb: str, settings: str = _SETTINGS) -> list[str]:
         """Return one report line per changed rule, the refusal, or none."""
         if self.error:
             return [f"Permissions not changed: {self.error}"]
-        return [f"Permission {verb} .claude/settings.json: {r}" for r in self.changed]
+        return [f"Permission {verb} .claude/{settings}: {r}" for r in self.changed]
 
 
 @final
@@ -72,14 +71,16 @@ class ProjectPermissions:
     and rule in the file is preserved.
     """
 
-    __slots__ = ("_root",)
+    __slots__ = ("_root", "_settings")
 
     _root: Path
+    _settings: str
 
-    def __new__(cls, root: Path) -> Self:
+    def __new__(cls, root: Path, *, local: bool = False) -> Self:
         """Create an editor for the repository at ``root``."""
         self = super().__new__(cls)
         self._root = root
+        self._settings = "settings.local.json" if local else _SETTINGS
         return self
 
     def grant(self) -> PermissionChange:
@@ -118,7 +119,7 @@ class ProjectPermissions:
                     return PermissionChange()
                 try:
                     return PermissionChange(
-                        changed=_locked_apply(dir_fd, rules, add=add)
+                        changed=_locked_apply(dir_fd, self._settings, rules, add=add)
                     )
                 finally:
                     os.close(dir_fd)
@@ -161,26 +162,29 @@ def _open_claude_dir(root_fd: int, *, create: bool) -> int | None:
 
 
 def _locked_apply(
-    dir_fd: int, rules: dict[str, tuple[str, ...]], *, add: bool
+    dir_fd: int, name: str, rules: dict[str, tuple[str, ...]], *, add: bool
 ) -> tuple[str, ...]:
     """Run :func:`_apply` holding the shared lock in ``.claude``."""
-    if not add and not _exists(dir_fd, _SETTINGS):
+    if not add and not _exists(dir_fd, name):
         return ()
     # Refuse a bad file before creating the lock, so a refusal leaves nothing
     # behind; the locked pass below re-validates.
-    settings = _read(dir_fd)[0]
+    settings = _read(dir_fd, name)[0]
     for tier in rules:
-        _rule_list(settings, tier)
+        _rule_list(settings, tier, name)
+    lock_name = f".{name}.punt-import.lock"
     try:
-        lock = os.open(_LOCK, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600, dir_fd=dir_fd)
+        lock = os.open(
+            lock_name, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600, dir_fd=dir_fd
+        )
     except OSError as exc:
-        raise _refuse_link(exc, f".claude/{_LOCK}") from exc
+        raise _refuse_link(exc, f".claude/{lock_name}") from exc
     try:
         if not stat.S_ISREG(os.fstat(lock).st_mode):
-            msg = f".claude/{_LOCK} is not a regular file"
+            msg = f".claude/{lock_name} is not a regular file"
             raise ValueError(msg)
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return _apply(dir_fd, rules, add=add)
+        return _apply(dir_fd, name, rules, add=add)
     finally:
         os.close(lock)
 
@@ -194,59 +198,92 @@ def _exists(dir_fd: int, name: str) -> bool:
 
 
 def _apply(
-    dir_fd: int, rules: dict[str, tuple[str, ...]], *, add: bool
+    dir_fd: int, name: str, rules: dict[str, tuple[str, ...]], *, add: bool
 ) -> tuple[str, ...]:
     """Edit each tier's list in place and write it back if it changed."""
-    settings, mode = _read(dir_fd)
-    changed: tuple[str, ...] = ()
-    for tier, owned in rules.items():
-        have = _rule_list(settings, tier, create=add)
-        if add:
-            added = tuple(rule for rule in owned if rule not in have)
-            have.extend(added)
-            changed += added
-        else:
-            removed = tuple(rule for rule in owned if rule in have)
-            have[:] = [rule for rule in have if rule not in removed]
-            changed += removed
+    settings, mode = _read(dir_fd, name)
+    changed = tuple(
+        rule
+        for tier, owned in rules.items()
+        for rule in _RuleEdit(_rule_list(settings, tier, name, create=add)).apply(
+            owned, add=add
+        )
+    )
     if changed:
-        _write(dir_fd, json.dumps(settings, indent=2) + "\n", mode)
+        _write(dir_fd, name, json.dumps(settings, indent=2) + "\n", mode)
     return changed
 
 
-def _read(dir_fd: int) -> tuple[dict[str, object], int]:
+@final
+class _RuleEdit:
+    """Edit an existing permission array without moving unrelated entries."""
+
+    _rules: list[object]
+
+    def __new__(cls, rules: list[object]) -> Self:
+        self = super().__new__(cls)
+        self._rules = rules
+        return self
+
+    def apply(self, owned: tuple[str, ...], *, add: bool) -> tuple[str, ...]:
+        """Add or remove the owned entries and return the changed values."""
+        return self._insert(owned) if add else self._remove(owned)
+
+    def _insert(self, owned: tuple[str, ...]) -> tuple[str, ...]:
+        rules = self._rules
+        added = tuple(rule for rule in sorted(owned) if rule not in rules)
+        for rule in added:
+            position = next(
+                (
+                    i
+                    for i, value in enumerate(rules)
+                    if isinstance(value, str) and value > rule
+                ),
+                len(rules),
+            )
+            rules.insert(position, rule)
+        return added
+
+    def _remove(self, owned: tuple[str, ...]) -> tuple[str, ...]:
+        rules = self._rules
+        removed = tuple(rule for rule in owned if rule in rules)
+        rules[:] = [rule for rule in rules if rule not in removed]
+        return removed
+
+
+def _read(dir_fd: int, name: str) -> tuple[dict[str, object], int]:
     """Return the parsed settings and file mode; ``{}`` when absent.
 
     Refuses a symlink, a non-regular file, and a non-object.
     """
     try:
-        fd = os.open(_SETTINGS, os.O_RDONLY | os.O_NONBLOCK | _NOFOLLOW, dir_fd=dir_fd)
+        fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | _NOFOLLOW, dir_fd=dir_fd)
     except FileNotFoundError:
         return {}, _NEW_FILE_MODE
     except OSError as exc:
-        raise _refuse_link(exc, _SETTINGS) from exc
+        raise _refuse_link(exc, name) from exc
     with os.fdopen(fd, "rb") as handle:
         info = os.fstat(handle.fileno())
         if not stat.S_ISREG(info.st_mode):
-            msg = ".claude/settings.json is not a regular file"
+            msg = f".claude/{name} is not a regular file"
             raise ValueError(msg)
         raw = handle.read()
     try:
         data: object = json.loads(raw.decode("utf-8"))
     except json.JSONDecodeError as exc:
-        msg = f".claude/settings.json is not valid JSON ({exc.msg})"
+        msg = f".claude/{name} is not valid JSON ({exc.msg})"
         raise ValueError(msg) from exc
     except UnicodeDecodeError as exc:
-        msg = ".claude/settings.json is not valid UTF-8"
+        msg = f".claude/{name} is not valid UTF-8"
         raise ValueError(msg) from exc
     if not isinstance(data, dict):
-        msg = ".claude/settings.json is not a JSON object"
+        msg = f".claude/{name} is not a JSON object"
         raise ValueError(msg)
     return cast("dict[str, object]", data), stat.S_IMODE(info.st_mode)
 
 
 def _rule_list(
-    settings: dict[str, object], tier: str, *, create: bool = True
+    settings: dict[str, object], tier: str, name: str, *, create: bool = True
 ) -> list[object]:
     """Return ``permissions.<tier>``, created if absent and *create*.
 
@@ -256,19 +293,19 @@ def _rule_list(
     """
     permissions = settings.setdefault("permissions", {})
     if not isinstance(permissions, dict):
-        msg = ".claude/settings.json 'permissions' is not an object"
+        msg = f".claude/{name} 'permissions' is not an object"
         raise ValueError(msg)
     tiers = cast("dict[str, object]", permissions)
     rules = tiers.setdefault(tier, []) if create else tiers.get(tier, [])
     if not isinstance(rules, list):
-        msg = f".claude/settings.json 'permissions.{tier}' is not a list"
+        msg = f".claude/{name} 'permissions.{tier}' is not a list"
         raise ValueError(msg)
     return cast("list[object]", rules)
 
 
-def _write(dir_fd: int, text: str, mode: int) -> None:
+def _write(dir_fd: int, name: str, text: str, mode: int) -> None:
     """Replace ``settings.json`` atomically inside the pinned ``.claude``."""
-    tmp = f".settings.json.{secrets.token_hex(8)}.tmp"
+    tmp = f".{name}.{secrets.token_hex(8)}.tmp"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW
     fd = os.open(tmp, flags, 0o600, dir_fd=dir_fd)
     try:
@@ -277,7 +314,7 @@ def _write(dir_fd: int, text: str, mode: int) -> None:
             handle.flush()
             os.fchmod(handle.fileno(), mode)
             os.fsync(handle.fileno())
-        os.replace(tmp, _SETTINGS, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        os.replace(tmp, name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp, dir_fd=dir_fd)
