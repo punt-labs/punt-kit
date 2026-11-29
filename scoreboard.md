@@ -128,10 +128,10 @@ For each project, check:
 
 | Category | Compliant | Partial | Missing | N/A |
 |----------|:---------:|:-------:|:-------:|:---:|
-| Project files (5 items x 15 repos) | 67 | 0 | 4 | 4 |
-| CI workflows (4 items x 15 repos) | 27 | 6 | 8 | 19 |
-| Quality gates (4 items x 8 repos) | 32 | 0 | 0 | 0 |
-| Distribution (4 items x 15 repos) | 18 | 0 | 6 | 36 |
+| Project files (5 items x 9 repos) | 43 | 0 | 0 | 2 |
+| CI workflows (4 items x 9 repos) | 18 | 4 | 2 | 12 |
+| Quality gates (4 items x 3 repos) | 12 | 0 | 0 | 0 |
+| Distribution (4 items x 9 repos) | 15 | 0 | 1 | 20 |
 
-**Overall**: 144 compliant, 6 partial, 18 missing, 59 N/A out of 227 checks.
+**Overall**: 88 compliant, 4 partial, 3 missing, 34 N/A out of 129 checks.
 All missing items are tracked in open beads.
