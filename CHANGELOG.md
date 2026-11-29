@@ -4,12 +4,6 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Removed
-
-- The makefile, permissions and standards rollout playbooks, the standards
-  scoreboard and the org profile README no longer name the archived repos
-  (dungeon and the five langlearn repos).
-
 ### Changed
 
 - `punt enable` and `punt disable` now default to personal scope, matching
@@ -47,6 +41,9 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 
+- The makefile, permissions and standards rollout playbooks, the standards
+  scoreboard and the org profile README no longer name the archived repos
+  (dungeon and the five langlearn repos).
 - Beads support is removed from `punt repo init`, `punt repo audit`,
   `punt status` and the release preflight: init no longer runs `bd init` or
   creates `.beads/`, audit no longer checks for beads and now checks the Linear
