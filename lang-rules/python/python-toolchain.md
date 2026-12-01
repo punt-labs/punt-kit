@@ -78,8 +78,8 @@ typeCheckingMode = "strict"
 ## PL-TC-4: Test Framework
 
 **Statement**: Use `pytest` for all testing. Configuration in `pyproject.toml`
-under `[tool.pytest.ini_options]`. Tests live in `tests/` mirroring source
-structure.
+under `[tool.pytest.ini_options]`. Tests live in `tests/`; see
+[PL-TT-8](python-testing.md#pl-tt-8-lay-out-tests-by-kind) for layout by kind.
 
 **Criterion**:
 

@@ -120,17 +120,18 @@ under `tools/` or score a vendored copy.
 ## PY-BS-6: Every Module Must Have Tests
 
 **Statement**: Untested code is unfinished code. Every source module must have a
-corresponding test file. Tests mirror source structure.
+corresponding test file. For unit and component tests, follow
+[PL-TT-8](python-testing.md#pl-tt-8-lay-out-tests-by-kind).
 
-**Naming**: `src/package/core.py` → `tests/test_core.py`.
+**Naming**: for a unit test, `src/package/core.py` → `tests/unit/package/test_core.py`.
 
 **Criterion**:
 
-- Pass: every `.py` module in `src/` has a corresponding `test_*.py` in `tests/`
+- Pass: every `.py` module in `src/` has a corresponding `test_*.py` under `tests/`
 - Fail: source module with no test file
 
 **Tooling**:
 
-- Shell check: for each `src/**/*.py`, verify `tests/test_*.py` exists
+- Shell check: for each `src/**/*.py`, verify it has a corresponding test file
 - `make test` target must exist and run the test suite
 - pytest: `pytest --co -q` lists collected tests (zero = fail)

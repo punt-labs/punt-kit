@@ -133,23 +133,24 @@ func testStart_whileRunning_throws() throws {
 - LLM review: for each `enum ...: Error`, is every case constructed by some
   test?
 
-## SW-TT-6: A Type Ships With Its Tests, and the Trees Mirror
+## SW-TT-6: A Type Ships With Its Tests
 
 **Statement**: A change to a type updates the tests that pin its behavior in
-the same change; a new type arrives with its tests. The test target mirrors
-the source layout — tests for `Models/` under the test target's `Models/`,
+the same change; a new type arrives with its tests. In the unit and component
+test target, follow [SW-TST-6](swift-testing-tiers.md#sw-tst-6-lay-out-tests-by-kind):
+tests for `Models/` go under that target's `Models/`,
 services under `Services/`, view models under `ViewModels/` — so the tests
 for a type are found by path.
 
 **Criterion**:
 
-- Pass: diffs touching a type touch its tests; the test tree's directories
-  mirror the source tree's
-- Fail: a behavior change with no test change; test files piled flat while
-  the source tree is structured
+- Pass: diffs touching a type touch its tests; unit and component test
+  directories mirror the source tree
+- Fail: a behavior change with no test change; unit and component test
+  files piled flat while the source tree is structured
 
 **Tooling**:
 
 - LLM review: diff includes test changes proportional to source changes
-- Grep: for each source directory, a matching test directory exists once the
-  target is large enough to structure
+- Review: each source directory with unit or component tests has a matching
+  directory in their test target

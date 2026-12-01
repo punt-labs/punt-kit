@@ -6,7 +6,7 @@ paths:
 
 # Pharo Testing Tiers
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Language rules for the [Testing standard](https://github.com/punt-labs/punt-kit/blob/main/standards/testing.md).
 
@@ -38,4 +38,12 @@ Name separate SUnit suites for live and agent tests and run them with explicit t
 
 **Implements:** TST-9, TST-10 · **Gate:** SUnit suite selection and review (code-reviewer)
 
-Keep quarantined cases in a separately runnable named suite with issue references. Document the headless invocation, image and VM, baseline and suite selection by tier.
+Keep quarantined cases in a separately runnable named suite with issue references. Document the headless invocation, image and VM, baseline and suite selection by tier, and map test package directories to kinds.
+
+## PH-TST-6: Lay out tests by kind
+
+**Implements:** TST-11 · **Gate:** review (code-reviewer)
+
+Put SUnit unit and component tests in the corresponding test package for
+each source package. Give each other kind its own Tonel package directory
+and named suite. Load shared support through the test baseline group.

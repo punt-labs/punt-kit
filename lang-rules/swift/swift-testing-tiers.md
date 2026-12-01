@@ -7,7 +7,7 @@ paths:
 
 # Swift Testing Tiers
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Language rules for the [Testing standard](https://github.com/punt-labs/punt-kit/blob/main/standards/testing.md).
 These gates use the unit and UI suite split in SW-TT-1; the
@@ -41,4 +41,12 @@ Select live and agent cases through named targets or plans in trusted workflows.
 
 **Implements:** TST-9, TST-10 · **Gate:** test plan and review (code-reviewer)
 
-Keep quarantined cases separately runnable, for example in an alternate test plan, with tracked reasons. Document the target, plan and destination for each tier.
+Keep quarantined cases separately runnable, for example in an alternate test plan, with tracked reasons. Document the target, plan and destination for each tier, and map test directories to kinds.
+
+## SW-TST-6: Lay out tests by kind
+
+**Implements:** TST-11 · **Gate:** review (code-reviewer)
+
+Mirror source groups in the unit and component test target. Put each
+other kind in its own directory and point the applicable test target or
+plan at it. Add shared support to test targets only.

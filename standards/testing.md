@@ -1,13 +1,13 @@
 # Testing
 
-**Introduced:** 2026-11-22 · **Updated:** 2026-11-29
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Run the fastest useful checks first, then test what can break at process,
 platform, provider and distribution boundaries. [vox's testing guide](https://github.com/punt-labs/vox/blob/main/TESTING.md)
 is the reference implementation, not a cross-repo inventory of test kinds.
 
-This standard defines when tests run and what they prove. [CI](ci.md) owns
-required checks and supported-platform matrices, [Makefile](makefile.md)
+This standard defines how to organize tests, when they run and what they
+prove. [CI](ci.md) owns required checks and supported-platform matrices, [Makefile](makefile.md)
 owns common commands, [Workflow](workflow.md) owns change-level
 verification, and [Release Process](release-process.md) owns publication.
 For test timing and release test evidence, this standard supersedes the
@@ -158,6 +158,20 @@ fixed tests to their normal gate.
 **Applies to:** c, go, pharo, python, rust, swift
 
 Link to this standard from the project test guide or agent instructions.
-Document why any tier or kind does not apply. Track progress, audit findings
-and deviations in the project and Linear, not in standards or language
-rules. Record the scope, reason, owner and expiry of each deviation.
+Map test directories to the kinds in [TST-2](#tst-2-select-tests-by-kind-independently-of-the-trigger)
+so a reviewer can tell where a new test belongs. Document why any tier or
+kind does not apply. Track progress, audit findings and deviations in the
+project and Linear, not in standards or language rules. Record the scope,
+reason, owner and expiry of each deviation.
+
+### TST-11: Organize tests by kind
+
+**Applies to:** c, go, pharo, python, rust, swift
+
+Organize tests by the kinds in [TST-2](#tst-2-select-tests-by-kind-independently-of-the-trigger),
+not by when they run. Group unit and component tests alongside the source
+they exercise, with one corresponding test package per source package.
+Give each applicable subprocess, e2e, live, agent and domain-specific kind
+its own directory, grouping tests by entry point or user path, not by
+source package. Put shared fixtures and fakes in a test support package
+that product code never imports.

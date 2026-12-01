@@ -7,7 +7,7 @@ paths:
 
 # C Testing Tiers
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Language rules for the [Testing standard](https://github.com/punt-labs/punt-kit/blob/main/standards/testing.md).
 Apply these gates to the CTest conventions in the [C test rules](tests.md).
@@ -40,4 +40,12 @@ Select applicable live and agent suites by explicit CTest labels or harness comm
 
 **Implements:** TST-9, TST-10 · **Gate:** CTest selection and review (code-reviewer)
 
-Use a separately selectable CTest label or target for quarantine, with an issue reference per case. Document the CMake preset, CTest selectors and commands for each tier.
+Use a separately selectable CTest label or target for quarantine, with an issue reference per case. Document the CMake preset, CTest selectors and commands for each tier, and map test directories to kinds.
+
+## C-TST-6: Lay out tests by kind
+
+**Implements:** TST-11 · **Gate:** review (code-reviewer)
+
+Use a CMake test directory and target for each source module's unit and
+component tests. Give each other kind a directory with its own CTest
+label or target. Link shared support only into test targets.

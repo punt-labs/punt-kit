@@ -50,6 +50,16 @@ than the checkout's `.tmp`.
 | Live | `uv run python tools/record_gh_fixtures.py --check` replays the recorded read-only `gh` commands and compares response shapes. Needs an authenticated `gh`. | Yes, manual. |
 | Agent | The plugin under `plugin/` needs a real Claude Code session. | Manual only; see [Deviations](#deviations) |
 
+## Test locations
+
+The default `tests/` tree currently holds both unit and component tests and
+local subprocess tests; `tests/harness/` supports the subprocess hook checks.
+`tests/fixtures/`, `tests/helpers.py` and `tests/conftest.py` provide shared
+test support. The e2e entry point is `scripts/smoke-release.sh`. The domain
+check is `tools/check_standards.py`, with unit tests in
+`tests/test_check_standards.py`. The manual live check runs from
+`tools/record_gh_fixtures.py`; there is no automated agent test directory.
+
 ## Isolation
 
 `tests/conftest.py` points `GIT_CONFIG_GLOBAL` at a test-owned config and
