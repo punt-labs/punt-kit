@@ -5,6 +5,8 @@ paths:
 
 # Go Test Rules
 
+**Updated:** 2026-12-01
+
 Per-file rules distilled from the Punt Labs Go standard
 (punt-kit `standards/go.md`).
 
@@ -21,7 +23,8 @@ Per-file rules distilled from the Punt Labs Go standard
   working directory.
 - `t.Helper()` in every helper that calls `t.Fatal`, `t.Error`, or a
   testify assertion, so failures report the caller's line.
-- Tests mirror source 1:1: `store.go` has `store_test.go`.
+- For unit and component test placement, see
+  [GO-TST-6](go-testing-tiers.md#go-tst-6-lay-out-tests-by-kind).
 - A change to a module and the change to its tests are one change,
   not two.
 

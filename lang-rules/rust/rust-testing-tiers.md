@@ -6,7 +6,7 @@ paths:
 
 # Rust Testing Tiers
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Language rules for the [Testing standard](https://github.com/punt-labs/punt-kit/blob/main/standards/testing.md).
 
@@ -38,4 +38,12 @@ Select live and agent test targets or features explicitly in trusted CI. Install
 
 **Implements:** TST-9, TST-10 · **Gate:** Cargo selection and review (code-reviewer)
 
-Keep quarantines in a separate target or use `#[ignore = "issue and reason"]` with a command to list and run the ignored cases. Document Cargo targets and feature sets by tier.
+Keep quarantines in a separate target or use `#[ignore = "issue and reason"]` with a command to list and run the ignored cases. Document Cargo targets and feature sets by tier, and map test directories to kinds.
+
+## RUST-TST-6: Lay out tests by kind
+
+**Implements:** TST-11 · **Gate:** review (code-reviewer)
+
+Use `#[cfg(test)]` modules for unit and component tests alongside the
+source. Register Cargo test targets from separate kind directories under
+`tests/`. Keep shared support in a test module or a dev-dependency.

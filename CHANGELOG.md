@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Define test layout by kind (TST-11): align unit and component tests with
+  source packages, group other kinds by entry point or user path, and keep
+  shared test support out of product code. Map test directories to kinds
+  in the project test guide (TST-10).
+
 - Define PR, Nightly and release CI budgets and platform coverage. Permit a
   fail-closed PR aggregate, require matching CI and local secret scans, and
   gate publication on the tested artifact rather than mandatory staging.

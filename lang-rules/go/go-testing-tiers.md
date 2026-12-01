@@ -6,7 +6,7 @@ paths:
 
 # Go Testing Tiers
 
-**Introduced:** 2026-11-22
+**Introduced:** 2026-11-22 · **Updated:** 2026-12-01
 
 Language rules for the [Testing standard](https://github.com/punt-labs/punt-kit/blob/main/standards/testing.md).
 
@@ -38,4 +38,14 @@ Select live and agent suites with explicit package, tag or harness commands in t
 
 **Implements:** TST-9, TST-10 · **Gate:** test selection and review (code-reviewer)
 
-Expose quarantined tests with a separate selection (for example a `quarantine` build tag) and an issue reference at each excluded test. Document package and flag selections for local hooks and CI.
+Expose quarantined tests with a separate selection (for example a `quarantine` build tag) and an issue reference at each excluded test. Document package and flag selections for local hooks and CI, and map test directories to kinds.
+
+## GO-TST-6: Lay out tests by kind
+
+**Implements:** TST-11 · **Gate:** review (code-reviewer)
+
+Put unit and component tests in `_test.go` files in the source package
+directory. Pair unit test files with the source files they exercise:
+`foo_test.go` beside `foo.go`. Use a separate Go test package directory
+for each other kind.
+Keep shared fixtures and fakes in a test-only helper package.

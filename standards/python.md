@@ -1,6 +1,6 @@
 # Python Standards
 
-**Updated:** 2026-11-29
+**Updated:** 2026-12-01
 
 Standards for all Punt Labs Python projects. This document is the canonical reference — individual project CLAUDE.md files should reference it, not duplicate it.
 
@@ -499,9 +499,9 @@ missing directive.
       <command>.py           #   One module per command
     ...
   tests/
-    conftest.py             # Shared fixtures
-    test_*.py               # Test modules mirror source
-    test_commands/          # (if commands/ exists) One test file per command
+    unit/<package>/         # Unit and component tests
+      test_core.py
+      commands/             # (if commands/ exists) One test file per command
   CLAUDE.md                 # Project-specific instructions (references this doc)
   CHANGELOG.md              # Keep a Changelog format
   README.md                 # User-facing documentation
@@ -584,7 +584,9 @@ The full naming convention is in [Naming](naming.md).
 ## Testing
 
 - Every module ships with tests. Untested code is unfinished code.
-- Tests mirror source structure: `test_cli.py`, `test_server.py`, etc.
+- See [TST-11](testing.md#tst-11-organize-tests-by-kind) and its
+  [Python rule](../lang-rules/python/python-testing.md#pl-tt-8-lay-out-tests-by-kind)
+  for test layout.
 - Fix failures; handle flaky cases under [Testing](testing.md#tst-9-make-quarantines-temporary-and-visible).
 - Integration tests requiring external services are marked with pytest markers (e.g., `@pytest.mark.integration`).
 

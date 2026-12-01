@@ -6,6 +6,8 @@ paths:
 
 # Go Project Layout and Modules
 
+**Updated:** 2026-12-01
+
 Per-file rules distilled from the Punt Labs Go standard
 (punt-kit `standards/go.md`).
 
@@ -27,7 +29,7 @@ Per-file rules distilled from the Punt Labs Go standard
   `common` dump packages.
 - CLI framework code — command trees, flag definitions, output
   formatting — lives in `cmd/`, never in `internal/`.
-- Tests mirror source 1:1: `store.go` has `store_test.go`.
+- For test layout, see [GO-TST-6](go-testing-tiers.md#go-tst-6-lay-out-tests-by-kind).
 
 ## Engine and Clients
 

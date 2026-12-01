@@ -1,6 +1,6 @@
 # Go Standards
 
-**Updated:** 2026-11-22
+**Updated:** 2026-12-01
 
 Standards for all Punt Labs Go projects. This document is the canonical
 reference --- individual project CLAUDE.md files should reference it, not
@@ -73,7 +73,7 @@ networked client across the socket.
     main.go               # Entry point: flag parsing, version injection, os.Exit
   internal/<domain>/
     <domain>.go            # Types, constructors, core logic
-    <domain>_test.go       # Tests mirror source 1:1
+    <domain>_test.go       # Unit and component tests
     store.go               # Filesystem or DB persistence (if applicable)
     ...
   Makefile                 # Build, lint, test (see makefile.md)
@@ -225,7 +225,9 @@ Tests run through the Go toolchain and are wired into `make check` as the gate. 
 3. **Table-driven tests.** Use a slice of test cases with descriptive names. Run each case in a subtest with `t.Run`.
 4. **`t.TempDir()` for filesystem tests.** Never write to `/tmp` or the working directory. `t.TempDir()` is automatically cleaned up.
 5. **`t.Helper()` in test helpers.** Every helper function that calls `t.Fatal`, `t.Error`, or testify assertions must call `t.Helper()` so failure messages report the caller's line.
-6. **Tests mirror source 1:1.** `store.go` has `store_test.go`. `ext.go` has `ext_test.go`.
+6. See [TST-11](testing.md#tst-11-organize-tests-by-kind) and its
+   [Go rule](../lang-rules/go/go-testing-tiers.md#go-tst-6-lay-out-tests-by-kind)
+   for test layout.
 
 ### Table-driven test pattern
 

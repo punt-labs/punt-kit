@@ -50,6 +50,16 @@ than the checkout's `.tmp`.
 | Live | `uv run python tools/record_gh_fixtures.py --check` replays the recorded read-only `gh` commands and compares response shapes. Needs an authenticated `gh`. | Yes, manual. |
 | Agent | The plugin under `plugin/` needs a real Claude Code session. | Manual only; see [Deviations](#deviations) |
 
+## Test locations
+
+The default `tests/` tree currently holds both unit and component tests and
+local subprocess tests; `tests/harness/` supports the subprocess hook checks.
+`tests/fixtures/`, `tests/helpers.py` and `tests/conftest.py` provide shared
+test support. The e2e entry point is `scripts/smoke-release.sh`. The domain
+check is `tools/check_standards.py`, with unit tests in
+`tests/test_check_standards.py`. The manual live check runs from
+`tools/record_gh_fixtures.py`; there is no automated agent test directory.
+
 ## Isolation
 
 `tests/conftest.py` points `GIT_CONFIG_GLOBAL` at a test-owned config and
@@ -87,4 +97,5 @@ the punt-kit maintainers, expiring 2026-12-07.
 | --- | --- | --- |
 | TST-2, TST-6, TST-7, TST-8 | Agent kind | The plugin's slash commands and `auto` playbook skill are verified by hand with `claude -p --plugin-dir plugin` ([docs/WORKFLOW.md](docs/WORKFLOW.md)), not by a trusted automated agent job on Nightly, the candidate or the published plugin. |
 | TST-2 | Subprocess kind | Subprocess tests run inside the default suite; there is no marker to select them alone. |
+| TST-11 | Subprocess test layout | Unit, component and subprocess tests share the existing `tests/` tree. Keep the paths used by the current default and staged-path selectors until tests can be split by kind and those selectors updated together. |
 | TST-6 | Live kind | `record_gh_fixtures.py --check` is run by hand, not on a schedule: it needs a token that can read rulesets and branch protection, and `gh_api_rules_branches_governed.json` has drifted from the live ruleset and must be re-recorded first. |
