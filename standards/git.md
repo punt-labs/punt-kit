@@ -304,7 +304,7 @@ maintain.
 
 This is the local gate; CI re-runs `gitleaks` as a required check so a commit
 made with `--no-verify` (or on a machine without the hook) is still caught
-([ci.md § 9](ci.md), § "Security hardening"). GitHub's push protection and
+([CI-8](ci.md#ci-8-scan-every-pr-for-secrets)). GitHub's push protection and
 secret scanning are the server-side backstop behind both
 ([github.md](github.md)). `gitleaks` catches **secrets** (keys, tokens,
 credentials); it is distinct from the committed-content PII/profanity scrub

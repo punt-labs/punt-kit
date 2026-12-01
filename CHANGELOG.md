@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Define PR, Nightly and release CI budgets and platform coverage. Permit a
+  fail-closed PR aggregate, require matching CI and local secret scans, and
+  gate publication on the tested artifact rather than mandatory staging.
+  CI policy clauses now trace to Actions implementation rules.
+
 - `punt enable` and `punt disable` now default to personal scope, matching
   ethos, lux and vox rather than staging the default across two releases.
   Use `--scope project` for team changes; existing shared activation stays in
