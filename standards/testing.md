@@ -173,5 +173,7 @@ not by when they run. Group unit and component tests alongside the source
 they exercise, with one corresponding test package per source package.
 Give each applicable subprocess, e2e, live, agent and domain-specific kind
 its own directory, grouping tests by entry point or user path, not by
-source package. Put shared fixtures and fakes in a test support package
-that product code never imports.
+source package. If a test fits multiple kinds, put it in the directory
+for the outermost boundary it exercises: an installed-artifact smoke test
+belongs with e2e tests, not subprocess tests. Put shared fixtures and fakes
+in a test support package that product code never imports.
