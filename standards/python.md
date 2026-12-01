@@ -1,6 +1,6 @@
 # Python Standards
 
-**Updated:** 2026-11-29
+**Updated:** 2026-12-01
 
 Standards for all Punt Labs Python projects. This document is the canonical reference — individual project CLAUDE.md files should reference it, not duplicate it.
 

@@ -7,6 +7,8 @@ paths:
 
 # Toolchain Standards
 
+**Updated:** 2026-12-01
+
 ## PL-TC-1: Package Manager
 
 **Statement**: Use `uv` for all package management — virtual environments, dependency

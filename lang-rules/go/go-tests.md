@@ -5,6 +5,8 @@ paths:
 
 # Go Test Rules
 
+**Updated:** 2026-12-01
+
 Per-file rules distilled from the Punt Labs Go standard
 (punt-kit `standards/go.md`).
 

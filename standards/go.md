@@ -1,6 +1,6 @@
 # Go Standards
 
-**Updated:** 2026-11-22
+**Updated:** 2026-12-01
 
 Standards for all Punt Labs Go projects. This document is the canonical
 reference --- individual project CLAUDE.md files should reference it, not

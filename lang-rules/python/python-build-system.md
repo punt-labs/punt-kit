@@ -6,7 +6,7 @@ paths:
 
 # Build System Standards
 
-**Updated:** 2026-11-18
+**Updated:** 2026-12-01
 
 ## PY-BS-1: All Checks Must Be in the Makefile
 

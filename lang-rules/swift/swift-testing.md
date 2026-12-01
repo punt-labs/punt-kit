@@ -7,6 +7,8 @@ paths:
 
 # Testing Standards
 
+**Updated:** 2026-12-01
+
 Tests are XCTest cases. Because the domain core takes its dependencies
 through protocols (SW-PC-1), a unit test drives real logic against test
 doubles and asserts on the observable state change — no device, no hardware.

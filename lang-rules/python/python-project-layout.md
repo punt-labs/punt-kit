@@ -6,6 +6,8 @@ paths:
 
 # Project Layout Standards
 
+**Updated:** 2026-12-01
+
 ## PL-PL-1: Source Layout
 
 **Statement**: Use the `src/` layout. All package code lives under `src/<package>/`.
