@@ -44,6 +44,8 @@ Expose quarantined tests with a separate selection (for example a `quarantine` b
 
 **Implements:** TST-11 · **Gate:** review (code-reviewer)
 
-Put unit and component tests in `_test.go` files beside the package
-they test. Use a separate Go test package directory for each other kind.
+Put unit and component tests in `_test.go` files in the source package
+directory. Pair unit test files with the source files they exercise:
+`foo_test.go` beside `foo.go`. Use a separate Go test package directory
+for each other kind.
 Keep shared fixtures and fakes in a test-only helper package.
