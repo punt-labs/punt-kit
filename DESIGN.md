@@ -42,7 +42,7 @@ change would couple the policy decision to each project's rollout.
 
 ## DES-041: Design Shadow Gate
 
-**Decision.** Use the published `punt-oo-ratchet==0.4.0` dev dependency and
+**Decision.** Use the published `punt-oo-ratchet==0.9.0` dev dependency and
 declare responsibility layers for all current Python modules. Entry owns the
 CLI and command presentation, application owns release phase orchestration and
 audit coordination, adapters own concrete Git/GitHub, filesystem, wheel and
