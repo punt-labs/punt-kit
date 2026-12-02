@@ -263,11 +263,11 @@ and CI wiring.
 the merge base with `origin/main`. If that ref is missing, fetch it with
 `git fetch origin main:refs/remotes/origin/main`. For a change targeting another
 branch, run `make check DESIGN_BASE=origin/<target-branch>` after fetching it.
-PR CI runs the same gate against the PR base and preserves the JSON report in
-the job summary even on failure. The gate rejects `would-fail` verdicts and
-tool/input errors. It accepts `good-deed: trade`: tier-1 design debt removed
-with no new tier-0 or tier-1 findings can offset size/complexity regressions.
-Existing OO, coupling and suppression gates still apply independently.
+PR CI runs the same gate against the PR base and preserves the report in the
+job summary even on failure. The gate fails when the change adds a finding of a
+gate-capable design rule (`layer-import`, `unlayered-module`, `thick-entry`,
+`size-cap`, `stateless-single-method`) and on tool or input errors; existing
+findings do not fail it. Existing OO, coupling and suppression gates still apply independently.
 `make report` includes a non-gating full design scan.
 
 ## Plugin Development Patterns

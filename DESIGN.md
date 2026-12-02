@@ -63,10 +63,11 @@ blocking unchanged code.
 **Outcome.** `make design-shadow` passes a literal environment-provided base ref
 to the CLI, which computes its merge-base internally. PR CI captures successful,
 empty and input-error output and appends it to the job summary even on failure.
-The target parses JSON from the pinned scanner, failing on `would-fail` verdicts,
-tool errors and invalid output. `good-deed: trade` passes: removing tier-1 debt
-can accept metric regressions only when no tier-0 or tier-1 findings are added.
-The existing OO, coupling and suppression gates remain independent constraints.
+The target runs `oo-ratchet design SRC --base-ref BASE --enforce` and takes the
+scanner's exit status as the verdict: 1 when the change adds a finding of a
+gate-capable rule (`layer-import`, `unlayered-module`, `thick-entry`,
+`size-cap`, or `stateless-single-method` outside the adapters and entry
+layers), 2 on a tool or input error, 0 otherwise. The existing OO, coupling and suppression gates remain independent constraints.
 `make report` runs the full design scan non-fatally; its existing OO diagnostic
 also continues on threshold findings so the design section is reached.
 `make check` includes `design-shadow` but not `report`; bare `make` continues to

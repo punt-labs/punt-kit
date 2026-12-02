@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 import textwrap
 import tomllib
 from fnmatch import fnmatchcase
@@ -93,9 +92,9 @@ def test_shadow_is_a_pr_gate() -> None:
 
 
 def mock_design_scanner(tmp_path: Path, status: int, output: str) -> dict[str, str]:
-    """Run the actual gate wrapper with a controlled scanner response."""
+    """Run the actual make target with a controlled scanner response."""
     uv = tmp_path / "uv"
-    uv.write_text('#!/bin/sh\nshift 2\nexec "$PYTHON" "$@"\n')
+    uv.write_text('#!/bin/sh\nshift\nexec "$@"\n')
     uv.chmod(0o755)
     scanner = tmp_path / "oo-ratchet"
     scanner.write_text(
@@ -110,7 +109,6 @@ def mock_design_scanner(tmp_path: Path, status: int, output: str) -> dict[str, s
         "ARGV_LOG": str(tmp_path / "argv.txt"),
         "SHADOW_OUTPUT": output,
         "SHADOW_STATUS": str(status),
-        "PYTHON": sys.executable,
     }
     env.pop("MAKEFLAGS", None)
     return env
@@ -119,8 +117,8 @@ def mock_design_scanner(tmp_path: Path, status: int, output: str) -> dict[str, s
 @pytest.mark.parametrize(
     ("status", "output", "passes"),
     [
-        (0, '{"verdict": "neutral"}\n', True),
-        (0, '{"verdict": "would-fail: tier1"}\n', False),
+        (0, "neutral (base-ref; advisory)\n", True),
+        (1, "would-fail: tier1 (base-ref; enforced)\n", False),
         (2, "FAIL: invalid reference\n", False),
     ],
 )
@@ -148,26 +146,19 @@ def test_check_gates_design_verdicts(
     )
     assert (result.returncode == 0) == passes, result.stdout + result.stderr
     assert (tmp_path / "argv.txt").read_text().strip() == (
-        "design src/punt_kit/ --shadow-check origin/main --json"
+        "design src/punt_kit/ --base-ref origin/main --enforce"
     )
 
 
 @pytest.mark.parametrize(
     ("status", "output", "passes"),
     [
-        (0, '{"verdict": "neutral"}\n', True),
-        (0, '{"verdict": "good-deed"}\n', True),
-        (0, '{"verdict": "good-deed: trade"}\n', True),
-        (0, '{"verdict": "would-fail: tier0"}\n', False),
-        (0, '{"verdict": "would-fail: tier1"}\n', False),
-        (0, '{"verdict": "would-fail: tier2"}\n', False),
-        (0, "", False),
-        (0, "not JSON\n", False),
-        (0, "{}\n", False),
-        (0, "[]\n", False),
-        (0, '{"verdict": "unknown"}\n', False),
+        (0, "neutral (base-ref; advisory)\n", True),
+        (0, "good-deed (base-ref; advisory)\n", True),
+        (1, "would-fail: tier0 (base-ref; enforced)\n", False),
+        (1, "would-fail: tier1 (base-ref; enforced)\n", False),
         (2, "FAIL: invalid reference\n", False),
-        (2, '{"verdict": "neutral"}\n', False),
+        (2, "neutral (base-ref; advisory)\n", False),
     ],
 )
 @pytest.mark.parametrize(
@@ -211,7 +202,7 @@ def test_shadow_publishes_reports_and_gates_verdicts(
         result.stdout + result.stderr
     )
     assert (tmp_path / "argv.txt").read_text().strip() == (
-        f"design src/punt_kit/ --shadow-check {base} --json"
+        f"design src/punt_kit/ --base-ref {base} --enforce"
     )
     report = summary.read_text()
     assert report.startswith(f"Earlier step\n### {STEP}")
@@ -219,6 +210,23 @@ def test_shadow_publishes_reports_and_gates_verdicts(
     assert report.endswith("```\n")
     assert output in report
     assert "scanner diagnostic\n" in report
+
+
+def test_design_shadow_runs_the_pinned_scanner() -> None:
+    """The target's arguments are ones the pinned oo-ratchet accepts."""
+    env = {**os.environ, "DESIGN_BASE": "HEAD"}
+    env.pop("MAKEFLAGS", None)
+    result = subprocess.run(
+        ["make", "design-shadow"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert "unrecognized arguments" not in output
+    assert result.returncode == 0, output
 
 
 def test_bare_make_still_lists_targets() -> None:
