@@ -222,15 +222,15 @@ measured and enforced.
 
 Object-oriented quality is measured, not asserted. `make check-oo` scores the
 files a change touches and compares them against a committed baseline,
-`.oo-baseline.json`. It passes only when no metric regressed on any touched file
-and at least one metric improved, so every change pays the debt down and none
-adds to it. The ratchet is part of `make check`, running on every change
-alongside lint, type checking, and tests.
+`.punt-labs/oo-ratchet/oo-baseline.json`. It passes only when no metric
+regressed on any touched file and at least one metric improved, so every change
+pays the debt down and none adds to it. The ratchet is part of `make check`,
+running on every change alongside lint, type checking, and tests.
 
 The baseline and its audit log travel with the change that moves them. After the
-code passes, `make update-oo` rewrites `.oo-baseline.json` and appends to
-`.oo-audit.jsonl`, and both files are staged in the same commit as the source
-they measure. The baseline is never edited by hand and the ratchet is never
+code passes, `make update-oo` rewrites `.punt-labs/oo-ratchet/oo-baseline.json`
+and appends to `.punt-labs/oo-ratchet/oo-audit.jsonl`, and both files are
+staged in the same commit as the source they measure. The baseline is never edited by hand and the ratchet is never
 suppressed; when it fails, the code improves until it passes.
 
 ### Adoption

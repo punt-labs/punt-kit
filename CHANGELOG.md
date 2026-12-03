@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
+  ratchet state files move from the repository root into
+  `.punt-labs/oo-ratchet/` (`oo-baseline.json`, `oo-audit.jsonl`,
+  `coupling-baseline.json`, `coupling-audit.jsonl`,
+  `suppression-baseline.json`, `suppression-audit.jsonl`), unchanged in
+  content. A gate that cannot read all of its input (an unparseable or
+  unreadable module, an unlistable directory) now exits 2. A scoped
+  `--rebaseline` that would drop rows is refused, `--rebaseline` requires
+  `--reason` once a baseline exists, and a baseline is written atomically with
+  its audit line.
+
+- `make design-shadow` now runs `oo-ratchet design --base-ref BASE --enforce`
+  and takes its exit status as the verdict: 1 for an added gate-capable design
+  finding, 2 for a tool or input error. The `tools/design_gate.py` wrapper and
+  its JSON verdict mapping are removed; 0.9.0 dropped `--shadow-check`.
+
 - Define test layout by kind (TST-11): align unit and component tests with
   source packages, group other kinds by entry point or user path, and keep
   shared test support out of product code. Map test directories to kinds
