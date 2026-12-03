@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.0`. The
+- Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
   ratchet state files move from the repository root into
   `.punt-labs/oo-ratchet/` (`oo-baseline.json`, `oo-audit.jsonl`,
   `coupling-baseline.json`, `coupling-audit.jsonl`,
