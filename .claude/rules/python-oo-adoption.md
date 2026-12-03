@@ -16,14 +16,15 @@ fully comply. The rule is: every commit must improve compliance, never regress.
 When you touch a file:
 
 1. Record the baseline: `make check-oo` scores touched files against the
-   committed `.oo-baseline.json`; `uv run oo-ratchet oo <file>` runs the
+   committed `.punt-labs/oo-ratchet/oo-baseline.json`; `uv run oo-ratchet oo <file>` runs the
    same scoring directly
 2. Make your change
 3. Re-run the scoring — no metric may worsen
 4. If you can improve a metric while making your change, do so
-5. After the code passes, `make update-oo` rewrites `.oo-baseline.json` and
-   appends to `.oo-audit.jsonl`; stage both in the same commit as the source
-   they measure
+5. After the code passes, `make update-oo` rewrites
+   `.punt-labs/oo-ratchet/oo-baseline.json` and appends to
+   `.punt-labs/oo-ratchet/oo-audit.jsonl`; stage both in the same commit as
+   the source they measure
 
 The baseline is never edited by hand and the ratchet is never suppressed. You
 are not required to fix an entire file in one pass. You are required to leave
@@ -97,9 +98,15 @@ uv run oo-ratchet coupling src/pkg/ --rebaseline
 uv run oo-ratchet suppressions src/pkg/ --update
 ```
 
-Commit `.oo-baseline.json`, `.oo-audit.jsonl`,
-`.oo-coupling-baseline.json`, `.oo-coupling-audit.jsonl`,
-`.suppression-baseline.json`, and `.suppression-audit.jsonl` together.
+Commit the six state files in `.punt-labs/oo-ratchet/` together:
+`oo-baseline.json`, `oo-audit.jsonl`, `coupling-baseline.json`,
+`coupling-audit.jsonl`, `suppression-baseline.json`, and
+`suppression-audit.jsonl`. From 0.9.0 the gates read and write them only
+there. A repository that still has the legacy root files (`.oo-baseline.json`,
+`.oo-audit.jsonl`, `.oo-coupling-baseline.json`, `.oo-coupling-audit.jsonl`,
+`.suppression-baseline.json`, `.suppression-audit.jsonl`) needs no manual
+step: the first 0.9.0 run moves each one into `.punt-labs/oo-ratchet/`,
+unchanged, and warns; commit the move.
 OO and coupling baselines map repo-relative paths to metric dictionaries;
 suppression baselines contain total, category, and per-file counts. Audits
 are JSON Lines. Normal changes use the update targets, not `--rebaseline`.
