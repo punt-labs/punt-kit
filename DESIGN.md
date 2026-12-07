@@ -2763,7 +2763,7 @@ capability.
 
 ## DES-048: The Required-Checks Waiter Bounds Its Wait for a Required Check
 
-**Date:** 2026-11-28
+**Date:** 2026-12-07
 
 **Decision.** `punt release` waits for the required checks on the release PR,
 and each wait has a bound that is shorter than the overall `CI_WATCH` deadline:
@@ -2776,9 +2776,13 @@ and each wait has a bound that is shorter than the overall `CI_WATCH` deadline:
   fail a healthy release.
 - A required check that branch protection or a ruleset names but that is not
   listed on the PR, and a listed required check that stays pending, each have
-  a limit of `REQUIRED_CHECK_APPEAR` (45 minutes). Each pending check name has
-  its own limit, counted from the first poll of an unbroken run that saw it
-  pending.
+  a limit of `REQUIRED_CHECK_APPEAR` (45 minutes). Each pending check run has
+  its own limit, keyed by its run id (a status context, which has none, by its
+  name), counted from the first poll of an unbroken run of polls that saw it
+  pending; a re-run or a replacement run of the same name starts its own.
+- A test matrix that gates a required job and runs past 45 minutes fails the
+  release, even while its jobs are still running. Split the matrix, or require
+  a check that runs sooner.
 - The overall wait is still bounded by `CI_WATCH` (2 hours).
 
 **Rejected alternative.** Waiting unbounded until `CI_WATCH` for any check to
