@@ -5018,6 +5018,99 @@ def test_wait_for_required_checks_grace_restarts_after_other_checks_finish(
     assert 9 < calls < 20
 
 
+def test_wait_for_required_checks_fails_when_an_optional_check_never_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stuck non-required check cannot hold the release for the whole CI watch.
+
+    ``preview`` sits IN_PROGRESS forever (a dead runner, an environment
+    awaiting approval) and no check is required. Waiting for running checks
+    is bounded by ``REQUIRED_CHECK_APPEAR``: the release fails naming the
+    stuck check well before ``CI_WATCH`` would have ended the wait.
+    """
+    nodes = [
+        _check_node("preview", required=False, done=False),
+        _check_node("lint", required=False, done=True),
+    ]
+    calls = 0
+    clock = _make_fake_clock()
+    start = clock()
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", clock)
+
+    with pytest.raises(
+        ReleaseError, match=r"no check became required within 45 minutes.*preview"
+    ):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    elapsed = clock() - start
+    assert elapsed < timeouts.CI_WATCH
+    assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+
+
+def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A check finishing just before the cap does not buy a fresh grace window.
+
+    ``test`` runs for 44 minutes and then finishes with no required check. The
+    grace window would otherwise run five more minutes past that; the
+    appearance cap ends the wait at 45 minutes from the first such poll.
+    """
+    running = [_check_node("test", required=False, done=False)]
+    finished = [_check_node("test", required=False, done=True)]
+    now = {"t": 1_000_000.0}
+    first_poll: list[float] = []
+
+    def clock() -> float:
+        now["t"] += 10.0
+        return now["t"]
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        if not first_poll:
+            first_poll.append(now["t"])
+        nodes = running if now["t"] - first_poll[0] < 44 * 60 else finished
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", clock)
+
+    with pytest.raises(ReleaseError, match="none are required"):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert now["t"] - first_poll[0] <= timeouts.REQUIRED_CHECK_APPEAR + 60
+
+
 def test_wait_for_required_checks_stops_promptly_when_interrupted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

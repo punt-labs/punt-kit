@@ -8,9 +8,10 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_kit.phases.shared.check_window import RequiredCheckWindow
 from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.repo_slug import RepoSlug
-from punt_kit.phases.shared.timeouts import CI_WATCH, NO_CHECKS_GRACE
+from punt_kit.phases.shared.timeouts import CI_WATCH
 
 if TYPE_CHECKING:
     import threading
@@ -108,7 +109,7 @@ class RequiredChecksWaiter:
             f"on PR #{pr_number}..."
         )
         deadline = time.time() + CI_WATCH
-        no_checks_deadline = time.time() + NO_CHECKS_GRACE
+        window = RequiredCheckWindow(self._ops, pr_number)
         consecutive_errors = 0
         structure_errors = 0
 
@@ -197,9 +198,7 @@ class RequiredChecksWaiter:
                 # state, not a malformed response: say what is happening and
                 # keep waiting, so a warning stays a signal.
                 if rollup is None:
-                    self._no_checks_grace_check(
-                        no_checks_deadline, pr_number, checks_present=False
-                    )
+                    window.expire(checks_present=False)
                     self._ops.info(
                         "No checks registered on the commit yet — waiting..."
                     )
@@ -241,16 +240,10 @@ class RequiredChecksWaiter:
                 # only possible when governed).
                 running = self._pending_names(checks)
                 if running:
-                    # A required job that depends on other jobs does not
-                    # exist until they finish, so the window counts from
-                    # the moment every registered check has completed.
-                    no_checks_deadline = time.time() + NO_CHECKS_GRACE
-                    self._ops.info(f"No required check yet; waiting for: {running}")
+                    window.others_running(running)
                     time.sleep(15)
                     continue
-                self._no_checks_grace_check(
-                    no_checks_deadline, pr_number, checks_present=bool(checks)
-                )
+                window.expire(checks_present=bool(checks))
                 time.sleep(5)
                 continue
 
@@ -392,46 +385,3 @@ class RequiredChecksWaiter:
                     }
                 )
         return checks
-
-    def _no_checks_grace_check(
-        self, no_checks_deadline: float, pr_number: int, *, checks_present: bool
-    ) -> None:
-        """Fail loudly once the no-checks grace window expires.
-
-        Called from both zero-``relevant``-check states — a null
-        ``statusCheckRollup`` (no CheckRun has attached to the commit at
-        all) and a non-null rollup whose ``contexts`` list has nothing
-        relevant — because both mean "there is nothing to wait on yet" from
-        the caller's point of view and must share one bounded window rather
-        than each restarting it. ``checks_present`` distinguishes the two
-        for the failure message: ``False`` means nothing has registered on
-        the commit at all (a null rollup); ``True`` means checks exist but
-        none are required (a non-null rollup whose contexts were filtered
-        to empty by the ``isRequired`` narrowing — only possible when the
-        repo is governed). Never merges a PR on the strength of zero
-        checks: this always raises, so the caller can only proceed once a
-        required check registers.
-        """
-        if time.time() <= no_checks_deadline:
-            return
-        # Ceiling division: a non-minute-multiple grace window (e.g.
-        # 90s) must round up to "2 minutes", not floor to "1 minute"
-        # and under-report how long the wait actually was.
-        grace_minutes = -(-NO_CHECKS_GRACE // 60)
-        if checks_present:
-            self._ops.fail(
-                f"CI checks are registered on PR #{pr_number}, but none are "
-                f"required, and none became required within {grace_minutes} "
-                "minutes of every registered check finishing. Likely causes: "
-                "branch protection/ruleset names a "
-                "required check that has not run on this PR, or the wrong "
-                "workflow is configured as required. Fix the required-checks "
-                "configuration, then resume."
-            )
-        self._ops.fail(
-            f"No CI checks registered at all on PR #{pr_number} within "
-            f"{grace_minutes} minutes. Likely causes: a `[skip ci]` marker "
-            "on the head commit, or every workflow's `paths:` filter "
-            "excluding the changed files. Fix the commit or workflow "
-            "configuration, then resume."
-        )
