@@ -5210,6 +5210,50 @@ def _protection_requiring(*names: str) -> CompletedProcessSpec:
     )
 
 
+def test_wait_for_required_checks_follows_a_retargeted_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pull request retargeted mid-wait is held to its new base's checks.
+
+    ``main`` requires ``lint``; ``release`` requires ``check``. The first poll
+    sees the PR on ``main`` with ``lint`` running. From the second poll the PR
+    targets ``release``: ``lint`` has passed, and ``check`` appears, passed,
+    only after four minutes, within the five-minute grace for a missing
+    required check. Judged by ``main``'s rules the wait would end as soon as
+    ``lint`` passed; judged by ``release``'s it ends once ``check`` has run.
+    """
+    now = {"t": _WAITER_EPOCH}
+    polls: list[float] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            required = "check" if "/branches/release/" in cmd[2] else "lint"
+            return _as_mock(_protection_requiring(required))
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        polls.append(now["t"])
+        if len(polls) == 1:
+            nodes = [_check_node("lint", required=True, done=False)]
+            return _as_mock(
+                CompletedProcessSpec(stdout=json.dumps(_graphql_checks_response(nodes)))
+            )
+        nodes = [_check_node("lint", required=False, done=True)]
+        if now["t"] - _WAITER_EPOCH >= 240:
+            nodes.append(_check_node("check", required=True, done=True))
+        body = _graphql_checks_response(nodes, base_ref="release")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def fake_sleep(seconds: float) -> None:
+        now["t"] += seconds
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    monkeypatch.setattr("time.time", lambda: now["t"])
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert now["t"] - _WAITER_EPOCH >= 240
+
+
 def _rerun_check(elapsed: float, end: float, rerun_end: float) -> dict[str, object]:
     """Return the required ``check`` node ``elapsed`` seconds into the wait.
 
