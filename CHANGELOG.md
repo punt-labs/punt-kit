@@ -27,6 +27,12 @@ All notable changes to this project will be documented in this file.
   required job gated on a test matrix that runs longer than 45 minutes now
   fails the release; split the matrix or require a check that runs sooner.
 
+  The 45-minute limit also bounds a listed required check that stays pending.
+  It counts from the first poll that saw the check pending, and the failure
+  names the checks still pending and the limit. A required check that
+  completes and is re-run (the same name back to queued or in progress)
+  starts its 45 minutes again.
+
 - `punt release run` waits for a required check that branch protection or a
   ruleset names but that the pull request does not list yet (PL-1910). GitHub
   lists a required check on a pull request only once it has run, so a release

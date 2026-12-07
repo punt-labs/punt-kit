@@ -5383,6 +5383,59 @@ def test_wait_for_required_checks_fails_when_a_configured_check_never_appears(
     )
 
 
+def test_wait_for_required_checks_fails_when_a_required_check_never_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A listed required check stuck pending fails at the 45-minute limit, named.
+
+    ``check`` is required and listed, and sits IN_PROGRESS forever (a dead
+    runner). The release fails 45 minutes after the first poll that saw it
+    pending, naming the check and the limit, not at the 2-hour CI watch.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [
+            _check_node("lint", required=True, done=True),
+            _check_node("check", required=True, done=False),
+        ]
+
+    with pytest.raises(
+        ReleaseError, match=r"stayed pending.*within 45 minutes.*: check\."
+    ) as exc_info:
+        _drive_waiter(monkeypatch, now, script)
+    assert "lint" not in str(exc_info.value)
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 30
+    )
+
+
+def test_wait_for_required_checks_rerun_required_check_gets_a_fresh_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that completes and is re-run starts its 45 minutes over.
+
+    ``check`` runs for 40 minutes and completes while ``lint`` is still
+    running, then is re-run: the same name goes back to IN_PROGRESS for 40
+    more minutes and passes. Each run is shorter than 45 minutes, so the
+    release passes, 80 minutes after ``check`` was first seen pending.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        lint_done = elapsed >= 41 * 60
+        check_done = 40 * 60 <= elapsed < 41 * 60 or elapsed >= 80 * 60
+        return [
+            _check_node("lint", required=True, done=lint_done),
+            _check_node("check", required=True, done=check_done),
+        ]
+
+    _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
+
+
 def _run_waiter_once(
     monkeypatch: pytest.MonkeyPatch,
     nodes: list[dict[str, object]],

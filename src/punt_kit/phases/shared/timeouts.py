@@ -82,5 +82,7 @@ CI_RUN_LIST = 60
 # required. Forty-five minutes covers a test matrix that gates a required job;
 # it is short enough that a check that never finishes (a dead runner, an
 # environment awaiting approval, a status stuck pending) surfaces as a failure
-# long before CI_WATCH's two hours.
+# long before CI_WATCH's two hours. The same limit bounds a configured required
+# check that is not listed on the pull request, and a listed required check
+# that stays pending, counted from the first poll that saw it pending.
 REQUIRED_CHECK_APPEAR = 2700

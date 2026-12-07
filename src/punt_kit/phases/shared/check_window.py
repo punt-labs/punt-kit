@@ -52,7 +52,10 @@ class RequiredCheckWindow:
     finishes cannot hold the release indefinitely. A required check that
     branch protection or a ruleset names, but that is not listed on the pull
     request, has a limit of the same length, counted from the first poll that
-    found it missing with no listed required check running.
+    found it missing with no listed required check running. A listed required
+    check that stays pending has a limit of the same length too, counted from
+    the first poll that saw it pending; one that completes and is re-run
+    starts it again.
     """
 
     __slots__ = (
@@ -60,6 +63,7 @@ class RequiredCheckWindow:
         "_grace_start",
         "_missing_deadline",
         "_ops",
+        "_pending_since",
         "_pr_number",
     )
 
@@ -75,6 +79,9 @@ class RequiredCheckWindow:
     # ruleset names missing from the pull request, and again while a listed
     # required check runs.
     _missing_deadline: float | None
+    # When each listed required check still pending was first seen pending in
+    # the current unbroken run of polls; empty when none is pending.
+    _pending_since: dict[str, float]
 
     def __new__(cls, ops: ReleaseOps, pr_number: int) -> Self:
         """Open the grace window for ``pr_number`` at the current time."""
@@ -84,13 +91,43 @@ class RequiredCheckWindow:
         self._grace_start = time.time()
         self._appear_deadline = None
         self._missing_deadline = None
+        self._pending_since = {}
         return self
 
-    def required_seen(self) -> None:
-        """Note that a listed required check is running; every budget starts over."""
+    def required_running(self, pending: list[str]) -> None:
+        """Keep waiting while the listed required checks in ``pending`` run.
+
+        The grace window, the appearance cap and the missing-check limit start
+        over. Each pending name has its own limit, counted from the first poll
+        of an unbroken run of polls that saw it pending, so a check that
+        completes and is re-run starts its limit again.
+
+        Raises:
+            ReleaseError: A check in ``pending`` stayed pending for
+                ``REQUIRED_CHECK_APPEAR``.
+        """
         self._appear_deadline = None
         self._grace_start = None
         self._missing_deadline = None
+        now = time.time()
+        self._pending_since = {
+            name: self._pending_since.get(name, now) for name in pending
+        }
+        stuck = sorted(
+            name
+            for name, since in self._pending_since.items()
+            if now - since >= REQUIRED_CHECK_APPEAR
+        )
+        if stuck:
+            self._ops.fail(
+                f"Required checks on PR #{self._pr_number} stayed pending and "
+                f"did not finish within {_APPEAR_MINUTES} minutes of the first "
+                f"poll that saw them pending: {', '.join(stuck)}. A check that "
+                "never finishes (a dead runner, an environment awaiting "
+                "approval, a status stuck pending) cannot gate the release. "
+                "Re-run or fix the checks, then resume."
+            )
+        self._ops.info(f"Waiting for: {', '.join(pending)}")
 
     def others_running(self, running: str) -> None:
         """Keep waiting while the checks named in ``running`` are unfinished.
@@ -109,6 +146,7 @@ class RequiredCheckWindow:
             f"gate the release. {_CONFIG_CAUSES}",
         )
         self._grace_start = None
+        self._pending_since = {}
         self._ops.info(f"No required check yet; waiting for: {running}")
 
     def required_missing(self, missing: str) -> None:
@@ -124,6 +162,7 @@ class RequiredCheckWindow:
         """
         self._appear_deadline = None
         self._grace_start = None
+        self._pending_since = {}
         now = time.time()
         if self._missing_deadline is None:
             self._missing_deadline = now + REQUIRED_CHECK_APPEAR
@@ -149,6 +188,7 @@ class RequiredCheckWindow:
             ReleaseError: The grace window or the appearance cap has expired.
         """
         now = time.time()
+        self._pending_since = {}
         if checks_present:
             self._fail_past_cap(
                 now,

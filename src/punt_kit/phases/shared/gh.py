@@ -256,8 +256,7 @@ class RequiredChecksWaiter:
 
             pending = self._pending_names(relevant)
             if pending:
-                window.required_seen()
-                self._ops.info(f"Waiting for: {pending}")
+                window.required_running(pending)
             else:
                 # Every listed required check passed; branch protection or a
                 # ruleset may require one that is not listed yet.
@@ -288,7 +287,7 @@ class RequiredChecksWaiter:
         """
         running = RequiredChecksWaiter._pending_names(checks)
         if running:
-            window.others_running(running)
+            window.others_running(", ".join(running))
             time.sleep(15)
             return
         window.expire(checks_present=bool(checks))
@@ -465,13 +464,13 @@ class RequiredChecksWaiter:
         return nodes
 
     @staticmethod
-    def _pending_names(checks: list[dict[str, object]]) -> str:
-        """Join the names of checks not yet COMPLETED; empty when all are done."""
-        return ", ".join(
+    def _pending_names(checks: list[dict[str, object]]) -> list[str]:
+        """List the names of checks not yet COMPLETED; empty when all are done."""
+        return [
             str(c.get("name", "?"))
             for c in checks
             if str(c.get("status", "")).upper() != "COMPLETED"
-        )
+        ]
 
     @staticmethod
     def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
