@@ -768,8 +768,7 @@ def _report_manual_steps() -> None:
         " conversation resolution, zero bypass actors)",
         f"Copy {escape(str(TEMPLATES / 'pr_agent.toml'))} to .pr_agent.toml,"
         " fill its placeholders, and merge it to main;"
-        " set Qodo 'Review every push' to Disable and Bugbot to"
-        " review each PR once (Cursor dashboard);"
+        " set Qodo 'Review every push' to Disable;"
         " do not add a copilot_code_review ruleset rule",
         "Enable Dependabot alerts + security updates",
         "Enable secret scanning + push protection",

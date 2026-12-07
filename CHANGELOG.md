@@ -123,6 +123,10 @@ All notable changes to this project will be documented in this file.
   audit log line stops the gate and names the line. Baseline formats are
   unchanged; the OO baseline records `gh.py`'s improved scores.
 
+- Qodo is the only remote PR reviewer: Bugbot is removed from the PR and
+  Review standard (`merge_gate` and its formal model), the workflow and GitHub
+  standards, the docs, and the `punt repo init` manual steps.
+
 - Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
   ratchet state files move from the repository root into
   `.punt-labs/oo-ratchet/` (`oo-baseline.json`, `oo-audit.jsonl`,
