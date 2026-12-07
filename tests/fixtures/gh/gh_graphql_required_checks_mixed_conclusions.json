@@ -5,7 +5,7 @@
       "api",
       "graphql",
       "--raw-field",
-      "query={ repository(owner: \"acme-org\", name: \"sample-repo\") { pullRequest(number: 42) { baseRefName commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes { ... on CheckRun { name isRequired(pullRequestNumber: 42) conclusion status databaseId checkSuite { workflowRun { workflow { databaseId name } } } } ... on StatusContext { context isRequired(pullRequestNumber: 42) state } } } } } } } } } }"
+      "query={ repository(owner: \"acme-org\", name: \"sample-repo\") { pullRequest(number: 42) { baseRefName commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes { ... on CheckRun { name isRequired(pullRequestNumber: 42) conclusion status databaseId checkSuite { workflowRun { databaseId workflow { databaseId name } } } } ... on StatusContext { context isRequired(pullRequestNumber: 42) state } } } } } } } } } }"
     ],
     "gh_version": "hand-authored 2026-09-11",
     "hand_authored": true,

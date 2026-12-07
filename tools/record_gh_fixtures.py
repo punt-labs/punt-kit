@@ -747,7 +747,7 @@ class GhRecordingPlan:
             "                    conclusion"
             "                    status"
             "                    databaseId"
-            "                    checkSuite { workflowRun {"
+            "                    checkSuite { workflowRun { databaseId"
             " workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"

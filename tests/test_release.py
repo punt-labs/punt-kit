@@ -5662,6 +5662,11 @@ _EARLIER_RUN = 5
 # The workflow file each test workflow name stands for, by GitHub databaseId.
 _WORKFLOW_IDS = {"CI": 101, "Docs": 102}
 
+# The databaseIds of two executions (workflow runs) of one workflow file, such
+# as its pull_request run and its push run on the same commit.
+_EXECUTION = 7001
+_OTHER_EXECUTION = 7002
+
 
 def _run_node(
     name: str,
@@ -5670,12 +5675,14 @@ def _run_node(
     workflow: str = "CI",
     workflow_id: int | None = None,
     run_id: int = _RUN,
+    execution: int = _EXECUTION,
 ) -> dict[str, object]:
     """A non-required CheckRun of ``workflow``; a None conclusion is still running.
 
     ``workflow_id`` is the workflow file's databaseId; None means the id
     ``_WORKFLOW_IDS`` gives ``workflow``. ``run_id`` is the CheckRun's own
-    databaseId.
+    databaseId; ``execution`` is the databaseId of the workflow run it
+    belongs to.
     """
     file_id = _WORKFLOW_IDS[workflow] if workflow_id is None else workflow_id
     return {
@@ -5685,7 +5692,10 @@ def _run_node(
         "status": "COMPLETED" if conclusion else "IN_PROGRESS",
         "databaseId": run_id,
         "checkSuite": {
-            "workflowRun": {"workflow": {"databaseId": file_id, "name": workflow}}
+            "workflowRun": {
+                "databaseId": execution,
+                "workflow": {"databaseId": file_id, "name": workflow},
+            }
         },
     }
 
@@ -5722,6 +5732,37 @@ def test_wait_for_required_checks_blames_a_skipped_gate_on_its_own_workflow(
             _run_waiter_once(monkeypatch, nodes)
     else:
         _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_ignores_a_failure_in_another_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure in another run of the same workflow file does not blame a gate.
+
+    A file triggered by both ``push`` and ``pull_request`` runs twice on one
+    commit. A ``needs:`` job is skipped only by a job of its own run, so a
+    ``test`` that failed in the push run cannot have skipped the
+    pull-request run's ``check``: the gate passes as skipped by design.
+    """
+    nodes = [
+        _run_node("test", "FAILURE", execution=_OTHER_EXECUTION),
+        _skipped_gate(),
+    ]
+    _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_a_later_execution_supersedes_a_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancel replaced by a success in a later run of its file is harmless.
+
+    Blame is scoped to the gate's own run, but the replacement of a
+    cancel-in-progress duplicate runs in another execution of the same file.
+    Its later success still supersedes the cancelled ``test``, so the gate
+    that the cancel skipped passes.
+    """
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN, execution=_OTHER_EXECUTION)
+    _run_waiter_once(monkeypatch, _gate_beside_cancel(later))
 
 
 def test_wait_for_required_checks_blames_a_skipped_status_on_any_failure(
@@ -11857,6 +11898,38 @@ def test_phases_9_10_both_fail_reports_both(
     def failing_p10(*args: object, **kwargs: object) -> None:
         raise RuntimeError("P10 exploded")
 
+    monkeypatch.setattr(release, "_phase10_propagate", failing_p10)
+
+    with pytest.raises(
+        ReleaseError,
+        match=r"2 task\(s\) failed: P9: RuntimeError: P9 exploded; "
+        r"P10: RuntimeError: P10 exploded",
+    ):
+        _run_phases_9_10(info, "0.2.0", dry_run=False, start=9)
+
+
+def test_phases_9_10_report_failures_in_phase_order_whichever_ends_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Concurrent phase failures are reported in phase order, not finish order.
+
+    P10 raises first and P9 raises only after it, so the order the threads
+    finish in is the reverse of the phase order. The message still lists P9
+    before P10.
+    """
+    root = _make_release_project(tmp_path)
+    info = detect(root)
+    p10_failed = threading.Event()
+
+    def failing_p9(*args: object, **kwargs: object) -> None:
+        p10_failed.wait(timeout=10)
+        raise RuntimeError("P9 exploded")
+
+    def failing_p10(*args: object, **kwargs: object) -> None:
+        p10_failed.set()
+        raise RuntimeError("P10 exploded")
+
+    monkeypatch.setattr(release, "_phase9_post_release", failing_p9)
     monkeypatch.setattr(release, "_phase10_propagate", failing_p10)
 
     with pytest.raises(

@@ -371,7 +371,7 @@ class RequiredChecksWaiter:
             "                    conclusion"
             "                    status"
             "                    databaseId"
-            "                    checkSuite { workflowRun {"
+            "                    checkSuite { workflowRun { databaseId"
             " workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"
@@ -489,15 +489,16 @@ class RequiredChecksWaiter:
         ]
 
     @staticmethod
-    def _workflow_of(node: dict[str, object]) -> str:
-        """Identify the workflow file of a CheckRun, or "" when GitHub gives none.
+    def _suite_id(node: dict[str, object], *path: str) -> str:
+        """Read the integer id at ``path`` under a CheckRun's checkSuite, or "".
 
-        The workflow's databaseId identifies its file: two files may share a
-        ``name:``. A CheckRun of a GitHub App (CodeQL, for one) has no
-        workflowRun and gets "".
+        ``workflowRun.workflow.databaseId`` identifies the workflow file (two
+        files may share a ``name:``); ``workflowRun.databaseId`` identifies
+        one execution of it. A CheckRun of a GitHub App (CodeQL, for one) has
+        no workflowRun and gets "" for both.
         """
         value: object = node.get("checkSuite")
-        for key in ("workflowRun", "workflow", "databaseId"):
+        for key in path:
             value = (
                 cast("dict[str, object]", value).get(key)
                 if isinstance(value, dict)
@@ -520,7 +521,12 @@ class RequiredChecksWaiter:
                         "conclusion": node.get("conclusion"),
                         "status": node.get("status"),
                         "runId": node.get("databaseId"),
-                        "workflow": RequiredChecksWaiter._workflow_of(node),
+                        "workflow": RequiredChecksWaiter._suite_id(
+                            node, "workflowRun", "workflow", "databaseId"
+                        ),
+                        "execution": RequiredChecksWaiter._suite_id(
+                            node, "workflowRun", "databaseId"
+                        ),
                     }
                 )
             elif "context" in node:

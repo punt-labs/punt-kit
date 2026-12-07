@@ -54,18 +54,21 @@ All notable changes to this project will be documented in this file.
   release fails when a required check concluded `skipped` and a check that
   can explain it concluded `failure`, `timed_out` or `startup_failure`; the
   message names both. A `needs:` job and the job it needs run in one
-  workflow, so a skipped required check run is explained only by check runs
-  of its own workflow; a failure in another workflow does not fail it. A
+  execution of one workflow file, so a skipped required check run is
+  explained only by check runs of its own workflow run; a failure in another
+  workflow, or in another run of the same file (its `push` run beside its
+  `pull_request` run), does not fail it. A
   skipped required status context carries no workflow, so any check on the
   commit explains it. GitHub also skips a job whose needed job was cancelled, so a
   `cancelled` check fails a skipped required gate too, unless the same job of
   the same workflow file, a later run, concluded `success` (a
   cancel-in-progress duplicate that a later run superseded). A same-name
   check from another workflow file, even one with the same `name:`, a
-  `skipped` or `neutral` run, or an earlier run does not supersede it. The
-  waiter reads each check run's workflow file id and its own run id for
-  this; a larger run id is a later run, so a run cancelled before it started
-  is ordered too. While a run of the same job as a cancelled check has not
+  `skipped` or `neutral` run, or an earlier run does not supersede it; the
+  later run may belong to another execution of the file. The waiter reads
+  each check run's workflow file id, its workflow run id and its own run id
+  for this; a larger run id is a later run, so a run cancelled before it
+  started is ordered too. While a run of the same job as a cancelled check has not
   completed (a re-run), the release keeps
   waiting instead of failing, then judges the gate by that run; the re-run
   counts as a pending check, so it fails after 45 minutes. A required check

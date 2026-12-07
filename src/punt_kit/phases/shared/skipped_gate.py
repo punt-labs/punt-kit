@@ -22,53 +22,71 @@ class SkippedGate:
     re-run. A cancelled check is superseded only by a later run of the same
     job (the same check name in the same workflow file, with a larger
     CheckRun databaseId) that concluded success: the later run of a
-    cancel-in-progress duplicate. A same-name check from another workflow
-    file, a skipped or neutral run, or an earlier run does not supersede
-    it. A cancelled check is being re-run while a check of the same job has
-    not completed; the verdict on it waits for that run. Each skipped gate
-    is judged against only the checks that can explain it.
+    cancel-in-progress duplicate, which may belong to another execution of
+    the file. A same-name check from another workflow file, a skipped or
+    neutral run, or an earlier run does not supersede it. A cancelled check
+    is being re-run while a check of the same job has not completed; the
+    verdict on it waits for that run. Each skipped gate is judged against
+    only the checks that can explain it.
     """
 
-    __slots__ = ("_checks",)
+    __slots__ = ("_checks", "_pool")
 
+    # The checks judged broken or not.
     _checks: list[dict[str, object]]
+    # The checks searched for a later run that supersedes or re-runs a cancel.
+    _pool: list[dict[str, object]]
 
     def __new__(cls, checks: list[dict[str, object]]) -> Self:
-        """Judge ``checks``, each normalized with a workflow and a run id."""
+        """Judge ``checks``, each with a workflow, an execution and a run id."""
         self = super().__new__(cls)
         self._checks = checks
+        self._pool = checks
+        return self
+
+    @classmethod
+    def _within(
+        cls, judged: list[dict[str, object]], pool: list[dict[str, object]]
+    ) -> Self:
+        """Judge ``judged``, searching ``pool`` for later runs of a cancelled job."""
+        self = cls(pool)
+        self._checks = judged
         return self
 
     def blamed(self, gates: list[dict[str, object]]) -> list[str]:
         """List the names of the skipped ``gates`` that a broken check explains."""
-        return [self._name(g) for g in gates if self._scope(self._checks, g).broken()]
+        return [self._name(g) for g in gates if self._scope(self._pool, g).broken()]
 
     def broken_for(self, gates: list[dict[str, object]]) -> list[str]:
         """List, once each, the broken checks that explain any of ``gates``."""
-        scopes = [self._scope(self._checks, g) for g in gates]
+        scopes = [self._scope(self._pool, g) for g in gates]
         return list(dict.fromkeys(n for s in scopes for n in s.broken()))
 
     def reruns_for(self, gates: list[dict[str, object]]) -> list[str]:
         """List, once each, the re-runs whose result decides any of ``gates``."""
-        scopes = [self._scope(self._checks, g) for g in gates]
+        scopes = [self._scope(self._pool, g) for g in gates]
         return list(dict.fromkeys(n for s in scopes for n in s.reruns()))
 
     @staticmethod
     def _scope(checks: list[dict[str, object]], gate: dict[str, object]) -> SkippedGate:
         """Judge only the ``checks`` that can explain why ``gate`` was skipped.
 
-        A ``needs:`` job and the job it needs run in one workflow, so a
-        skipped CheckRun (a check that carries a ``workflow``) is explained
-        only by CheckRuns of its workflow. A status context carries no
-        workflow, so every check can explain it.
+        A ``needs:`` job and the job it needs run in one execution of one
+        workflow file, so a skipped CheckRun (a check that carries a
+        ``workflow``) is explained only by CheckRuns of its own execution. A
+        later run that supersedes or re-runs a cancelled one may be in
+        another execution of the same file, so those are searched across the
+        file. A status context carries no workflow, so every check can
+        explain it.
         """
         if "workflow" not in gate:
             return SkippedGate(checks)
         # A CheckRun with no workflowRun (a GitHub App's, such as CodeQL's)
-        # has the empty workflow key: it is judged only among such runs.
-        return SkippedGate(
-            [c for c in checks if "workflow" in c and c["workflow"] == gate["workflow"]]
-        )
+        # has empty workflow and execution keys: it is judged only among such
+        # runs. A status context has no workflow key, so it is never pooled.
+        pool = [c for c in checks if c.get("workflow") == gate["workflow"]]
+        own = [c for c in pool if c.get("execution") == gate.get("execution")]
+        return SkippedGate._within(own, pool)
 
     def broken(self) -> list[str]:
         """List the names of the checks that explain a skipped gate."""
@@ -85,7 +103,7 @@ class SkippedGate:
         keys = {self._key(c) for c in self._open_cancels()}
         return [
             self._name(c)
-            for c in self._checks
+            for c in self._pool
             if not self._completed(c) and self._key(c) in keys
         ]
 
@@ -101,7 +119,7 @@ class SkippedGate:
         """Whether a run of the same workflow and name has not completed."""
         return any(
             self._key(c) == self._key(cancelled) and not self._completed(c)
-            for c in self._checks
+            for c in self._pool
         )
 
     def _superseded(self, cancelled: dict[str, object]) -> bool:
@@ -116,7 +134,7 @@ class SkippedGate:
             and self._conclusion(c) == "success"
             and (later := self._run_id(c)) is not None
             and later > run
-            for c in self._checks
+            for c in self._pool
         )
 
     @staticmethod
