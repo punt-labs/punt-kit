@@ -5532,7 +5532,7 @@ def test_wait_for_required_checks_reads_the_governance_of_the_pr_base(
 
     monkeypatch.setattr(release, "_run", fake_run)
     monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
-    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr("time.sleep", _never_sleep)
     monkeypatch.setattr("time.time", _make_fake_clock())
     _wait_for_required_checks("gh", "/tmp", 42)
     assert probed == [
