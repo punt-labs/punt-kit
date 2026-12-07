@@ -114,7 +114,7 @@ class SkippedGate:
 
     @staticmethod
     def _key(check: dict[str, object]) -> tuple[str, str]:
-        """Return the workflow and name that identify re-runs of one job."""
+        """Return the workflow file id and check name that identify one job."""
         return (str(check.get("workflow") or ""), str(check.get("name", "?")))
 
     @staticmethod

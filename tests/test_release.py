@@ -5656,21 +5656,33 @@ _EARLY = "2026-12-07T10:00:00Z"
 _LATE = "2026-12-07T10:05:00Z"
 
 
+# The workflow file each test workflow name stands for, by GitHub databaseId.
+_WORKFLOW_IDS = {"CI": 101, "Docs": 102}
+
+
 def _run_node(
     name: str,
     conclusion: str | None,
     *,
     workflow: str = "CI",
+    workflow_id: int | None = None,
     started: str = _EARLY,
 ) -> dict[str, object]:
-    """A non-required CheckRun of ``workflow``; a None conclusion is still running."""
+    """A non-required CheckRun of ``workflow``; a None conclusion is still running.
+
+    ``workflow_id`` is the workflow file's databaseId; None means the id
+    ``_WORKFLOW_IDS`` gives ``workflow``.
+    """
+    file_id = _WORKFLOW_IDS[workflow] if workflow_id is None else workflow_id
     return {
         "name": name,
         "isRequired": False,
         "conclusion": conclusion,
         "status": "COMPLETED" if conclusion else "IN_PROGRESS",
         "startedAt": started,
-        "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}},
+        "checkSuite": {
+            "workflowRun": {"workflow": {"databaseId": file_id, "name": workflow}}
+        },
     }
 
 
@@ -5745,6 +5757,10 @@ def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_canc
             _run_node("test", "SUCCESS", workflow="Docs", started=_LATE),
             id="other-workflow-success",
         ),
+        pytest.param(
+            _run_node("test", "SUCCESS", workflow_id=999, started=_LATE),
+            id="same-name-other-workflow-file",
+        ),
         pytest.param(_run_node("test", "SKIPPED", started=_LATE), id="skipped"),
         pytest.param(_run_node("test", "NEUTRAL", started=_LATE), id="neutral"),
         pytest.param(
@@ -5758,8 +5774,9 @@ def test_wait_for_required_checks_a_cancel_not_superseded_skips_the_gate(
 ) -> None:
     """Only a later success of the same workflow's same-name check excuses a cancel.
 
-    A same-name success from another workflow, a skipped or neutral run of the
-    same workflow, or a success that started before the cancelled run did not
+    A same-name success from another workflow (including another workflow file
+    that shares the name ``CI``), a skipped or neutral run of the same
+    workflow, or a success that started before the cancelled run did not
     supersede it, so the cancelled ``test`` explains the skipped gate.
     """
     with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):

@@ -289,6 +289,10 @@ def test_recorded_required_checks_fixture_matches_the_recorder() -> None:
     selected = {"name", "isRequired", "conclusion", "status", "startedAt"}
     for run in runs:
         assert selected | {"checkSuite"} <= set(run), run
+        workflow_run = run["checkSuite"]["workflowRun"]
+        if workflow_run is not None:
+            assert {"databaseId", "name"} <= set(workflow_run["workflow"]), run
+    assert any(r["checkSuite"]["workflowRun"] for r in runs)
 
 
 # ---------------------------------------------------------------------------

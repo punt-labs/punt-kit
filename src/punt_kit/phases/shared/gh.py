@@ -364,7 +364,8 @@ class RequiredChecksWaiter:
             "                    conclusion"
             "                    status"
             "                    startedAt"
-            "                    checkSuite { workflowRun { workflow { name } } }"
+            "                    checkSuite { workflowRun {"
+            " workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"
@@ -482,15 +483,20 @@ class RequiredChecksWaiter:
 
     @staticmethod
     def _workflow_of(node: dict[str, object]) -> str:
-        """Name the workflow a CheckRun belongs to, or "" when GitHub gives none."""
-        name: object = node.get("checkSuite")
-        for key in ("workflowRun", "workflow", "name"):
-            name = (
-                cast("dict[str, object]", name).get(key)
-                if isinstance(name, dict)
+        """Identify the workflow file of a CheckRun, or "" when GitHub gives none.
+
+        The workflow's databaseId identifies its file: two files may share a
+        ``name:``. A CheckRun of a GitHub App (CodeQL, for one) has no
+        workflowRun and gets "".
+        """
+        value: object = node.get("checkSuite")
+        for key in ("workflowRun", "workflow", "databaseId"):
+            value = (
+                cast("dict[str, object]", value).get(key)
+                if isinstance(value, dict)
                 else None
             )
-        return name if isinstance(name, str) else ""
+        return str(value) if isinstance(value, int) else ""
 
     @staticmethod
     def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
