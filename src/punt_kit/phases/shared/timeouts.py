@@ -86,4 +86,9 @@ CI_RUN_LIST = 60
 # CheckRun to a commit that has any workflows to run at all, and short
 # enough that a genuine zero-checks misconfiguration surfaces as a fast,
 # actionable failure instead of a silent multi-hour stall.
+#
+# When checks are registered but none is required, the window counts from
+# the moment every registered check has completed, not from the start of the
+# wait: a required job that depends on other jobs (a `check` job gated on the
+# test matrix) has no check run until those jobs finish, however long they take.
 NO_CHECKS_GRACE = 300

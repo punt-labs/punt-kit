@@ -239,6 +239,15 @@ class RequiredChecksWaiter:
                 # commit yet (checks empty), vs. checks have attached but
                 # none are required (checks non-empty, relevant empty —
                 # only possible when governed).
+                running = self._pending_names(checks)
+                if running:
+                    # A required job that depends on other jobs does not
+                    # exist until they finish, so the window counts from
+                    # the moment every registered check has completed.
+                    no_checks_deadline = time.time() + NO_CHECKS_GRACE
+                    self._ops.info(f"No required check yet; waiting for: {running}")
+                    time.sleep(15)
+                    continue
                 self._no_checks_grace_check(
                     no_checks_deadline, pr_number, checks_present=bool(checks)
                 )
@@ -254,18 +263,13 @@ class RequiredChecksWaiter:
                 names = ", ".join(str(c.get("name", "?")) for c in failed)
                 self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {names}")
 
-            # A check is pending if it has not reached COMPLETED status.
-            pending = [
-                c for c in relevant if str(c.get("status", "")).upper() != "COMPLETED"
-            ]
-
+            pending = self._pending_names(relevant)
             if not pending:
                 names = ", ".join(str(c.get("name", "?")) for c in relevant)
                 self._ops.ok(f"{prefix}CI checks passed: {names}")
                 return
 
-            names = ", ".join(str(c.get("name", "?")) for c in pending)
-            self._ops.info(f"Waiting for: {names}")
+            self._ops.info(f"Waiting for: {pending}")
             time.sleep(15)
 
         label = "required" if governed else "all"
@@ -347,6 +351,15 @@ class RequiredChecksWaiter:
         )
 
     @staticmethod
+    def _pending_names(checks: list[dict[str, object]]) -> str:
+        """Join the names of checks not yet COMPLETED; empty when all are done."""
+        return ", ".join(
+            str(c.get("name", "?"))
+            for c in checks
+            if str(c.get("status", "")).upper() != "COMPLETED"
+        )
+
+    @staticmethod
     def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
         """Fold CheckRun and StatusContext nodes into one uniform check shape."""
         checks: list[dict[str, object]] = []
@@ -409,7 +422,8 @@ class RequiredChecksWaiter:
             self._ops.fail(
                 f"CI checks are registered on PR #{pr_number}, but none are "
                 f"required, and none became required within {grace_minutes} "
-                "minutes. Likely causes: branch protection/ruleset names a "
+                "minutes of every registered check finishing. Likely causes: "
+                "branch protection/ruleset names a "
                 "required check that has not run on this PR, or the wrong "
                 "workflow is configured as required. Fix the required-checks "
                 "configuration, then resume."

@@ -4922,6 +4922,102 @@ def test_wait_for_required_checks_late_arriving_checks_still_proceed(
     assert calls == 3
 
 
+def _check_node(name: str, *, required: bool, done: bool) -> dict[str, object]:
+    """Build one CheckRun node for the required-checks waiter tests."""
+    return {
+        "name": name,
+        "isRequired": required,
+        "conclusion": "SUCCESS" if done else None,
+        "status": "COMPLETED" if done else "IN_PROGRESS",
+    }
+
+
+def test_wait_for_required_checks_waits_while_other_checks_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that starts after slow jobs is waited for, not failed.
+
+    The governed repo requires only ``check``, a job that depends on two test
+    jobs, so ``check`` does not exist on the commit until they finish. The
+    test jobs run far longer than ``NO_CHECKS_GRACE``; while they are still
+    running, the absence of a required check is not a configuration fault.
+    """
+    names = ("test (ubuntu)", "test (macos)")
+    running = [_check_node(n, required=False, done=False) for n in names]
+    finished = [_check_node(n, required=False, done=True) for n in names]
+    required = _check_node("check", required=True, done=True)
+    calls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        nodes = running if calls <= 8 else [*finished, required]
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+
+    # Eight polls of running test jobs cross the 300s window several times
+    # over on the 60s-per-call clock; the release must still proceed.
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert calls == 9
+
+
+def test_wait_for_required_checks_grace_restarts_after_other_checks_finish(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Once every registered check has finished, a missing required check fails.
+
+    Waiting while other checks run must not turn a misnamed required check
+    into a two-hour stall: after the running jobs complete with no required
+    check among them, the grace window applies and the release fails.
+    """
+    running = [_check_node("test", required=False, done=False)]
+    finished = [_check_node("test", required=False, done=True)]
+    calls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        nodes = running if calls <= 8 else finished
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+
+    with pytest.raises(ReleaseError, match="none are required"):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    # The window restarted when the last check finished: it did not expire
+    # during the eight running polls, and it did expire a few polls later.
+    assert 9 < calls < 20
+
+
 def test_wait_for_required_checks_stops_promptly_when_interrupted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
