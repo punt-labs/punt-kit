@@ -394,8 +394,9 @@ class RequiredChecksWaiter:
 
         A required job declared ``needs: [tests]`` is skipped, not run, when
         the tests fail, and GitHub reports it COMPLETED with conclusion
-        SKIPPED. A skipped required check therefore fails only when another
-        check on the commit is broken (see ``SkippedGate``). Beside any
+        SKIPPED. A skipped required check therefore fails only when a check
+        that can explain it is broken: for a CheckRun, one of its own
+        workflow; for a status context, any (see ``SkippedGate``). Beside any
         other conclusion the gate was skipped by design and passes. An
         ungoverned wait never reaches that rule: every check is relevant, so
         a broken one has already failed the wait.
@@ -408,18 +409,22 @@ class RequiredChecksWaiter:
         failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
-        skipped = self._names_with(relevant, _SKIPPED)
-        if not skipped:
-            return []
-        gate = SkippedGate(checks)
-        broken = gate.broken()
-        if broken:
+        gates = [c for c in relevant if self._names_with([c], _SKIPPED)]
+        scopes = [SkippedGate(checks).scoped_to(g) for g in gates]
+        blamed = [
+            str(g.get("name", "?"))
+            for g, s in zip(gates, scopes, strict=True)
+            if s.broken()
+        ]
+        if blamed:
+            broken = dict.fromkeys(name for s in scopes for name in s.broken())
             self._ops.fail(
-                f"{prefix}CI checks were skipped on PR #{pr_number}: {skipped}; "
-                f"other checks failed: {broken}. A required job that needs a "
-                "failed job is skipped, which is not a pass."
+                f"{prefix}CI checks were skipped on PR #{pr_number}: "
+                f"{', '.join(blamed)}; other checks failed: {', '.join(broken)}. "
+                "A required job that needs a failed job is skipped, which is "
+                "not a pass."
             )
-        return gate.reruns()
+        return list(dict.fromkeys(name for s in scopes for name in s.reruns()))
 
     @staticmethod
     def _names_with(

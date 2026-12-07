@@ -5674,18 +5674,54 @@ def _run_node(
     }
 
 
+def _skipped_gate(workflow: str = "CI") -> dict[str, object]:
+    """The required ``check`` CheckRun of ``workflow``, skipped."""
+    return {**_run_node("check", "SKIPPED", workflow=workflow), "isRequired": True}
+
+
 def _gate_beside_cancel(*others: dict[str, object]) -> list[dict[str, object]]:
-    """A cancelled CI ``test``, a skipped required ``check``, and ``others``."""
-    return [
-        _run_node("test", "CANCELLED"),
-        {
-            "name": "check",
-            "isRequired": True,
-            "conclusion": "SKIPPED",
-            "status": "COMPLETED",
-        },
-        *others,
+    """A cancelled CI ``test``, a skipped required CI ``check``, and ``others``."""
+    return [_run_node("test", "CANCELLED"), _skipped_gate(), *others]
+
+
+@pytest.mark.parametrize(
+    ("broken_workflow", "fails"),
+    [
+        pytest.param("Docs", False, id="other-workflow"),
+        pytest.param("CI", True, id="same-workflow"),
+    ],
+)
+def test_wait_for_required_checks_blames_a_skipped_gate_on_its_own_workflow(
+    monkeypatch: pytest.MonkeyPatch, broken_workflow: str, *, fails: bool
+) -> None:
+    """A skipped required CheckRun is blamed only on a failure in its workflow.
+
+    A ``needs:`` job and the job it needs run in one workflow. A failed
+    ``test`` in another workflow cannot have skipped the CI ``check``, so the
+    gate passes as skipped by design; a failed ``test`` in CI fails it.
+    """
+    nodes = [_run_node("test", "FAILURE", workflow=broken_workflow), _skipped_gate()]
+    if fails:
+        with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+            _run_waiter_once(monkeypatch, nodes)
+    else:
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_blames_a_skipped_status_on_any_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A skipped required status context is blamed on a failure anywhere.
+
+    A status context carries no workflow, so any broken check on the commit
+    explains it.
+    """
+    nodes: list[dict[str, object]] = [
+        _run_node("test", "FAILURE", workflow="Docs"),
+        {"context": "check", "isRequired": True, "state": "SKIPPED"},
     ]
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, nodes)
 
 
 def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_cancel(

@@ -51,9 +51,13 @@ All notable changes to this project will be documented in this file.
 - `punt release run` fails a required gate that was skipped because a job it
   needs failed (PL-1910). GitHub reports a job declared `needs: [tests]` as
   completed with conclusion `skipped` when the tests fail. On each poll, the
-  release fails when a required check concluded `skipped` and any check on the
-  commit concluded `failure`, `timed_out` or `startup_failure`; the message
-  names both. GitHub also skips a job whose needed job was cancelled, so a
+  release fails when a required check concluded `skipped` and a check that
+  can explain it concluded `failure`, `timed_out` or `startup_failure`; the
+  message names both. A `needs:` job and the job it needs run in one
+  workflow, so a skipped required check run is explained only by check runs
+  of its own workflow; a failure in another workflow does not fail it. A
+  skipped required status context carries no workflow, so any check on the
+  commit explains it. GitHub also skips a job whose needed job was cancelled, so a
   `cancelled` check fails a skipped required gate too, unless a check of the
   same workflow and the same name concluded `success` and started after it
   (a cancel-in-progress duplicate that a later run superseded). A same-name

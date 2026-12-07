@@ -25,7 +25,8 @@ class SkippedGate:
     another workflow, a skipped or neutral run, or a run that started
     earlier does not supersede it. A cancelled check is being re-run while
     a check of the same workflow and name has not completed; the verdict on
-    it waits for that run.
+    it waits for that run. ``scoped_to`` narrows the checks to those that
+    can explain one skipped gate.
     """
 
     __slots__ = ("_checks",)
@@ -38,15 +39,33 @@ class SkippedGate:
         self._checks = checks
         return self
 
-    def broken(self) -> str:
-        """Join the names of the checks that explain a skipped gate."""
+    def scoped_to(self, gate: dict[str, object]) -> SkippedGate:
+        """Keep only the checks that can explain why ``gate`` was skipped.
+
+        A ``needs:`` job and the job it needs run in one workflow, so a
+        skipped CheckRun (a check that carries a ``workflow``) is explained
+        only by CheckRuns of its workflow. A status context carries no
+        workflow, so every check can explain it.
+        """
+        if "workflow" not in gate:
+            return self
+        return SkippedGate(
+            [
+                c
+                for c in self._checks
+                if "workflow" in c and c["workflow"] == gate["workflow"]
+            ]
+        )
+
+    def broken(self) -> list[str]:
+        """List the names of the checks that explain a skipped gate."""
         cancels = self._open_cancels()
-        return ", ".join(
+        return [
             self._name(c)
             for c in self._checks
             if self._conclusion(c) in _BROKEN
             or (c in cancels and not self._rerunning(c))
-        )
+        ]
 
     def reruns(self) -> list[str]:
         """List the unfinished re-runs of cancelled checks not yet superseded."""
