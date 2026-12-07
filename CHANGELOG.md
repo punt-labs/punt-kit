@@ -42,7 +42,9 @@ All notable changes to this project will be documented in this file.
   from each `required_status_checks` rule of the branch's rulesets. When every
   listed required check has passed and a named one is missing, the release
   logs "Waiting for required checks to appear" with the names, and fails after
-  45 minutes with a message naming them. The 45 minutes count from the first
+  45 minutes with a message naming them. A named check counts as present only
+  when GitHub marks a listed check of that name required; a same-name check
+  from another app than the one the rule pins does not satisfy it. The 45 minutes count from the first
   poll that found a check missing with no listed required check running; a
   required check that runs restarts them.
 

@@ -5466,6 +5466,34 @@ def test_wait_for_required_checks_rerun_required_check_gets_a_fresh_limit(
     assert now["t"] - _WAITER_EPOCH >= 80 * 60
 
 
+def test_wait_for_required_checks_same_name_check_that_is_not_required_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A configured name listed only as a non-required check is still missing.
+
+    Protection requires ``lint`` and ``check``. A ``check`` from another app
+    than the one the rule pins is listed and passes, but GitHub marks it
+    ``isRequired`` false: it does not satisfy the rule. The release keeps
+    waiting and fails at the 45-minute limit, naming ``check``.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [
+            _check_node("lint", required=True, done=True),
+            _check_node("check", required=False, done=True),
+        ]
+
+    with pytest.raises(
+        ReleaseError, match=r"requires check, but no such check appeared.*45 minutes"
+    ):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+        )
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+
+
 def _run_waiter_once(
     monkeypatch: pytest.MonkeyPatch,
     nodes: list[dict[str, object]],

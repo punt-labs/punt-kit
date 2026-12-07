@@ -259,8 +259,10 @@ class RequiredChecksWaiter:
                 window.required_running(pending)
             else:
                 # Every listed required check passed; branch protection or a
-                # ruleset may require one that is not listed yet.
-                missing = governance.missing_from(str(c.get("name")) for c in checks)
+                # ruleset may require one that is not listed yet. A check of
+                # the same name that GitHub does not mark required (one from
+                # another app than the rule pins) does not satisfy the rule.
+                missing = governance.missing_from(str(c.get("name")) for c in relevant)
                 if not missing:
                     names = ", ".join(str(c.get("name", "?")) for c in relevant)
                     self._ops.ok(f"{prefix}CI checks passed: {names}")

@@ -65,7 +65,13 @@ class BranchGovernance:
         )
 
     def missing_from(self, listed: Iterable[str]) -> str:
-        """Join, sorted, the required check names absent from ``listed``."""
+        """Join, sorted, the required check names absent from ``listed``.
+
+        Args:
+            listed: The names of the checks GitHub lists as required on the
+                pull request; a same-name check it does not mark required
+                belongs to another app and does not count.
+        """
         return ", ".join(sorted(self._required.difference(listed)))
 
     @staticmethod
