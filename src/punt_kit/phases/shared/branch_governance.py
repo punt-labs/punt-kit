@@ -10,7 +10,9 @@ if TYPE_CHECKING:
 
 @final
 class BranchGovernance:
-    """The governance of ``main``: governed or not, and its required checks.
+    """The governance of one branch: governed or not, and its required checks.
+
+    The release reads it for the base branch of the release pull request.
 
     Branch protection names required checks in ``required_status_checks``
     (``contexts``, and ``checks[].context``); a ruleset names them in each
