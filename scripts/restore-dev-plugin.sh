@@ -85,7 +85,13 @@ echo "Restoring dev state from commit ${DEV_COMMIT:0:12}..."
 # so a plugin that ships only skills or hooks would kill the post-release run
 # even though restoring plugin.json alone is the whole job for it.
 RESTORE_PATHS=("$PLUGIN_JSON")
-if [[ -n "$(git -C "$REPO_ROOT" ls-tree "$DEV_COMMIT" -- "$COMMANDS_DIR")" ]]; then
+# Its own statement: inside `[[ -n "$(...)" ]]` a git failure (a bad commit)
+# reads as "no commands/" and restores the manifest alone.
+commands_at_dev="$(git -C "$REPO_ROOT" ls-tree "$DEV_COMMIT" -- "$COMMANDS_DIR")" || {
+  echo "ERROR: git ls-tree ${DEV_COMMIT} -- ${COMMANDS_DIR} failed in ${REPO_ROOT}" >&2
+  exit 1
+}
+if [[ -n "$commands_at_dev" ]]; then
   RESTORE_PATHS+=("$COMMANDS_DIR")
 else
   echo "No ${COMMANDS_DIR} at ${DEV_COMMIT:0:12} — restoring the manifest only"

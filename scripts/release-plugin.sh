@@ -61,8 +61,13 @@ p.write_text(json.dumps(d, indent=2) + '\n')
 # that vanished yields an empty dev_files and reads exactly like case 2. Hence
 # the HEAD check — git knows what this plugin is supposed to have.
 commands_rel="${COMMANDS_DIR#"${REPO_ROOT}/"}"
-if [[ -n "$(git -C "$REPO_ROOT" ls-tree HEAD -- "$commands_rel")" \
-   && ! -d "$COMMANDS_DIR" ]]; then
+# Its own statement: inside `[[ -n "$(...)" ]]` a git failure (an unborn
+# HEAD, a corrupt object) reads as "not tracked" and skips this guard.
+commands_at_head="$(git -C "$REPO_ROOT" ls-tree HEAD -- "$commands_rel")" || {
+  echo "ERROR: git ls-tree HEAD -- ${commands_rel} failed in ${REPO_ROOT}" >&2
+  exit 1
+}
+if [[ -n "$commands_at_head" && ! -d "$COMMANDS_DIR" ]]; then
   echo "ERROR: ${commands_rel} is tracked at HEAD but missing from the working tree" >&2
   echo "       Refusing to prepare a release that would keep every -dev command." >&2
   exit 1
