@@ -249,7 +249,9 @@ class RequiredChecksWaiter:
                 checks, relevant, pr_number, governed=governed
             )
 
-            pending = list(dict.fromkeys(self._pending_names(relevant) + reruns))
+            pending = self._pending_by_id(relevant) | self._pending_by_id(
+                [c for c in checks if c.get("name") in reruns]
+            )
             if pending:
                 window.required_running(pending)
             else:
@@ -478,6 +480,25 @@ class RequiredChecksWaiter:
                 "checks on the commit, then resume."
             )
         return nodes
+
+    @staticmethod
+    def _pending_by_id(checks: list[dict[str, object]]) -> dict[str, str]:
+        """Map each check not yet COMPLETED, by identity, to its name.
+
+        A check run is identified by its databaseId, so a new run of the same
+        name is a new check; a status context has no id and is identified by
+        its name.
+        """
+        pending: dict[str, str] = {}
+        for c in checks:
+            if str(c.get("status", "")).upper() == "COMPLETED":
+                continue
+            name = str(c.get("name", "?"))
+            run = c.get("runId")
+            known = isinstance(run, int) and not isinstance(run, bool)
+            ident = f"run:{run}" if known else f"name:{name}"
+            pending[ident] = name
+        return pending
 
     @staticmethod
     def _pending_names(checks: list[dict[str, object]]) -> list[str]:

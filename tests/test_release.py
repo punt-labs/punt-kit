@@ -5210,6 +5210,28 @@ def _protection_requiring(*names: str) -> CompletedProcessSpec:
     )
 
 
+def test_wait_for_required_checks_times_a_replacement_run_from_its_own_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pending check replaced by a new run of the same name gets a fresh limit.
+
+    The required ``check`` is pending as run 1 for 40 minutes; with no
+    completed poll between, run 2 of ``check`` replaces it and is pending
+    until 70 minutes, then passes. Run 2 has been pending 30 minutes at most,
+    under the 45-minute limit, so the release does not fail on time spent
+    waiting for run 1.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        node = _check_node("check", required=True, done=elapsed >= 4200)
+        return [{**node, "databaseId": 1 if elapsed < 2400 else 2}]
+
+    _drive_waiter(monkeypatch, now, script, protection=_protection_requiring("check"))
+    assert now["t"] - _WAITER_EPOCH >= 4200
+
+
 def test_wait_for_required_checks_follows_a_retargeted_base(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

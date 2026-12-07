@@ -94,13 +94,16 @@ class RequiredCheckWindow:
         self._pending_since = {}
         return self
 
-    def required_running(self, pending: list[str]) -> None:
+    def required_running(self, pending: dict[str, str]) -> None:
         """Keep waiting while the listed required checks in ``pending`` run.
 
-        The grace window, the appearance cap and the missing-check limit start
-        over. Each pending name has its own limit, counted from the first poll
-        of an unbroken run of polls that saw it pending, so a check that
-        completes and is re-run starts its limit again.
+        ``pending`` maps each pending check's identity (its check run id, or
+        its name for a status context, which has none) to its name. The grace
+        window, the appearance cap and the missing-check limit start over.
+        Each identity has its own limit, counted from the first poll of an
+        unbroken run of polls that saw it pending, so a check that completes
+        and is re-run, or is replaced by a new run of the same name, starts
+        its limit again.
 
         Raises:
             ReleaseError: A check in ``pending`` stayed pending for
@@ -111,12 +114,12 @@ class RequiredCheckWindow:
         self._missing_deadline = None
         now = time.time()
         self._pending_since = {
-            name: self._pending_since.get(name, now) for name in pending
+            ident: self._pending_since.get(ident, now) for ident in pending
         }
         if now - min(self._pending_since.values(), default=now) >= (
             REQUIRED_CHECK_APPEAR
         ):
-            stuck = self._stuck_names(self._pending_since, now)
+            stuck = self._stuck_names(self._pending_since, pending, now)
             self._ops.fail(
                 f"Required checks on PR #{self._pr_number} stayed pending and "
                 f"did not finish within {_APPEAR_MINUTES} minutes of the first "
@@ -125,16 +128,20 @@ class RequiredCheckWindow:
                 "approval, a status stuck pending) cannot gate the release. "
                 "Re-run or fix the checks, then resume."
             )
-        self._ops.info(f"Waiting for: {', '.join(pending)}")
+        self._ops.info(f"Waiting for: {', '.join(dict.fromkeys(pending.values()))}")
 
     @staticmethod
-    def _stuck_names(pending_since: dict[str, float], now: float) -> str:
-        """Join, sorted, the required checks pending for the whole limit."""
+    def _stuck_names(
+        pending_since: dict[str, float], names: dict[str, str], now: float
+    ) -> str:
+        """Join, sorted and once each, the checks pending for the whole limit."""
         return ", ".join(
             sorted(
-                name
-                for name, since in pending_since.items()
-                if now - since >= REQUIRED_CHECK_APPEAR
+                {
+                    names[ident]
+                    for ident, since in pending_since.items()
+                    if now - since >= REQUIRED_CHECK_APPEAR
+                }
             )
         )
 
