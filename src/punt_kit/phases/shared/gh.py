@@ -252,6 +252,7 @@ class RequiredChecksWaiter:
                 time.sleep(5)
                 continue
 
+            window.required_seen()
             self._fail_on_failures(checks, relevant, pr_number, governed=governed)
 
             pending = self._pending_names(relevant)

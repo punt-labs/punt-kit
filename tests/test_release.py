@@ -34,6 +34,7 @@ from punt_kit.phases.phase10_propagate import (
 from punt_kit.phases.phase10_website import WebsitePropagator
 from punt_kit.phases.phase11_checks import MarketplacePinCheck
 from punt_kit.phases.phase11_verify import Phase11Verify
+from punt_kit.phases.shared import check_window as check_window_mod
 from punt_kit.phases.shared import gh as gh_mod
 from punt_kit.phases.shared import timeouts
 from punt_kit.phases.shared.ci_run import TagRunSelector
@@ -5110,9 +5111,174 @@ def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(
     monkeypatch.setattr("time.sleep", _noop_sleep)
     monkeypatch.setattr("time.time", clock)
 
-    with pytest.raises(ReleaseError, match="none are required"):
+    with pytest.raises(ReleaseError, match="none are required") as exc_info:
         _wait_for_required_checks("gh", "/tmp", 42)
     assert now["t"] - first_poll[0] <= timeouts.REQUIRED_CHECK_APPEAR + 60
+    # The 45-minute limit ended the wait, and the message says so.
+    message = str(exc_info.value)
+    assert "within 45 minutes" in message
+    assert "within 5 minutes" not in message
+
+
+_WAITER_EPOCH = 1_000_000.0
+
+
+def _drive_waiter(
+    monkeypatch: pytest.MonkeyPatch,
+    now: dict[str, float],
+    script: Callable[[float], list[dict[str, object]] | None],
+    *,
+    protection: CompletedProcessSpec | None = None,
+) -> None:
+    """Run the governed waiter on a fake clock against a scripted rollup.
+
+    ``script`` maps the clock at each poll to that poll's check nodes, or to
+    ``None`` for a null rollup. Only the waiter's sleeps advance ``now["t"]``,
+    as real polling does, so after the wait ends ``now["t"]`` is the time it
+    ended. ``protection`` replaces the branch-protection response.
+    """
+    protection_spec = protection or _protection_spec(protected=True)
+
+    def clock() -> float:
+        return now["t"]
+
+    def fake_sleep(seconds: float) -> None:
+        now["t"] += seconds
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _as_mock(protection_spec)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        nodes = script(now["t"])
+        body = (
+            _graphql_null_rollup_response()
+            if nodes is None
+            else _graphql_checks_response(nodes)
+        )
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    monkeypatch.setattr("time.time", clock)
+    _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def test_wait_for_required_checks_grace_counts_from_the_first_idle_poll(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The five-minute window starts at the first poll that sees nothing running.
+
+    ``test`` runs for ten minutes and finishes with no required check. The
+    release fails only once five full minutes have passed since the first
+    poll that saw ``test`` finished, not five minutes after the last poll
+    that saw it running, one poll interval earlier.
+    """
+    now = {"t": _WAITER_EPOCH}
+    idle_since: list[float] = []
+
+    def script(t: float) -> list[dict[str, object]]:
+        if t - _WAITER_EPOCH < 600:
+            return [_check_node("test", required=False, done=False)]
+        if not idle_since:
+            idle_since.append(t)
+        return [_check_node("test", required=False, done=True)]
+
+    with pytest.raises(ReleaseError, match="none are required") as exc_info:
+        _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - idle_since[0] > check_window_mod.NO_CHECKS_GRACE
+    assert "within 5 minutes" in str(exc_info.value)
+
+
+def test_wait_for_required_checks_required_check_resets_the_appearance_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A listed required check restarts the 45-minute limit when it disappears.
+
+    The first poll sees only a running ``test``. A pending required ``check``
+    is then listed for 40 minutes and disappears while ``test`` still runs.
+    The 45-minute limit counts from the poll where ``check`` went missing, so
+    the release keeps waiting and passes when ``check`` returns and passes.
+    """
+    now = {"t": _WAITER_EPOCH}
+    running = _check_node("test", required=False, done=False)
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 60:
+            return [running]
+        if elapsed < 40 * 60:
+            return [running, _check_node("check", required=True, done=False)]
+        if elapsed < 50 * 60:
+            return [running]
+        return [
+            _check_node("test", required=False, done=True),
+            _check_node("check", required=True, done=True),
+        ]
+
+    _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - _WAITER_EPOCH >= 50 * 60
+
+
+def test_wait_for_required_checks_required_check_restarts_the_grace_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that disappears with nothing running gets a full window.
+
+    A pending required ``check`` is listed for ten minutes, then disappears,
+    leaving only a finished ``test``. The five-minute window counts from the
+    first poll without ``check``, not from the start of the wait.
+    """
+    now = {"t": _WAITER_EPOCH}
+    gone_since: list[float] = []
+
+    def script(t: float) -> list[dict[str, object]]:
+        if t - _WAITER_EPOCH < 600:
+            return [_check_node("check", required=True, done=False)]
+        if not gone_since:
+            gone_since.append(t)
+        return [_check_node("test", required=False, done=True)]
+
+    with pytest.raises(ReleaseError, match="none are required"):
+        _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - gone_since[0] > check_window_mod.NO_CHECKS_GRACE
+
+
+def test_wait_for_required_checks_appearance_cap_starts_at_the_first_listed_poll(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 45-minute limit counts from the first poll that lists any check.
+
+    The rollup is null for one minute; finished non-required checks are then
+    listed for three minutes (the no-running-checks path), and a stuck
+    ``preview`` after that. The release fails 45 minutes after the first
+    non-null poll: not 45 minutes after the wait started, and not 45 minutes
+    after ``preview`` first ran.
+    """
+    now = {"t": _WAITER_EPOCH}
+    first_listed: list[float] = []
+
+    def script(t: float) -> list[dict[str, object]] | None:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 60:
+            return None
+        if not first_listed:
+            first_listed.append(t)
+        if elapsed < 240:
+            return [_check_node("lint", required=False, done=True)]
+        return [_check_node("preview", required=False, done=False)]
+
+    with pytest.raises(
+        ReleaseError, match=r"no check became required within 45 minutes.*preview"
+    ):
+        _drive_waiter(monkeypatch, now, script)
+    elapsed = now["t"] - first_listed[0]
+    # One poll interval (15 seconds) of slack; a cap started at construction
+    # fails a minute early, one started by ``preview`` three minutes late.
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 15
+    )
 
 
 def _run_waiter_once(

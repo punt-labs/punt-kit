@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, NoReturn, Self, final
 
 from punt_kit.phases.shared.timeouts import REQUIRED_CHECK_APPEAR
 
@@ -21,10 +21,11 @@ if TYPE_CHECKING:
 # enough that a genuine zero-checks misconfiguration surfaces as a fast,
 # actionable failure instead of a silent multi-hour stall.
 #
-# When checks are registered but none is required, the window restarts on
-# every poll that sees other checks still running: a required job that depends
-# on other jobs (a `check` job gated on the test matrix) has no check run until
-# those jobs finish. REQUIRED_CHECK_APPEAR bounds how far those restarts reach.
+# When checks are registered but none is required, the window is suspended
+# while other checks run and starts again at the first poll that sees none
+# running: a required job that depends on other jobs (a `check` job gated on
+# the test matrix) has no check run until those jobs finish.
+# REQUIRED_CHECK_APPEAR bounds how long that can go on.
 NO_CHECKS_GRACE = 300
 
 _CONFIG_CAUSES = (
@@ -33,27 +34,33 @@ _CONFIG_CAUSES = (
     "the required-checks configuration, then resume."
 )
 
+# Ceiling division: a non-minute-multiple limit (e.g. 90s) rounds up to
+# "2 minutes" instead of under-reporting how long the wait was.
+_GRACE_MINUTES = -(-NO_CHECKS_GRACE // 60)
+_APPEAR_MINUTES = -(-REQUIRED_CHECK_APPEAR // 60)
+
 
 @final
 class RequiredCheckWindow:
     """Fail a PR that never presents a required check to wait on.
 
     Two budgets apply. The grace window (``NO_CHECKS_GRACE``) runs while
-    nothing relevant is registered and restarts on every poll that sees other
-    checks still running, because a required job that depends on other jobs
-    does not exist until they finish. The appearance cap
-    (``REQUIRED_CHECK_APPEAR``) counts from the first poll that saw checks
-    with none required and is never restarted, so a non-required check that
-    never finishes cannot keep the grace window open indefinitely.
+    nothing relevant is registered and nothing is running; it starts at the
+    first poll in that state. The appearance cap (``REQUIRED_CHECK_APPEAR``)
+    counts from the first poll that saw checks with none required, and only
+    a listed required check restarts it, so a non-required check that never
+    finishes cannot hold the release indefinitely.
     """
 
-    __slots__ = ("_appear_deadline", "_grace_deadline", "_ops", "_pr_number")
+    __slots__ = ("_appear_deadline", "_grace_start", "_ops", "_pr_number")
 
     _ops: ReleaseOps
     _pr_number: int
-    _grace_deadline: float
-    # None until a poll first sees checks registered with none required; the
-    # cap counts from that poll, not from the start of the wait.
+    # None while something holds the window open (a running check, a listed
+    # required check); the grace window counts from the poll that sets it.
+    _grace_start: float | None
+    # None until a poll first sees checks registered with none required, and
+    # again after a poll lists a required check.
     _appear_deadline: float | None
 
     def __new__(cls, ops: ReleaseOps, pr_number: int) -> Self:
@@ -61,9 +68,14 @@ class RequiredCheckWindow:
         self = super().__new__(cls)
         self._ops = ops
         self._pr_number = pr_number
-        self._grace_deadline = time.time() + NO_CHECKS_GRACE
+        self._grace_start = time.time()
         self._appear_deadline = None
         return self
+
+    def required_seen(self) -> None:
+        """Note that a required check is listed; both budgets start over."""
+        self._appear_deadline = None
+        self._grace_start = None
 
     def others_running(self, running: str) -> None:
         """Keep waiting while the checks named in ``running`` are unfinished.
@@ -73,22 +85,19 @@ class RequiredCheckWindow:
                 ``REQUIRED_CHECK_APPEAR`` of the first poll that saw checks
                 with none required.
         """
-        now = time.time()
-        cap = self._appear_cap(now)
-        if now >= cap:
-            minutes = -(-REQUIRED_CHECK_APPEAR // 60)
-            self._ops.fail(
-                f"CI checks are registered on PR #{self._pr_number}, but no "
-                f"check became required within {minutes} minutes; still "
-                f"running: {running}. A check that never finishes (a dead "
-                "runner, an environment awaiting approval, a status stuck "
-                f"pending) cannot gate the release. {_CONFIG_CAUSES}"
-            )
-        self._grace_deadline = min(now + NO_CHECKS_GRACE, cap)
+        self._fail_past_cap(
+            time.time(),
+            f"CI checks are registered on PR #{self._pr_number}, but no check "
+            f"became required within {_APPEAR_MINUTES} minutes; still running: "
+            f"{running}. A check that never finishes (a dead runner, an "
+            "environment awaiting approval, a status stuck pending) cannot "
+            f"gate the release. {_CONFIG_CAUSES}",
+        )
+        self._grace_start = None
         self._ops.info(f"No required check yet; waiting for: {running}")
 
     def expire(self, *, checks_present: bool) -> None:
-        """Fail once the grace window has passed with nothing to wait on.
+        """Fail once a budget has run out with nothing to wait on.
 
         ``checks_present`` False means nothing has registered on the commit
         (a null rollup); True means checks exist but none are required, which
@@ -96,32 +105,41 @@ class RequiredCheckWindow:
         merged on the strength of zero checks.
 
         Raises:
-            ReleaseError: The grace window has expired.
+            ReleaseError: The grace window or the appearance cap has expired.
         """
         now = time.time()
         if checks_present:
-            self._appear_cap(now)
-        if now <= self._grace_deadline:
-            return
-        # Ceiling division: a non-minute-multiple window (e.g. 90s) rounds up
-        # to "2 minutes" instead of under-reporting how long the wait was.
-        grace_minutes = -(-NO_CHECKS_GRACE // 60)
+            self._fail_past_cap(
+                now,
+                f"CI checks are registered on PR #{self._pr_number}, but none "
+                f"are required, and none became required within "
+                f"{_APPEAR_MINUTES} minutes of the first poll that saw checks "
+                f"with none required. {_CONFIG_CAUSES}",
+            )
+        if self._grace_start is None:
+            self._grace_start = now
+        if now - self._grace_start > NO_CHECKS_GRACE:
+            self._fail_grace(checks_present=checks_present)
+
+    def _fail_past_cap(self, now: float, message: str) -> None:
+        """Start the appearance cap if unset; fail with ``message`` once past it."""
+        if self._appear_deadline is None:
+            self._appear_deadline = now + REQUIRED_CHECK_APPEAR
+        if now >= self._appear_deadline:
+            self._ops.fail(message)
+
+    def _fail_grace(self, *, checks_present: bool) -> NoReturn:
+        """Fail for an expired grace window, naming the state it expired in."""
         if checks_present:
             self._ops.fail(
                 f"CI checks are registered on PR #{self._pr_number}, but none "
-                f"are required, and none became required within {grace_minutes} "
+                f"are required, and none became required within {_GRACE_MINUTES} "
                 f"minutes of every registered check finishing. {_CONFIG_CAUSES}"
             )
         self._ops.fail(
             f"No CI checks registered at all on PR #{self._pr_number} within "
-            f"{grace_minutes} minutes. Likely causes: a `[skip ci]` marker "
+            f"{_GRACE_MINUTES} minutes. Likely causes: a `[skip ci]` marker "
             "on the head commit, or every workflow's `paths:` filter "
             "excluding the changed files. Fix the commit or workflow "
             "configuration, then resume."
         )
-
-    def _appear_cap(self, now: float) -> float:
-        """Return the appearance cap, starting it at ``now`` on first use."""
-        if self._appear_deadline is None:
-            self._appear_deadline = now + REQUIRED_CHECK_APPEAR
-        return self._appear_deadline
