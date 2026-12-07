@@ -7,7 +7,7 @@
     ],
     "gh_version": "hand-authored 2026-09-11",
     "hand_authored": true,
-    "note": "GithubRepo.has_branch_protection on a repo governed by classic branch protection rather than a ruleset. No punt-labs repo uses classic protection today (all use rulesets) \u2014 this fixture's shape follows GitHub's REST API reference for GET .../branches/{branch}/protection.",
+    "note": "GithubRepo.branch_protection on a repo governed by classic branch protection rather than a ruleset. No punt-labs repo uses classic protection today (all use rulesets) \u2014 this fixture's shape follows GitHub's REST API reference for GET .../branches/{branch}/protection.",
     "recorded_at": "2026-09-11"
   },
   "returncode": 0,

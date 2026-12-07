@@ -8,14 +8,18 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_kit.phases.shared.check_node import CheckNode
+from punt_kit.phases.shared.check_window import RequiredCheckWindow
 from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.repo_slug import RepoSlug
-from punt_kit.phases.shared.timeouts import CI_WATCH, NO_CHECKS_GRACE
+from punt_kit.phases.shared.skipped_gate import SkippedGate
+from punt_kit.phases.shared.timeouts import CI_WATCH
 
 if TYPE_CHECKING:
     import threading
     from collections.abc import Callable
 
+    from punt_kit.phases.shared.branch_governance import BranchGovernance
     from punt_kit.phases.shared.github_repo import GithubRepo
     from punt_kit.phases.shared.ops import ReleaseOps
 
@@ -30,6 +34,9 @@ _FAILURE_CONCLUSIONS = frozenset(
         "error",
     }
 )
+
+# A completed check that did not run; a failure only beside a broken check.
+_SKIPPED = frozenset({"skipped"})
 
 # Consecutive failures of one kind before the wait gives up.
 _MAX_STRIKES = 5
@@ -85,30 +92,21 @@ class RequiredChecksWaiter:
                 receive SIGINT directly.
 
         Raises:
-            ReleaseError: The origin cannot be resolved, required checks fail,
-                polling fails repeatedly, the wait is interrupted, or it ends
-                without a verdict.
+            ReleaseError: The origin cannot be resolved, required checks fail
+                or are skipped beside a failed check, no check becomes
+                required in time, more than 100 checks are attached, polling
+                fails repeatedly, the wait is interrupted, or it ends without
+                a verdict.
             OSError: A GitHub command could not start.
         """
         slug = self._slug_of(cwd, resolve_repo)
-        owner, repo_name = slug.owner, slug.name
-
-        branch_protected = self._repo.has_branch_protection(gh, owner, repo_name)
-        ruleset_governed = self._repo.has_ruleset(gh, owner, repo_name)
-        governed = branch_protected or ruleset_governed
-        if not governed:
-            self._ops.warn(
-                f"No branch protection or ruleset configured on {owner}/{repo_name}'s "
-                "main branch — waiting for ALL checks to pass instead of only "
-                "required ones"
-            )
-
-        self._ops.info(
-            f"Waiting for {'required' if governed else 'all'} CI checks "
-            f"on PR #{pr_number}..."
-        )
+        self._ops.info(f"Waiting for CI checks on PR #{pr_number}...")
+        # None until the first well-formed poll names the pull request's base
+        # branch, whose protection and rulesets decide which checks gate it.
+        governance: BranchGovernance | None = None
+        governed_base: str | None = None
         deadline = time.time() + CI_WATCH
-        no_checks_deadline = time.time() + NO_CHECKS_GRACE
+        window = RequiredCheckWindow(self._ops, pr_number)
         consecutive_errors = 0
         structure_errors = 0
 
@@ -184,30 +182,32 @@ class RequiredChecksWaiter:
                 data = cast("dict[str, object]", raw["data"])
                 repository = cast("dict[str, object]", data["repository"])
                 pull_request = cast("dict[str, object]", repository["pullRequest"])
+                base = pull_request["baseRefName"]
+                if not isinstance(base, str) or not base:
+                    msg = f"baseRefName is not a non-empty string: {base!r}"
+                    raise TypeError(msg)
                 commits = cast("dict[str, object]", pull_request["commits"])
                 nodes = cast("list[dict[str, object]]", commits["nodes"])
                 commit = cast("dict[str, object]", nodes[0]["commit"])
                 rollup = commit["statusCheckRollup"]
-                # The response parsed into the expected shape, whatever the
-                # rollup holds, so a run of structural failures ends here.
-                structure_errors = 0
                 # GitHub returns a null rollup until the first check run is
                 # attached to the commit, which on a freshly-opened PR is
                 # every poll for the first few seconds. That is the normal
                 # state, not a malformed response: say what is happening and
                 # keep waiting, so a warning stays a signal.
                 if rollup is None:
-                    self._no_checks_grace_check(
-                        no_checks_deadline, pr_number, checks_present=False
-                    )
+                    # A well-formed response; a run of structural failures
+                    # ends here.
+                    structure_errors = 0
+                    window.expire(checks_present=False)
                     self._ops.info(
                         "No checks registered on the commit yet — waiting..."
                     )
                     time.sleep(15)
                     continue
-                rollup_obj = cast("dict[str, object]", rollup)
-                contexts = cast("dict[str, object]", rollup_obj["contexts"])
-                check_nodes = cast("list[dict[str, object]]", contexts["nodes"])
+                check_nodes = self._context_nodes(
+                    cast("dict[str, object]", rollup), pr_number
+                )
             except (KeyError, IndexError, TypeError) as exc:
                 structure_errors = self._strike(
                     structure_errors,
@@ -220,11 +220,20 @@ class RequiredChecksWaiter:
                 time.sleep(15)
                 continue
             structure_errors = 0
+            if governance is None or base != governed_base:
+                # A retargeted pull request answers to its new base's rules.
+                # Timing state belonged to the old rules, so it starts fresh;
+                # the outer CI_WATCH deadline is unaffected.
+                if governed_base is not None:
+                    window = RequiredCheckWindow(self._ops, pr_number)
+                governance = self._governance(gh, slug, base)
+                governed_base = base
+            governed = governance.governed
 
             # Normalize CheckRun and StatusContext into a uniform format.
             # CheckRun has: name, isRequired, conclusion, status
             # StatusContext has: context (not name), isRequired, state (not status)
-            checks = self._normalize(check_nodes)
+            checks = CheckNode.fold(check_nodes)
 
             relevant = (
                 [c for c in checks if c.get("isRequired")] if governed else checks
@@ -234,42 +243,75 @@ class RequiredChecksWaiter:
             prefix = "Required " if governed else ""
 
             if not relevant:
-                # ``checks`` (pre-isRequired-filter) distinguishes two
-                # distinct zero-check states: nothing has attached to the
-                # commit yet (checks empty), vs. checks have attached but
-                # none are required (checks non-empty, relevant empty —
-                # only possible when governed).
-                self._no_checks_grace_check(
-                    no_checks_deadline, pr_number, checks_present=bool(checks)
-                )
-                time.sleep(5)
+                RequiredChecksWaiter._await_required(window, checks)
                 continue
 
-            failed = [
-                c
-                for c in relevant
-                if str(c.get("conclusion", "")).lower() in _FAILURE_CONCLUSIONS
-            ]
-            if failed:
-                names = ", ".join(str(c.get("name", "?")) for c in failed)
-                self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {names}")
+            reruns = self._fail_on_failures(
+                checks, relevant, pr_number, governed=governed
+            )
 
-            # A check is pending if it has not reached COMPLETED status.
-            pending = [
-                c for c in relevant if str(c.get("status", "")).upper() != "COMPLETED"
-            ]
-
-            if not pending:
-                names = ", ".join(str(c.get("name", "?")) for c in relevant)
-                self._ops.ok(f"{prefix}CI checks passed: {names}")
-                return
-
-            names = ", ".join(str(c.get("name", "?")) for c in pending)
-            self._ops.info(f"Waiting for: {names}")
+            pending = self._pending_by_id(relevant) | self._pending_by_id(
+                [c for c in checks if c.get("name") in reruns]
+            )
+            if pending:
+                window.required_running(pending)
+            else:
+                # Every listed required check passed; branch protection or a
+                # ruleset may require one that is not listed yet. A check of
+                # the same name that GitHub does not mark required (one from
+                # another app than the rule pins) does not satisfy the rule.
+                missing = governance.missing_from(str(c.get("name")) for c in relevant)
+                if not missing:
+                    names = ", ".join(str(c.get("name", "?")) for c in relevant)
+                    self._ops.ok(f"{prefix}CI checks passed: {names}")
+                    return
+                window.required_missing(missing)
             time.sleep(15)
 
-        label = "required" if governed else "all"
+        label = (
+            "all" if governance is not None and not governance.governed else "required"
+        )
         self._ops.fail(f"Timed out waiting for {label} CI checks on PR #{pr_number}")
+
+    def _governance(self, gh: str, slug: RepoSlug, base: str) -> BranchGovernance:
+        """Read the protection and rulesets of the pull request's base branch."""
+        owner, repo_name = slug.owner, slug.name
+        governance = self._repo.branch_protection(gh, owner, repo_name, base).merged(
+            self._repo.ruleset(gh, owner, repo_name, base)
+        )
+        if not governance.governed:
+            self._ops.warn(
+                f"No branch protection or ruleset configured on {owner}/{repo_name}'s "
+                f"{base} branch — waiting for ALL checks to pass instead of only "
+                "required ones"
+            )
+        self._ops.info(
+            f"Waiting for {'required' if governance.governed else 'all'} CI checks "
+            f"targeting {base}..."
+        )
+        return governance
+
+    @staticmethod
+    def _await_required(
+        window: RequiredCheckWindow, checks: list[dict[str, object]]
+    ) -> None:
+        """Wait out a poll with no relevant check, then sleep until the next.
+
+        ``checks`` (before the isRequired filter) distinguishes two zero-check
+        states: nothing has attached to the commit yet (checks empty), and
+        checks have attached but none is required (checks non-empty, which is
+        only possible when governed).
+
+        Raises:
+            ReleaseError: A budget of ``window`` has run out.
+        """
+        running = RequiredChecksWaiter._pending_names(checks)
+        if running:
+            window.others_running(", ".join(running))
+            time.sleep(15)
+            return
+        window.expire(checks_present=bool(checks))
+        time.sleep(5)
 
     def _slug_of(
         self, cwd: str, resolve_repo: Callable[[Path], str | None]
@@ -318,17 +360,22 @@ class RequiredChecksWaiter:
             "{"
             f'  repository(owner: "{owner}", name: "{repo_name}") {{'
             f"    pullRequest(number: {pr_number}) {{"
+            "      baseRefName"
             "      commits(last: 1) {"
             "        nodes {"
             "          commit {"
             "            statusCheckRollup {"
             "              contexts(first: 100) {"
+            "                pageInfo { hasNextPage }"
             "                nodes {"
             "                  ... on CheckRun {"
             "                    name"
             f"                    isRequired(pullRequestNumber: {pr_number})"
             "                    conclusion"
             "                    status"
+            "                    databaseId"
+            "                    checkSuite { app { databaseId } workflowRun {"
+            " databaseId workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"
@@ -346,78 +393,119 @@ class RequiredChecksWaiter:
             "}"
         )
 
-    @staticmethod
-    def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
-        """Fold CheckRun and StatusContext nodes into one uniform check shape."""
-        checks: list[dict[str, object]] = []
-        for node in check_nodes:
-            if "name" in node:
-                # CheckRun — conclusion is the terminal result, status is
-                # the lifecycle state (QUEUED, IN_PROGRESS, COMPLETED)
-                checks.append(
-                    {
-                        "name": node["name"],
-                        "isRequired": node.get("isRequired"),
-                        "conclusion": node.get("conclusion"),
-                        "status": node.get("status"),
-                    }
-                )
-            elif "context" in node:
-                # StatusContext — state is SUCCESS/FAILURE/PENDING/ERROR/EXPECTED
-                # PENDING and EXPECTED mean the check hasn't completed
-                state = str(node.get("state", "")).upper()
-                checks.append(
-                    {
-                        "name": node["context"],
-                        "isRequired": node.get("isRequired"),
-                        "conclusion": state.lower() if state else None,
-                        "status": (
-                            "PENDING"
-                            if state in ("PENDING", "EXPECTED")
-                            else "COMPLETED"
-                        ),
-                    }
-                )
-        return checks
+    def _fail_on_failures(
+        self,
+        checks: list[dict[str, object]],
+        relevant: list[dict[str, object]],
+        pr_number: int,
+        *,
+        governed: bool,
+    ) -> list[str]:
+        """Fail when a relevant check failed or a required gate was skipped by one.
 
-    def _no_checks_grace_check(
-        self, no_checks_deadline: float, pr_number: int, *, checks_present: bool
-    ) -> None:
-        """Fail loudly once the no-checks grace window expires.
+        A required job declared ``needs: [tests]`` is skipped, not run, when
+        the tests fail, and GitHub reports it COMPLETED with conclusion
+        SKIPPED. A skipped required check therefore fails only when a check
+        that can explain it is broken: for a CheckRun, one of its own
+        workflow; for a status context, any (see ``SkippedGate``). Beside any
+        other conclusion the gate was skipped by design and passes. An
+        ungoverned wait never reaches that rule: every check is relevant, so
+        a broken one has already failed the wait.
 
-        Called from both zero-``relevant``-check states — a null
-        ``statusCheckRollup`` (no CheckRun has attached to the commit at
-        all) and a non-null rollup whose ``contexts`` list has nothing
-        relevant — because both mean "there is nothing to wait on yet" from
-        the caller's point of view and must share one bounded window rather
-        than each restarting it. ``checks_present`` distinguishes the two
-        for the failure message: ``False`` means nothing has registered on
-        the commit at all (a null rollup); ``True`` means checks exist but
-        none are required (a non-null rollup whose contexts were filtered
-        to empty by the ``isRequired`` narrowing — only possible when the
-        repo is governed). Never merges a PR on the strength of zero
-        checks: this always raises, so the caller can only proceed once a
-        required check registers.
+        Returns:
+            The re-runs of cancelled checks that a skipped gate's verdict
+            waits for; empty when no relevant check was skipped.
         """
-        if time.time() <= no_checks_deadline:
-            return
-        # Ceiling division: a non-minute-multiple grace window (e.g.
-        # 90s) must round up to "2 minutes", not floor to "1 minute"
-        # and under-report how long the wait actually was.
-        grace_minutes = -(-NO_CHECKS_GRACE // 60)
-        if checks_present:
+        prefix = "Required " if governed else ""
+        failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
+        if failed:
+            self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
+        gates = [c for c in relevant if self._names_with([c], _SKIPPED)]
+        judged = SkippedGate(checks)
+        if blamed := judged.blamed(gates):
             self._ops.fail(
-                f"CI checks are registered on PR #{pr_number}, but none are "
-                f"required, and none became required within {grace_minutes} "
-                "minutes. Likely causes: branch protection/ruleset names a "
-                "required check that has not run on this PR, or the wrong "
-                "workflow is configured as required. Fix the required-checks "
-                "configuration, then resume."
+                f"{prefix}CI checks were skipped on PR #{pr_number}: "
+                f"{', '.join(blamed)}; other checks failed: "
+                f"{', '.join(judged.broken_for(gates))}. A required job that "
+                "needs a failed job is skipped, which is not a pass."
             )
-        self._ops.fail(
-            f"No CI checks registered at all on PR #{pr_number} within "
-            f"{grace_minutes} minutes. Likely causes: a `[skip ci]` marker "
-            "on the head commit, or every workflow's `paths:` filter "
-            "excluding the changed files. Fix the commit or workflow "
-            "configuration, then resume."
+        return judged.reruns_for(gates)
+
+    @staticmethod
+    def _names_with(
+        checks: list[dict[str, object]], conclusions: frozenset[str]
+    ) -> str:
+        """Join the names of checks whose conclusion is in ``conclusions``."""
+        return ", ".join(
+            str(c.get("name", "?"))
+            for c in checks
+            if str(c.get("conclusion", "")).lower() in conclusions
         )
+
+    def _context_nodes(
+        self, rollup: dict[str, object], pr_number: int
+    ) -> list[dict[str, object]]:
+        """Return the rollup's check nodes, failing when a second page exists.
+
+        The query reads the first 100 contexts. A required check on a later
+        page would be invisible, so a commit with more contexts fails rather
+        than being judged on part of its checks. A response without
+        ``pageInfo`` carries no evidence of a second page. A ``pageInfo``
+        that is present must be an object whose ``hasNextPage`` is a boolean.
+
+        Raises:
+            KeyError: The rollup lacks ``contexts`` or its ``nodes``.
+            TypeError: ``contexts`` is not an object, or ``pageInfo`` is not
+                an object with a boolean ``hasNextPage``.
+            ReleaseError: The contexts have a next page.
+        """
+        contexts = cast("dict[str, object]", rollup["contexts"])
+        nodes = cast("list[dict[str, object]]", contexts["nodes"])
+        # ``contexts["nodes"]`` succeeded, so ``contexts`` is an object. A
+        # malformed ``pageInfo`` raises TypeError, which the caller counts as
+        # a structural strike.
+        page = contexts.get("pageInfo", {"hasNextPage": False})
+        has_next = (
+            cast("dict[str, object]", page).get("hasNextPage")
+            if isinstance(page, dict)
+            else None
+        )
+        if not isinstance(has_next, bool):
+            msg = f"pageInfo is not an object with a boolean hasNextPage: {page!r}"
+            raise TypeError(msg)
+        if has_next:
+            self._ops.fail(
+                f"More than 100 CI checks are attached to PR #{pr_number}; the "
+                "required-checks waiter reads only the first 100 and cannot "
+                "tell whether a required check is among the rest. Reduce the "
+                "checks on the commit, then resume."
+            )
+        return nodes
+
+    @staticmethod
+    def _pending_by_id(checks: list[dict[str, object]]) -> dict[str, str]:
+        """Map each check not yet COMPLETED, by identity, to its name.
+
+        A check run is identified by its databaseId, so a new run of the same
+        name is a new check; a status context has no id and is identified by
+        its name.
+        """
+        pending: dict[str, str] = {}
+        for c in checks:
+            if str(c.get("status", "")).upper() == "COMPLETED":
+                continue
+            name = str(c.get("name", "?"))
+            run = c.get("runId")
+            known = isinstance(run, int) and not isinstance(run, bool)
+            ident = f"run:{run}" if known else f"name:{name}"
+            pending[ident] = name
+        return pending
+
+    @staticmethod
+    def _pending_names(checks: list[dict[str, object]]) -> list[str]:
+        """List the names of checks not yet COMPLETED; empty when all are done."""
+        return [
+            str(c.get("name", "?"))
+            for c in checks
+            if str(c.get("status", "")).upper() != "COMPLETED"
+        ]

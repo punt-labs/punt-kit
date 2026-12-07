@@ -4,7 +4,124 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `punt release run` no longer fails a pull request whose required check
+  only starts after other jobs finish (PL-1910). It used to give a required
+  check 5 minutes from the start of the wait to appear, so a repo that
+  requires a `check` job gated on 4–5-minute test jobs failed every release
+  with "none became required within 5 minutes". While any registered check is
+  still running, the release now waits and names the running checks. The
+  5-minute limit starts at the first poll that sees no check running, so it
+  runs a full 5 minutes after the last check finishes. A commit with no
+  checks at all (`[skip ci]`) fails after 5 minutes.
+
+  That wait has a 45-minute limit, counted from the first poll that saw
+  checks with none required. A check that never finishes (a dead runner, an
+  environment awaiting approval, a status stuck pending) fails the release at
+  45 minutes, naming the checks still running, instead of after the 2-hour CI
+  watch. That message says the checks are still running and to let them
+  finish or re-run a stuck one before resuming; it does not blame the
+  required-checks configuration. A required check that never runs fails 5 minutes after every other
+  check finishes, and at 45 minutes at the latest; the message names the
+  limit that ended the wait. A listed required check restarts both limits,
+  so a required check that disappears gets a fresh 5 and 45 minutes. A
+  required job gated on a test matrix that runs longer than 45 minutes now
+  fails the release; split the matrix or require a check that runs sooner.
+
+  The 45-minute limit also bounds a listed required check that stays pending.
+  It counts from the first poll that saw the check run pending, and the
+  failure names the checks still pending and the limit. Each check run has
+  its own limit, keyed by its run id (a status context, which has none, by
+  its name): a required check that completes and is re-run (the same name
+  back to queued or in progress), or that a new run of the same name
+  replaces, starts its 45 minutes again.
+
+- `punt release run` waits for a required check that branch protection or a
+  ruleset names but that the pull request does not list yet (PL-1910). GitHub
+  lists a required check on a pull request only once it has run, so a release
+  whose only listed required check had passed used to proceed while GitHub
+  still refused the merge. The release reads the required names from branch
+  protection (`required_status_checks.contexts` and `checks[].context`) and
+  from each `required_status_checks` rule of the branch's rulesets. When every
+  listed required check has passed and a named one is missing, the release
+  logs "Waiting for required checks to appear" with the names, and fails after
+  45 minutes with a message naming them. A named check counts as present only
+  when GitHub marks a listed check of that name required; a same-name check
+  from another app than the one the rule pins does not satisfy it. The 45 minutes count from the first
+  poll that found a check missing with no listed required check running; a
+  required check that runs restarts them.
+
+- `punt release run` fails a required gate that was skipped because a job it
+  needs failed (PL-1910). GitHub reports a job declared `needs: [tests]` as
+  completed with conclusion `skipped` when the tests fail. On each poll, the
+  release fails when a required check concluded `skipped` and a check that
+  can explain it concluded `failure`, `timed_out` or `startup_failure`; the
+  message names both. A `needs:` job and the job it needs run in one
+  execution of one workflow file, so a skipped required check run is
+  explained only by check runs of its own workflow run; a failure in another
+  workflow, or in another run of the same file (its `push` run beside its
+  `pull_request` run), does not fail it. A
+  skipped required status context carries no workflow, so any check on the
+  commit explains it. GitHub also skips a job whose needed job was cancelled, so a
+  `cancelled` check fails a skipped required gate too, unless the same job of
+  the same workflow file, a later run, concluded `success` (a
+  cancel-in-progress duplicate that a later run superseded). A same-name
+  check from another workflow file, even one with the same `name:`, a
+  same-name check from another GitHub App (for runs outside Actions, such as
+  CodeQL's), a `skipped` or `neutral` run, or an earlier run does not
+  supersede it; the later run may belong to another execution of the file.
+  The waiter reads each check run's workflow file id, its workflow run id,
+  its app id and its own run id for this; a larger run id is a later run, so
+  a run cancelled before it started is ordered too. While a run of the same job as a cancelled check has not
+  completed (a re-run), the release keeps
+  waiting instead of failing, then judges the gate by that run; the re-run
+  counts as a pending check, so it fails after 45 minutes. A required check
+  skipped beside only other conclusions (`success`, `action_required`,
+  `error`, `neutral`, a superseded `cancelled`, or still running) passes as
+  skipped by design. On a repository with no branch
+  protection or ruleset every check is waited on, so any failed check fails
+  the release before this rule applies.
+
+- `punt release run` reads the branch protection and rulesets of the
+  branch the release pull request targets (PL-1910). It used to read
+  `main`'s whatever the pull request's base, so a resumed release whose pull
+  request targets another branch waited for checks only `main` requires.
+  The checks query now reads the pull request's `baseRefName`, and the
+  first poll that returns it probes that branch's governance.
+
+- `punt release run` reads at most 100 checks per pull request (PL-1910). A
+  pull request with more than 100 checks attached now fails, saying the wait
+  reads only the first 100, instead of passing on a first page that may not
+  hold the required check. A response whose `pageInfo` is not an object with a
+  boolean `hasNextPage` (`null`, a list, a missing or non-boolean
+  `hasNextPage`) counts as a malformed response: five in a row fail the release instead of polling to
+  the 2-hour CI watch.
+
+- `make lint` passes with shellcheck 0.12. `scripts/release-plugin.sh` and
+  `scripts/restore-dev-plugin.sh` tested `grep -q` at the end of a pipe under
+  `pipefail` (SC2337), which can report a match as a failure. They now feed
+  `grep` a here-string or test the command's output directly. Both scripts
+  also stop with an error when `git ls-tree` fails (an unborn `HEAD`, a bad
+  commit), where they used to read the failure as "no `commands/`":
+  `release-plugin.sh` skipped its missing-`commands/` guard, and
+  `restore-dev-plugin.sh` restored only `plugin.json`.
+
+- `scripts/release-plugin.sh` writes the prod name into `plugin.json` only
+  after every refusal check has passed (PL-1910). A refused run (an unborn
+  `HEAD`, a tracked `commands/` deleted from the working tree, a `commands/`
+  with no `-dev` commands) used to exit with `plugin.json` already renamed in
+  the working tree; it now leaves the file unchanged.
+
 ### Changed
+
+- Upgrade the quality-gate dev dependency from `punt-oo-ratchet==0.9.1` to
+  `0.10.0`. A file's count of internal imports may now rise up to its limit
+  without failing `make check-coupling`. Every gate refuses a source or
+  baseline row outside the repository, or a source path typed in different
+  letter case from the disk, instead of passing it unjudged. A malformed
+  audit log line stops the gate and names the line. Baseline formats are
+  unchanged; the OO baseline records `gh.py`'s improved scores.
 
 - Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
   ratchet state files move from the repository root into

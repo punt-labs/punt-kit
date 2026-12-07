@@ -294,13 +294,14 @@ def _which_gh_only(name: str) -> str | None:
 # ["gh", "api", "graphql"] and differ only inside the "-f query=..."
 # payload, which FaultRule's element-exact prefix matching cannot see — so
 # one rule must answer both. Each consumer navigates only its own subtree:
-# the waiter sees a single required check already passed, the resolver
+# the waiter sees both required checks already passed, the resolver
 # sees zero unresolved threads, and neither is order-sensitive.
 _CHECKS_AND_THREADS_GRAPHQL = json.dumps(
     {
         "data": {
             "repository": {
                 "pullRequest": {
+                    "baseRefName": "main",
                     "commits": {
                         "nodes": [
                             {
@@ -309,12 +310,16 @@ _CHECKS_AND_THREADS_GRAPHQL = json.dumps(
                                         "contexts": {
                                             "nodes": [
                                                 {
-                                                    "name": "ci",
+                                                    "name": name,
                                                     "isRequired": True,
                                                     "conclusion": "success",
                                                     "status": "COMPLETED",
                                                 }
-                                            ]
+                                                # The checks the branch
+                                                # protection fixture requires.
+                                                for name in ("lint", "test")
+                                            ],
+                                            "pageInfo": {"hasNextPage": False},
                                         }
                                     }
                                 }

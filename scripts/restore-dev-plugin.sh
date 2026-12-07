@@ -61,13 +61,13 @@ while IFS= read -r sha; do
   show_output="$(git -C "$REPO_ROOT" show "${sha}:${PLUGIN_JSON}" 2>"$STDERR_FILE")" && rc=0 || rc=$?
   if [ "$rc" -ne 0 ]; then
     show_stderr="$(cat "$STDERR_FILE")"
-    if echo "$show_stderr" | grep -qE "does not exist|exists on disk, but not in|not a valid object"; then
+    if grep -qE "does not exist|exists on disk, but not in|not a valid object" <<< "$show_stderr"; then
       continue
     fi
     echo "ERROR: git show failed: ${show_stderr}" >&2
     exit 1
   fi
-  if echo "$show_output" | grep -q '"name".*-dev"'; then
+  if grep -q '"name".*-dev"' <<< "$show_output"; then
     DEV_COMMIT="$sha"
     break
   fi
@@ -85,7 +85,13 @@ echo "Restoring dev state from commit ${DEV_COMMIT:0:12}..."
 # so a plugin that ships only skills or hooks would kill the post-release run
 # even though restoring plugin.json alone is the whole job for it.
 RESTORE_PATHS=("$PLUGIN_JSON")
-if git -C "$REPO_ROOT" ls-tree "$DEV_COMMIT" -- "$COMMANDS_DIR" | grep -q .; then
+# Its own statement: inside `[[ -n "$(...)" ]]` a git failure (a bad commit)
+# reads as "no commands/" and restores the manifest alone.
+commands_at_dev="$(git -C "$REPO_ROOT" ls-tree "$DEV_COMMIT" -- "$COMMANDS_DIR")" || {
+  echo "ERROR: git ls-tree ${DEV_COMMIT} -- ${COMMANDS_DIR} failed in ${REPO_ROOT}" >&2
+  exit 1
+}
+if [[ -n "$commands_at_dev" ]]; then
   RESTORE_PATHS+=("$COMMANDS_DIR")
 else
   echo "No ${COMMANDS_DIR} at ${DEV_COMMIT:0:12} — restoring the manifest only"

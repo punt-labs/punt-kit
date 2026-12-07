@@ -102,8 +102,11 @@ class ThreadedStep:
             for f, name in futures.items():
                 if f.done() and f not in collected:
                     self._collect_one(f, name, errors, reported)
-            self._print_unreported(errors, reported)
+            self._print_unreported(self._in_order(errors, futures), reported)
             raise
+        # Tasks finish in any order; report them in the order they were
+        # submitted so the same failures always read the same way.
+        errors = self._in_order(errors, futures)
         if interrupted.is_set():
             # The interrupt report replaces the failure summary below, so
             # what the tasks reported must be shown before it is lost.
@@ -138,6 +141,14 @@ class ThreadedStep:
             # Thread-pool boundary: whatever a task raised is collected so
             # its siblings finish, then every error is re-raised together.
             errors.append((name, OperationalFailure.report(e)))
+
+    @staticmethod
+    def _in_order(
+        errors: list[tuple[str, str]], futures: dict[Future[None], str]
+    ) -> list[tuple[str, str]]:
+        """Sort ``errors`` by the submission order of the tasks they name."""
+        rank = {name: i for i, name in enumerate(futures.values())}
+        return sorted(errors, key=lambda e: rank.get(e[0], len(rank)))
 
     @staticmethod
     def _print_unreported(errors: list[tuple[str, str]], reported: set[str]) -> None:

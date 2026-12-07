@@ -11,6 +11,7 @@ needed to prove it.
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 import json
 import subprocess
@@ -252,6 +253,47 @@ def test_recording_plan_names_are_unique() -> None:
     names = [r.name for r in plan.recordings()]
 
     assert len(names) == len(set(names))
+
+
+_FIXTURES_DIR = Path(__file__).parent / "fixtures" / "gh"
+
+
+def test_recorded_required_checks_fixture_matches_the_recorder() -> None:
+    """A fixture marked recorded holds what the recorder produces today.
+
+    ``gh_graphql_required_checks_passed.json`` claims ``hand_authored:
+    false``. Its command must be the recorder's current query for the same
+    pull request, and every CheckRun in its response must carry each field
+    that query selects. A hand edit that changes the query or the response
+    without re-recording breaks one of the two.
+    """
+    name = "gh_graphql_required_checks_passed.json"
+    fixture = json.loads((_FIXTURES_DIR / name).read_text())
+    meta = fixture["_meta"]
+    if meta["hand_authored"]:
+        pytest.skip(f"{name} is hand-authored")
+    query = meta["command"][-1]
+    pr_number = int(query.split("pullRequest(number: ")[1].split(")")[0])
+    plan = GhRecordingPlan(
+        repo=RepoContext.parse("punt-labs/punt-kit"),
+        targets=dataclasses.replace(_TARGETS, merged_pr=pr_number),
+    )
+    (recording,) = [r for r in plan.recordings() if r.name == name]
+    assert tuple(meta["command"]) == recording.command
+
+    body = json.loads(fixture["stdout"])
+    pull_request = body["data"]["repository"]["pullRequest"]
+    rollup = pull_request["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+    runs = [n for n in rollup["contexts"]["nodes"] if "name" in n]
+    assert runs
+    selected = {"name", "isRequired", "conclusion", "status", "databaseId"}
+    for run in runs:
+        assert selected | {"checkSuite"} <= set(run), run
+        assert isinstance(run["databaseId"], int), run
+        workflow_run = run["checkSuite"]["workflowRun"]
+        if workflow_run is not None:
+            assert {"databaseId", "name"} <= set(workflow_run["workflow"]), run
+    assert any(r["checkSuite"]["workflowRun"] for r in runs)
 
 
 # ---------------------------------------------------------------------------

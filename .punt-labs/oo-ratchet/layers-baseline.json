@@ -1,0 +1,138 @@
+{
+  "punt_kit.audit_layout": [
+    "punt_kit.detect"
+  ],
+  "punt_kit.audit_permissions": [
+    "punt_kit.detect",
+    "punt_kit.init",
+    "punt_kit.phases.shared.json_file"
+  ],
+  "punt_kit.enablement": [
+    "punt_kit.claude_md",
+    "punt_kit.claude_permissions"
+  ],
+  "punt_kit.phases.phase01_preflight": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.siblings"
+  ],
+  "punt_kit.phases.phase02_version_bump": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog",
+    "punt_kit.phases.shared.git",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.phases.phase03_build": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.wheel_version"
+  ],
+  "punt_kit.phases.phase04_release_pr": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.plugin_swap"
+  ],
+  "punt_kit.phases.phase05_tag": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.git"
+  ],
+  "punt_kit.phases.phase06_ci_wait": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.ci_run"
+  ],
+  "punt_kit.phases.phase07_github_release": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog"
+  ],
+  "punt_kit.phases.phase08_verify_pypi": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.release_tag_file",
+    "punt_kit.phases.shared.user_service"
+  ],
+  "punt_kit.phases.phase09_post_release": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.git",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.plugin_swap",
+    "punt_kit.phases.shared.project_info"
+  ],
+  "punt_kit.phases.phase10_homebrew": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog",
+    "punt_kit.phases.shared.github_repo",
+    "punt_kit.phases.shared.siblings",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.phases.phase10_propagate": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.pin_currency",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.siblings",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.phases.phase10_website": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.pin_currency",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.siblings"
+  ],
+  "punt_kit.phases.phase11_checks": [
+    "punt_kit.phases.shared.json_file"
+  ],
+  "punt_kit.phases.phase11_verify": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog",
+    "punt_kit.phases.shared.github_repo",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.pin_currency",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.siblings",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.phases.phase11_versions": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.json_file",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.phases.shared.errors": [
+    "subprocess"
+  ],
+  "punt_kit.phases.shared.hook_firing": [
+    "pathlib"
+  ],
+  "punt_kit.phases.shared.pipeline": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.project_info"
+  ],
+  "punt_kit.phases.shared.project_remote": [
+    "punt_kit.phases.shared.github_repo"
+  ],
+  "punt_kit.phases.shared.readme_sha": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.git",
+    "punt_kit.phases.shared.pin_currency",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.text_file"
+  ],
+  "punt_kit.release": [
+    "punt_kit.detect",
+    "punt_kit.phases.shared.changelog",
+    "punt_kit.phases.shared.command_runner",
+    "punt_kit.phases.shared.gh",
+    "punt_kit.phases.shared.github_repo",
+    "punt_kit.phases.shared.phase_diagnostics",
+    "punt_kit.phases.shared.pr_merge",
+    "punt_kit.phases.shared.pr_threads",
+    "punt_kit.phases.shared.project_info",
+    "punt_kit.phases.shared.reporter",
+    "punt_kit.phases.shared.siblings"
+  ],
+  "punt_kit.status": [
+    "punt_kit.detect"
+  ]
+}

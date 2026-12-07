@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import subprocess
 from typing import TYPE_CHECKING, Self, cast, final
+from urllib.parse import quote
 
+from punt_kit.phases.shared.branch_governance import BranchGovernance
 from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.repo_slug import RepoSlug
 
@@ -71,63 +73,86 @@ class GithubRepo:
             raise RemoteLookupError(msg)
         return RepoSlug.from_remote_url(result.stdout)
 
-    def has_branch_protection(self, gh: str, owner: str, repo_name: str) -> bool:
-        """Check whether ``main`` has a branch protection rule.
+    def branch_protection(
+        self, gh: str, owner: str, repo_name: str, branch: str
+    ) -> BranchGovernance:
+        """Read ``branch``'s protection rule and the checks it requires.
 
-        ``gh api .../branches/main/protection`` returns HTTP 404 with the
+        ``gh api .../branches/{branch}/protection`` returns HTTP 404 with the
         message body ``"Branch not protected"`` when no protection rule is
         configured. The SAME endpoint also 404s when the token lacks
         ``admin:repo`` permissions on a repo that DOES have protection —
         with a different error message (typically ``"Not Found"`` or an
         HTTP-401 that gh surfaces as 404). Distinguishing the two requires
         the explicit ``"branch not protected"`` marker: any 404 without
-        that marker is ambiguous and falls through as protected=True, along
-        with every other failure mode (network, rate limit, timeout, wrong
-        scope). Fail-safe direction: the isRequired-only wait behavior is
-        preserved for anything we cannot confirm is genuinely unprotected.
+        that marker is ambiguous and falls through as governed, with no
+        required check names, along with every other failure mode (network,
+        rate limit, timeout, wrong scope). Fail-safe direction: the
+        isRequired-only wait behavior is preserved for anything we cannot
+        confirm is genuinely unprotected.
         """
+        path = f"repos/{owner}/{repo_name}/branches/{self._ref(branch)}/protection"
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/branches/main/protection"],
+                [gh, "api", path],
                 cwd=str(self._root),
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return True
+            return BranchGovernance(governed=True)
         if result.returncode == 0:
-            return True
+            return BranchGovernance.from_protection(self._decoded(result.stdout))
         combined = (result.stderr + result.stdout).lower()
-        return "branch not protected" not in combined
+        return BranchGovernance(governed="branch not protected" not in combined)
 
-    def has_ruleset(self, gh: str, owner: str, repo_name: str) -> bool:
-        """Check whether an active GitHub ruleset governs ``main``.
+    def ruleset(
+        self, gh: str, owner: str, repo_name: str, branch: str
+    ) -> BranchGovernance:
+        """Read the active ruleset rules for ``branch`` and the checks they require.
 
-        ``gh api repos/{owner}/{repo}/rules/branches/main`` returns the list
+        ``gh api repos/{owner}/{repo}/rules/branches/{branch}`` returns the list
         of *active* rules for the branch — a JSON array, empty when no
         ruleset targets it. This is a distinct mechanism from classic branch
         protection: a repo can be fully governed (required status checks,
         required conversation resolution) by a ruleset while
-        ``has_branch_protection`` reports "branch not protected", because
-        the legacy endpoint only ever sees the legacy feature.
+        ``branch_protection`` reports "branch not protected", because the
+        legacy endpoint only ever sees the legacy feature.
 
-        Fail-safe direction matches ``has_branch_protection``: any failure
-        to positively confirm a ruleset (timeout, non-zero exit, unparsable
-        body) reports ``False`` rather than risk suppressing the "no branch
+        Fail-safe direction matches ``branch_protection``: any failure to
+        positively confirm a ruleset (timeout, non-zero exit, unparsable
+        body) reports ungoverned rather than risk suppressing the "no branch
         protection" warning on a repo that turns out to be genuinely
         unprotected.
         """
+        path = f"repos/{owner}/{repo_name}/rules/branches/{self._ref(branch)}"
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/rules/branches/main"],
+                [gh, "api", path],
                 cwd=str(self._root),
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return False
+            return BranchGovernance(governed=False)
         if result.returncode != 0:
-            return False
+            return BranchGovernance(governed=False)
+        rules = self._decoded(result.stdout)
+        if not isinstance(rules, list):
+            return BranchGovernance(governed=False)
+        return BranchGovernance.from_rules(cast("list[object]", rules))
+
+    @staticmethod
+    def _ref(branch: str) -> str:
+        """Percent-encode ``branch`` for a REST path, keeping its slashes.
+
+        An unencoded ``#``, ``?`` or ``%`` would end the path or change it, so
+        GitHub would answer for another branch.
+        """
+        return quote(branch, safe="/")
+
+    @staticmethod
+    def _decoded(body: str) -> object:
+        """Decode a JSON response body; a body that is not JSON decodes to ``{}``."""
         try:
-            rules = json.loads(result.stdout)
+            return cast("object", json.loads(body))
         except json.JSONDecodeError:
-            return False
-        return isinstance(rules, list) and len(cast("list[object]", rules)) > 0
+            return {}

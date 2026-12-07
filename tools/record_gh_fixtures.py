@@ -693,12 +693,12 @@ class GhRecordingPlan:
                     "api",
                     f"repos/{repo}/branches/main/protection",
                 ),
-                "GithubRepo.has_branch_protection on a ruleset-only repo.",
+                "GithubRepo.branch_protection on a ruleset-only repo.",
             ),
             FixtureRecording(
                 "gh_api_rules_branches_governed.json",
                 ("gh", "api", f"repos/{repo}/rules/branches/main"),
-                "GithubRepo.has_ruleset on a ruleset-governed repo.",
+                "GithubRepo.ruleset on a ruleset-governed repo.",
             ),
             FixtureRecording(
                 "gh_graphql_required_checks_passed.json",
@@ -733,17 +733,22 @@ class GhRecordingPlan:
             "{"
             f'  repository(owner: "{owner}", name: "{name}") {{'
             f"    pullRequest(number: {pr_number}) {{"
+            "      baseRefName"
             "      commits(last: 1) {"
             "        nodes {"
             "          commit {"
             "            statusCheckRollup {"
             "              contexts(first: 100) {"
+            "                pageInfo { hasNextPage }"
             "                nodes {"
             "                  ... on CheckRun {"
             "                    name"
             f"                    isRequired(pullRequestNumber: {pr_number})"
             "                    conclusion"
             "                    status"
+            "                    databaseId"
+            "                    checkSuite { app { databaseId } workflowRun {"
+            " databaseId workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"

@@ -649,6 +649,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_kit/phases/shared/branch_governance.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.1,
+    "max_complexity": 4.0,
+    "avg_complexity": 1.9,
+    "module_size": 55.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_kit/phases/shared/changelog.py": {
     "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
@@ -710,6 +720,26 @@
     "module_size": 39.0,
     "classes_per_module": 0.0,
     "class_to_func_ratio": 1.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_kit/phases/shared/check_node.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.4,
+    "max_complexity": 5.0,
+    "avg_complexity": 3.2,
+    "module_size": 54.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_kit/phases/shared/check_window.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.5,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.5,
+    "module_size": 138.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -793,14 +823,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/gh.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.62,
+    "avg_params": 2.46,
     "max_complexity": 28.0,
-    "avg_complexity": 6.12,
-    "module_size": 297.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "avg_complexity": 5.08,
+    "module_size": 350.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -832,14 +859,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/github_repo.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.6,
+    "avg_params": 1.71,
     "max_complexity": 5.0,
-    "avg_complexity": 3.2,
-    "module_size": 68.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "avg_complexity": 2.57,
+    "module_size": 84.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -988,14 +1012,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/pipeline.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.86,
+    "avg_params": 1.87,
     "max_complexity": 9.0,
-    "avg_complexity": 3.5,
-    "module_size": 194.0,
-    "classes_per_module": 2.0,
-    "class_to_func_ratio": 1.0,
+    "avg_complexity": 3.4,
+    "module_size": 201.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -1156,6 +1177,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_kit/phases/shared/skipped_gate.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.94,
+    "max_complexity": 6.0,
+    "avg_complexity": 3.12,
+    "module_size": 87.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_kit/phases/shared/skips.py": {
     "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
@@ -1183,14 +1214,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/timeouts.py": {
-    "method_ratio": 0.0,
     "encapsulation_ratio": 1.0,
     "avg_params": 0.0,
     "max_complexity": 0.0,
     "avg_complexity": 0.0,
     "module_size": 15.0,
-    "classes_per_module": 0.0,
-    "class_to_func_ratio": 0.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

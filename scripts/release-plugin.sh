@@ -36,15 +36,6 @@ if [[ "$current_name" == "$prod_name" ]]; then
   exit 1
 fi
 
-echo "Swapping plugin name: ${current_name} → ${prod_name}"
-python3 -c "
-import json, pathlib
-p = pathlib.Path('${PLUGIN_JSON}')
-d = json.loads(p.read_text())
-d['name'] = '${prod_name}'
-p.write_text(json.dumps(d, indent=2) + '\n')
-"
-
 # Remove -dev commands. Three outcomes, and telling them apart is the point:
 #
 #   1. commands/ is tracked at HEAD but missing from the working tree.
@@ -61,8 +52,13 @@ p.write_text(json.dumps(d, indent=2) + '\n')
 # that vanished yields an empty dev_files and reads exactly like case 2. Hence
 # the HEAD check — git knows what this plugin is supposed to have.
 commands_rel="${COMMANDS_DIR#"${REPO_ROOT}/"}"
-if git -C "$REPO_ROOT" ls-tree HEAD -- "$commands_rel" | grep -q . \
-   && [[ ! -d "$COMMANDS_DIR" ]]; then
+# Its own statement: inside `[[ -n "$(...)" ]]` a git failure (an unborn
+# HEAD, a corrupt object) reads as "not tracked" and skips this guard.
+commands_at_head="$(git -C "$REPO_ROOT" ls-tree HEAD -- "$commands_rel")" || {
+  echo "ERROR: git ls-tree HEAD -- ${commands_rel} failed in ${REPO_ROOT}" >&2
+  exit 1
+}
+if [[ -n "$commands_at_head" && ! -d "$COMMANDS_DIR" ]]; then
   echo "ERROR: ${commands_rel} is tracked at HEAD but missing from the working tree" >&2
   echo "       Refusing to prepare a release that would keep every -dev command." >&2
   exit 1
@@ -85,6 +81,17 @@ if [[ -d "$COMMANDS_DIR" ]]; then
 else
   echo "No ${COMMANDS_DIR} — swapping the name only"
 fi
+
+# Every refusal above has passed. Writing the prod name any earlier would
+# leave a refused run with a modified plugin.json in the working tree.
+echo "Swapping plugin name: ${current_name} → ${prod_name}"
+python3 -c "
+import json, pathlib
+p = pathlib.Path('${PLUGIN_JSON}')
+d = json.loads(p.read_text())
+d['name'] = '${prod_name}'
+p.write_text(json.dumps(d, indent=2) + '\n')
+"
 
 git -C "$REPO_ROOT" add "$PLUGIN_JSON"
 if [[ ${#dev_files[@]} -gt 0 ]]; then

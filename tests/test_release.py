@@ -34,6 +34,7 @@ from punt_kit.phases.phase10_propagate import (
 from punt_kit.phases.phase10_website import WebsitePropagator
 from punt_kit.phases.phase11_checks import MarketplacePinCheck
 from punt_kit.phases.phase11_verify import Phase11Verify
+from punt_kit.phases.shared import check_window as check_window_mod
 from punt_kit.phases.shared import gh as gh_mod
 from punt_kit.phases.shared import timeouts
 from punt_kit.phases.shared.ci_run import TagRunSelector
@@ -4115,19 +4116,25 @@ def test_verify_finds_pure_plugin_in_install_all(tmp_path: Path) -> None:
 
 def _graphql_checks_response(
     check_nodes: list[dict[str, object]],
+    *,
+    has_next_page: bool = False,
+    base_ref: str = "main",
 ) -> dict[str, object]:
     """Build a GraphQL response matching the nested structure used by
-    ``_wait_for_required_checks``."""
+    ``_wait_for_required_checks``; ``has_next_page`` marks more than one
+    page of check contexts, and ``base_ref`` is the pull request's base."""
     return {
         "data": {
             "repository": {
                 "pullRequest": {
+                    "baseRefName": base_ref,
                     "commits": {
                         "nodes": [
                             {
                                 "commit": {
                                     "statusCheckRollup": {
                                         "contexts": {
+                                            "pageInfo": {"hasNextPage": has_next_page},
                                             "nodes": check_nodes,
                                         },
                                     },
@@ -4503,7 +4510,9 @@ def test_branch_protection_exists_true_on_200(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
@@ -4512,7 +4521,9 @@ def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=False)),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is False
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is False
+    )
 
 
 def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> None:
@@ -4526,7 +4537,9 @@ def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> Non
             ),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
@@ -4538,7 +4551,9 @@ def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
             raises=subprocess.TimeoutExpired(_protection_argv(), 60),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None:
@@ -4558,7 +4573,9 @@ def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None
             ),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_wait_for_required_checks_falls_back_to_all_checks_when_unprotected(
@@ -4703,7 +4720,7 @@ def test_has_ruleset_true_when_rules_present(tmp_path: Path) -> None:
             match=_ruleset_argv(repo="ethos"), response=_ruleset_spec(governed=True)
         ),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "ethos") is True
+    assert repo.ruleset("gh", "punt-labs", "ethos", "main").governed is True
 
 
 def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
@@ -4712,7 +4729,7 @@ def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_ruleset_argv(), response=_ruleset_spec(governed=False)),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "punt-kit") is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit", "main").governed is False
 
 
 def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
@@ -4726,7 +4743,7 @@ def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
             ),
         ),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "punt-kit") is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit", "main").governed is False
 
 
 def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> None:
@@ -4736,7 +4753,7 @@ def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> N
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
     with pytest.raises(AssertionError, match="unmatched network command"):
-        repo.has_ruleset("gh", "punt-labs", "punt-kit")
+        repo.ruleset("gh", "punt-labs", "punt-kit", "main")
 
 
 def test_wait_for_required_checks_ruleset_governed_no_legacy_warning(
@@ -4920,6 +4937,1259 @@ def test_wait_for_required_checks_late_arriving_checks_still_proceed(
     # Should not raise — checks arrive on the third poll, inside the window.
     _wait_for_required_checks("gh", "/tmp", 42)
     assert calls == 3
+
+
+def _check_node(name: str, *, required: bool, done: bool) -> dict[str, object]:
+    """Build one CheckRun node for the required-checks waiter tests."""
+    return {
+        "name": name,
+        "isRequired": required,
+        "conclusion": "SUCCESS" if done else None,
+        "status": "COMPLETED" if done else "IN_PROGRESS",
+    }
+
+
+def test_wait_for_required_checks_waits_while_other_checks_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that starts after slow jobs is waited for, not failed.
+
+    The governed repo requires only ``check``, a job that depends on two test
+    jobs, so ``check`` does not exist on the commit until they finish. The
+    test jobs run far longer than ``NO_CHECKS_GRACE``; while they are still
+    running, the absence of a required check is not a configuration fault.
+    """
+    names = ("test (ubuntu)", "test (macos)")
+    running = [_check_node(n, required=False, done=False) for n in names]
+    finished = [_check_node(n, required=False, done=True) for n in names]
+    required = _check_node("check", required=True, done=True)
+    calls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        nodes = running if calls <= 8 else [*finished, required]
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+
+    # Eight polls of running test jobs cross the 300s window several times
+    # over on the 60s-per-call clock; the release must still proceed.
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert calls == 9
+
+
+def test_wait_for_required_checks_grace_restarts_after_other_checks_finish(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Once every registered check has finished, a missing required check fails.
+
+    Waiting while other checks run must not turn a misnamed required check
+    into a two-hour stall: after the running jobs complete with no required
+    check among them, the grace window applies and the release fails.
+    """
+    running = [_check_node("test", required=False, done=False)]
+    finished = [_check_node("test", required=False, done=True)]
+    calls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        nodes = running if calls <= 8 else finished
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+
+    with pytest.raises(ReleaseError, match="none are required"):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    # The window restarted when the last check finished: it did not expire
+    # during the eight running polls, and it did expire a few polls later.
+    assert 9 < calls < 20
+
+
+def test_wait_for_required_checks_fails_when_an_optional_check_never_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stuck non-required check cannot hold the release for the whole CI watch.
+
+    ``preview`` sits IN_PROGRESS forever (a dead runner, an environment
+    awaiting approval) and no check is required. Waiting for running checks
+    is bounded by ``REQUIRED_CHECK_APPEAR``: the release fails naming the
+    stuck check well before ``CI_WATCH`` would have ended the wait. The
+    checks are still running, so the failure says so and points at them,
+    not at the required-checks configuration.
+    """
+    nodes = [
+        _check_node("preview", required=False, done=False),
+        _check_node("lint", required=False, done=True),
+    ]
+    calls = 0
+    clock = _make_fake_clock()
+    start = clock()
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal calls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        calls += 1
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", clock)
+
+    with pytest.raises(
+        ReleaseError, match=r"no check became required within 45 minutes.*preview"
+    ) as failure:
+        _wait_for_required_checks("gh", "/tmp", 42)
+    elapsed = clock() - start
+    assert elapsed < timeouts.CI_WATCH
+    assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+    message = str(failure.value)
+    assert "still running after 45 minutes: preview" in message
+    assert "required-checks configuration" not in message
+
+
+def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A check finishing just before the cap does not buy a fresh grace window.
+
+    ``test`` runs for 44 minutes and then finishes with no required check. The
+    grace window would otherwise run five more minutes past that; the
+    appearance cap ends the wait at 45 minutes from the first such poll.
+    """
+    running = [_check_node("test", required=False, done=False)]
+    finished = [_check_node("test", required=False, done=True)]
+    now = {"t": 1_000_000.0}
+    first_poll: list[float] = []
+
+    def clock() -> float:
+        now["t"] += 10.0
+        return now["t"]
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        if not first_poll:
+            first_poll.append(now["t"])
+        nodes = running if now["t"] - first_poll[0] < 44 * 60 else finished
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", clock)
+
+    with pytest.raises(ReleaseError, match="none are required") as exc_info:
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert now["t"] - first_poll[0] <= timeouts.REQUIRED_CHECK_APPEAR + 60
+    # The 45-minute limit ended the wait, and the message says so.
+    message = str(exc_info.value)
+    assert "within 45 minutes" in message
+    assert "within 5 minutes" not in message
+
+
+_WAITER_EPOCH = 1_000_000.0
+
+
+def _drive_waiter(
+    monkeypatch: pytest.MonkeyPatch,
+    now: dict[str, float],
+    script: Callable[[float], list[dict[str, object]] | None],
+    *,
+    protection: CompletedProcessSpec | None = None,
+) -> None:
+    """Run the governed waiter on a fake clock against a scripted rollup.
+
+    ``script`` maps the clock at each poll to that poll's check nodes, or to
+    ``None`` for a null rollup. Only the waiter's sleeps advance ``now["t"]``,
+    as real polling does, so after the wait ends ``now["t"]`` is the time it
+    ended. ``protection`` replaces the branch-protection response.
+    """
+    protection_spec = protection or _protection_spec(protected=True)
+
+    def clock() -> float:
+        return now["t"]
+
+    def fake_sleep(seconds: float) -> None:
+        now["t"] += seconds
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _as_mock(protection_spec)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        nodes = script(now["t"])
+        body = (
+            _graphql_null_rollup_response()
+            if nodes is None
+            else _graphql_checks_response(nodes)
+        )
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    monkeypatch.setattr("time.time", clock)
+    _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def test_wait_for_required_checks_grace_counts_from_the_first_idle_poll(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The five-minute window starts at the first poll that sees nothing running.
+
+    ``test`` runs for ten minutes and finishes with no required check. The
+    release fails only once five full minutes have passed since the first
+    poll that saw ``test`` finished, not five minutes after the last poll
+    that saw it running, one poll interval earlier.
+    """
+    now = {"t": _WAITER_EPOCH}
+    idle_since: list[float] = []
+
+    def script(t: float) -> list[dict[str, object]]:
+        if t - _WAITER_EPOCH < 600:
+            return [_check_node("test", required=False, done=False)]
+        if not idle_since:
+            idle_since.append(t)
+        return [_check_node("test", required=False, done=True)]
+
+    with pytest.raises(ReleaseError, match="none are required") as exc_info:
+        _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - idle_since[0] > check_window_mod.NO_CHECKS_GRACE
+    assert "within 5 minutes" in str(exc_info.value)
+
+
+def _protection_requiring(*names: str) -> CompletedProcessSpec:
+    """A branch-protection response whose required checks are ``names``."""
+    return CompletedProcessSpec(
+        stdout=json.dumps({"required_status_checks": {"contexts": list(names)}})
+    )
+
+
+def test_wait_for_required_checks_times_a_replacement_run_from_its_own_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pending check replaced by a new run of the same name gets a fresh limit.
+
+    The required ``check`` is pending as run 1 for 40 minutes; with no
+    completed poll between, run 2 of ``check`` replaces it and is pending
+    until 70 minutes, then passes. Run 2 has been pending 30 minutes at most,
+    under the 45-minute limit, so the release does not fail on time spent
+    waiting for run 1.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        node = _check_node("check", required=True, done=elapsed >= 4200)
+        return [{**node, "databaseId": 1 if elapsed < 2400 else 2}]
+
+    _drive_waiter(monkeypatch, now, script, protection=_protection_requiring("check"))
+    assert now["t"] - _WAITER_EPOCH >= 4200
+
+
+def test_wait_for_required_checks_follows_a_retargeted_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pull request retargeted mid-wait is held to its new base's checks.
+
+    ``main`` requires ``lint``; ``release`` requires ``check``. The first poll
+    sees the PR on ``main`` with ``lint`` running. From the second poll the PR
+    targets ``release``: ``lint`` has passed, and ``check`` appears, passed,
+    only after four minutes, within the five-minute grace for a missing
+    required check. Judged by ``main``'s rules the wait would end as soon as
+    ``lint`` passed; judged by ``release``'s it ends once ``check`` has run.
+    """
+    now = {"t": _WAITER_EPOCH}
+    polls: list[float] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            required = "check" if "/branches/release/" in cmd[2] else "lint"
+            return _as_mock(_protection_requiring(required))
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        polls.append(now["t"])
+        if len(polls) == 1:
+            nodes = [_check_node("lint", required=True, done=False)]
+            return _as_mock(
+                CompletedProcessSpec(stdout=json.dumps(_graphql_checks_response(nodes)))
+            )
+        nodes = [_check_node("lint", required=False, done=True)]
+        if now["t"] - _WAITER_EPOCH >= 240:
+            nodes.append(_check_node("check", required=True, done=True))
+        body = _graphql_checks_response(nodes, base_ref="release")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def fake_sleep(seconds: float) -> None:
+        now["t"] += seconds
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    monkeypatch.setattr("time.time", lambda: now["t"])
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert now["t"] - _WAITER_EPOCH >= 240
+
+
+def _rerun_check(elapsed: float, end: float, rerun_end: float) -> dict[str, object]:
+    """Return the required ``check`` node ``elapsed`` seconds into the wait.
+
+    ``check`` runs until ``end``, is listed as passed for one minute, then is
+    re-run (the same name back to IN_PROGRESS) until ``rerun_end``, and
+    passes. It stays listed throughout, as a check does on GitHub.
+    """
+    done = end <= elapsed < end + 60 or elapsed >= rerun_end
+    return _check_node("check", required=True, done=done)
+
+
+# The two limits a re-run of a listed required check restarts: ``pending``,
+# the limit on a listed required check that stays pending, and ``missing``,
+# the limit on a configured required check that is not listed.
+_RERUN_LIMIT = pytest.mark.parametrize("limit", ["pending", "missing"])
+
+
+@_RERUN_LIMIT
+def test_wait_for_required_checks_rerun_restarts_the_required_check_limit(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    """A re-run of a listed required check restarts the 45-minute limit.
+
+    Protection requires ``lint`` and ``check``. The first poll sees only a
+    running non-required ``test``, which starts the appearance cap.
+
+    ``pending``: ``check`` runs for 40 minutes, passes, and is re-run for 39
+    more while ``lint`` re-runs across the pass. Each run of ``check`` is
+    shorter than 45 minutes, so the release passes 80 minutes in.
+
+    ``missing``: ``lint`` passes, ``check`` is not listed, and ``lint`` is
+    re-run (back to pending) at 40 minutes. ``check`` is listed and passes 80
+    minutes in. Each stretch with ``check`` missing and nothing running is
+    shorter than 45 minutes, so the release passes.
+    """
+    now = {"t": _WAITER_EPOCH}
+    running = _check_node("test", required=False, done=False)
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 60:
+            return [running]
+        test = _check_node("test", required=False, done=elapsed >= 80 * 60)
+        lint_running = 40 * 60 <= elapsed < 41 * 60
+        lint = _check_node("lint", required=True, done=not lint_running)
+        if limit == "pending":
+            return [test, lint, _rerun_check(elapsed, 40 * 60, 80 * 60)]
+        if elapsed < 80 * 60:
+            return [test, lint]
+        return [test, lint, _check_node("check", required=True, done=True)]
+
+    _drive_waiter(
+        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+    )
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
+
+
+@_RERUN_LIMIT
+def test_wait_for_required_checks_required_limit_counts_from_the_last_rerun(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    """The 45-minute limit counts from the poll after a required check's re-run.
+
+    Protection requires ``lint`` and ``check``; nothing else runs, so the
+    five-minute grace window never applies once a required check is listed.
+
+    ``pending``: ``check`` runs for ten minutes, passes for one while ``lint``
+    re-runs, and is re-run and never finishes. ``missing``: ``lint`` passes,
+    is re-run from minute 10 to 11, and passes; ``check`` is never listed.
+    Either way the release fails 45 minutes after minute 11, not 45 minutes
+    after the wait started.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        lint_running = 10 * 60 <= elapsed < 11 * 60
+        lint = _check_node("lint", required=True, done=not lint_running)
+        if limit == "pending":
+            return [lint, _rerun_check(elapsed, 10 * 60, float("inf"))]
+        return [lint]
+
+    expected = (
+        r"stayed pending.*45 minutes.*: check\."
+        if limit == "pending"
+        else r"requires check, but no such check appeared.*45 minutes"
+    )
+    with pytest.raises(ReleaseError, match=expected):
+        _drive_waiter(
+            monkeypatch,
+            now,
+            script,
+            protection=_protection_requiring("lint", "check"),
+        )
+    since_rerun = now["t"] - _WAITER_EPOCH - 11 * 60
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR
+        <= since_rerun
+        < timeouts.REQUIRED_CHECK_APPEAR + 30
+    )
+
+
+def test_wait_for_required_checks_appearance_cap_starts_at_the_first_listed_poll(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 45-minute limit counts from the first poll that lists any check.
+
+    The rollup is null for one minute; finished non-required checks are then
+    listed for three minutes (the no-running-checks path), and a stuck
+    ``preview`` after that. The release fails 45 minutes after the first
+    non-null poll: not 45 minutes after the wait started, and not 45 minutes
+    after ``preview`` first ran.
+    """
+    now = {"t": _WAITER_EPOCH}
+    first_listed: list[float] = []
+
+    def script(t: float) -> list[dict[str, object]] | None:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 60:
+            return None
+        if not first_listed:
+            first_listed.append(t)
+        if elapsed < 240:
+            return [_check_node("lint", required=False, done=True)]
+        return [_check_node("preview", required=False, done=False)]
+
+    with pytest.raises(
+        ReleaseError, match=r"no check became required within 45 minutes.*preview"
+    ):
+        _drive_waiter(monkeypatch, now, script)
+    elapsed = now["t"] - first_listed[0]
+    # One poll interval (15 seconds) of slack; a cap started at construction
+    # fails a minute early, one started by ``preview`` three minutes late.
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 15
+    )
+
+
+def test_wait_for_required_checks_waits_for_a_configured_check_not_yet_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A passed required check is not enough while protection requires another.
+
+    Branch protection requires ``lint`` and ``check``. ``lint`` passes at
+    once; ``check`` is gated on tests and is first listed ten minutes later.
+    The release waits for it and passes once it does.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        lint = _check_node("lint", required=True, done=True)
+        if t - _WAITER_EPOCH < 600:
+            return [lint]
+        return [lint, _check_node("check", required=True, done=True)]
+
+    _drive_waiter(
+        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+    )
+    assert now["t"] - _WAITER_EPOCH >= 600
+
+
+def test_wait_for_required_checks_restarts_the_missing_limit_while_one_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The limit on a missing check counts from the last poll with none running.
+
+    Protection requires ``lint``, ``check`` and ``docs``. ``lint`` passes;
+    ``check`` and ``docs`` are missing for 40 minutes. ``check`` is then
+    listed and runs for 10 minutes, passes, is re-run (back to IN_PROGRESS)
+    for 10 more, and passes; it stays listed throughout. ``docs`` is listed
+    and passes at 80 minutes. Each stretch with ``docs`` missing and no
+    required check running is shorter than 45 minutes, so the release passes.
+    """
+    now = {"t": _WAITER_EPOCH}
+    lint = _check_node("lint", required=True, done=True)
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 40 * 60:
+            return [lint]
+        listed = [lint, _rerun_check(elapsed, 50 * 60, 61 * 60)]
+        if elapsed < 80 * 60:
+            return listed
+        return [*listed, _check_node("docs", required=True, done=True)]
+
+    _drive_waiter(
+        monkeypatch,
+        now,
+        script,
+        protection=_protection_requiring("lint", "check", "docs"),
+    )
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
+
+
+def test_wait_for_required_checks_fails_when_a_configured_check_never_appears(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that never appears fails at the 45-minute limit, named."""
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [_check_node("lint", required=True, done=True)]
+
+    with pytest.raises(
+        ReleaseError, match=r"requires check, but no such check appeared.*45 minutes"
+    ):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+        )
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 30
+    )
+
+
+def test_wait_for_required_checks_fails_when_a_required_check_never_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A listed required check stuck pending fails at the 45-minute limit, named.
+
+    ``check`` is required and listed, and sits IN_PROGRESS forever (a dead
+    runner). The release fails 45 minutes after the first poll that saw it
+    pending, naming the check and the limit, not at the 2-hour CI watch.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [
+            _check_node("lint", required=True, done=True),
+            _check_node("check", required=True, done=False),
+        ]
+
+    with pytest.raises(
+        ReleaseError, match=r"stayed pending.*within 45 minutes.*: check\."
+    ) as exc_info:
+        _drive_waiter(monkeypatch, now, script)
+    assert "lint" not in str(exc_info.value)
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 30
+    )
+
+
+def test_wait_for_required_checks_rerun_required_check_gets_a_fresh_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that completes and is re-run starts its 45 minutes over.
+
+    ``check`` runs for 40 minutes and completes while ``lint`` is still
+    running, then is re-run: the same name goes back to IN_PROGRESS for 40
+    more minutes and passes. Each run is shorter than 45 minutes, so the
+    release passes, 80 minutes after ``check`` was first seen pending.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        lint_done = elapsed >= 41 * 60
+        check_done = 40 * 60 <= elapsed < 41 * 60 or elapsed >= 80 * 60
+        return [
+            _check_node("lint", required=True, done=lint_done),
+            _check_node("check", required=True, done=check_done),
+        ]
+
+    _drive_waiter(monkeypatch, now, script)
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
+
+
+def test_wait_for_required_checks_same_name_check_that_is_not_required_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A configured name listed only as a non-required check is still missing.
+
+    Protection requires ``lint`` and ``check``. A ``check`` from another app
+    than the one the rule pins is listed and passes, but GitHub marks it
+    ``isRequired`` false: it does not satisfy the rule. The release keeps
+    waiting and fails at the 45-minute limit, naming ``check``.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [
+            _check_node("lint", required=True, done=True),
+            _check_node("check", required=False, done=True),
+        ]
+
+    with pytest.raises(
+        ReleaseError, match=r"requires check, but no such check appeared.*45 minutes"
+    ):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+        )
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+
+
+def test_wait_for_required_checks_reads_the_governance_of_the_pr_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The waiter probes the pull request's base branch, not ``main``.
+
+    The pull request targets ``release-base``, which has no protection and
+    no ruleset; only ``main`` requires ``lint`` and ``check``. Every check on
+    the pull request passed, so the release proceeds instead of waiting 45
+    minutes for ``main``'s ``check``, and no ``main`` endpoint is read.
+    """
+    probed: list[str] = []
+    lint = _check_node("lint", required=False, done=True)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if cmd[1] == "api" and cmd[2] != "graphql":
+            probed.append(cmd[2])
+            if cmd[2] == "repos/punt-labs/punt-kit/branches/main/protection":
+                return _as_mock(_protection_requiring("lint", "check"))
+            if _is_protection_call(cmd):
+                return _protection_response(protected=False)
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response([lint], base_ref="release-base")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _never_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert probed == [
+        "repos/punt-labs/punt-kit/branches/release-base/protection",
+        "repos/punt-labs/punt-kit/rules/branches/release-base",
+    ]
+
+
+def test_wait_for_required_checks_encodes_the_base_branch_in_rest_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A base branch name is percent-encoded in the governance REST paths.
+
+    ``#`` in ``release/v1#2`` would end the path and turn the rest into a URL
+    fragment, so GitHub would answer for the branch ``release/v1``. The
+    slash stays, as GitHub's branch endpoints accept it unencoded.
+    """
+    probed: list[str] = []
+    lint = _check_node("lint", required=False, done=True)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if cmd[1] == "api" and cmd[2] != "graphql":
+            probed.append(cmd[2])
+            if _is_protection_call(cmd):
+                return _protection_response(protected=False)
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response([lint], base_ref="release/v1#2")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _never_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert probed == [
+        "repos/punt-labs/punt-kit/branches/release/v1%232/protection",
+        "repos/punt-labs/punt-kit/rules/branches/release/v1%232",
+    ]
+
+
+def _run_waiter_once(
+    monkeypatch: pytest.MonkeyPatch,
+    nodes: list[dict[str, object]],
+    *,
+    has_next_page: bool = False,
+) -> None:
+    """Run the governed waiter against one fixed set of check nodes."""
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(
+            _graphql_checks_response(nodes, has_next_page=has_next_page)
+        )
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def _skipped_gate_nodes(other_conclusion: str) -> list[dict[str, object]]:
+    """A non-required ``test`` with ``other_conclusion`` and a skipped required gate."""
+    return [
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": other_conclusion,
+            "status": "COMPLETED",
+        },
+        {
+            "name": "check",
+            "isRequired": True,
+            "conclusion": "SKIPPED",
+            "status": "COMPLETED",
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    "conclusion", ["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED"]
+)
+def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
+    monkeypatch: pytest.MonkeyPatch, conclusion: str
+) -> None:
+    """A required ``needs:`` gate skipped because its dependency failed fails.
+
+    GitHub reports the gate COMPLETED with conclusion SKIPPED and isRequired
+    true; that is not a pass when another check on the commit failed, timed
+    out, failed to start, or was cancelled with no later run of the same name
+    completing. GitHub skips a job whose ``needs:`` job was cancelled, as it
+    does one whose ``needs:`` job failed.
+    """
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
+
+
+@pytest.mark.parametrize("conclusion", ["ACTION_REQUIRED", "ERROR"])
+def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_non_failure(
+    monkeypatch: pytest.MonkeyPatch, conclusion: str
+) -> None:
+    """A required check skipped by design passes beside a non-failing check.
+
+    An optional job awaiting approval or an erroring optional status did not
+    fail the job the gate depends on, so the skipped gate is not blamed on it.
+    """
+    _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
+
+
+# CheckRun databaseIds: GitHub assigns a later run a larger id.
+_RUN = 10
+_LATER_RUN = 20
+_EARLIER_RUN = 5
+
+
+# The workflow file each test workflow name stands for, by GitHub databaseId.
+_WORKFLOW_IDS = {"CI": 101, "Docs": 102}
+
+# The databaseIds of two executions (workflow runs) of one workflow file, such
+# as its pull_request run and its push run on the same commit.
+_EXECUTION = 7001
+_OTHER_EXECUTION = 7002
+
+
+def _run_node(
+    name: str,
+    conclusion: str | None,
+    *,
+    workflow: str = "CI",
+    workflow_id: int | None = None,
+    run_id: int = _RUN,
+    execution: int = _EXECUTION,
+) -> dict[str, object]:
+    """A non-required CheckRun of ``workflow``; a None conclusion is still running.
+
+    ``workflow_id`` is the workflow file's databaseId; None means the id
+    ``_WORKFLOW_IDS`` gives ``workflow``. ``run_id`` is the CheckRun's own
+    databaseId; ``execution`` is the databaseId of the workflow run it
+    belongs to.
+    """
+    file_id = _WORKFLOW_IDS[workflow] if workflow_id is None else workflow_id
+    return {
+        "name": name,
+        "isRequired": False,
+        "conclusion": conclusion,
+        "status": "COMPLETED" if conclusion else "IN_PROGRESS",
+        "databaseId": run_id,
+        "checkSuite": {
+            "workflowRun": {
+                "databaseId": execution,
+                "workflow": {"databaseId": file_id, "name": workflow},
+            }
+        },
+    }
+
+
+def _skipped_gate(workflow: str = "CI") -> dict[str, object]:
+    """The required ``check`` CheckRun of ``workflow``, skipped."""
+    return {**_run_node("check", "SKIPPED", workflow=workflow), "isRequired": True}
+
+
+def _gate_beside_cancel(*others: dict[str, object]) -> list[dict[str, object]]:
+    """A cancelled CI ``test``, a skipped required CI ``check``, and ``others``."""
+    return [_run_node("test", "CANCELLED"), _skipped_gate(), *others]
+
+
+@pytest.mark.parametrize(
+    ("broken_workflow", "fails"),
+    [
+        pytest.param("Docs", False, id="other-workflow"),
+        pytest.param("CI", True, id="same-workflow"),
+    ],
+)
+def test_wait_for_required_checks_blames_a_skipped_gate_on_its_own_workflow(
+    monkeypatch: pytest.MonkeyPatch, broken_workflow: str, *, fails: bool
+) -> None:
+    """A skipped required CheckRun is blamed only on a failure in its workflow.
+
+    A ``needs:`` job and the job it needs run in one workflow. A failed
+    ``test`` in another workflow cannot have skipped the CI ``check``, so the
+    gate passes as skipped by design; a failed ``test`` in CI fails it.
+    """
+    nodes = [_run_node("test", "FAILURE", workflow=broken_workflow), _skipped_gate()]
+    if fails:
+        with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+            _run_waiter_once(monkeypatch, nodes)
+    else:
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_ignores_a_failure_in_another_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure in another run of the same workflow file does not blame a gate.
+
+    A file triggered by both ``push`` and ``pull_request`` runs twice on one
+    commit. A ``needs:`` job is skipped only by a job of its own run, so a
+    ``test`` that failed in the push run cannot have skipped the
+    pull-request run's ``check``: the gate passes as skipped by design.
+    """
+    nodes = [
+        _run_node("test", "FAILURE", execution=_OTHER_EXECUTION),
+        _skipped_gate(),
+    ]
+    _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_a_later_execution_supersedes_a_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancel replaced by a success in a later run of its file is harmless.
+
+    Blame is scoped to the gate's own run, but the replacement of a
+    cancel-in-progress duplicate runs in another execution of the same file.
+    Its later success still supersedes the cancelled ``test``, so the gate
+    that the cancel skipped passes.
+    """
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN, execution=_OTHER_EXECUTION)
+    _run_waiter_once(monkeypatch, _gate_beside_cancel(later))
+
+
+def _app_run(conclusion: str, *, app_id: int, run_id: int) -> dict[str, object]:
+    """A non-required ``scan`` CheckRun of GitHub App ``app_id``, with no workflow."""
+    return {
+        "name": "scan",
+        "isRequired": False,
+        "conclusion": conclusion,
+        "status": "COMPLETED",
+        "databaseId": run_id,
+        "checkSuite": {"workflowRun": None, "app": {"databaseId": app_id}},
+    }
+
+
+def test_wait_for_required_checks_one_app_does_not_supersede_anothers_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A same-name success from another GitHub App does not excuse a cancel.
+
+    Neither app's ``scan`` runs in an Actions workflow, so the workflow id
+    cannot tell them apart; the app id does. App 1's cancelled ``scan`` was
+    not replaced by app 2's later success, so it explains the skipped
+    required status ``check``.
+    """
+    nodes: list[dict[str, object]] = [
+        _app_run("CANCELLED", app_id=1, run_id=_RUN),
+        _app_run("SUCCESS", app_id=2, run_id=_LATER_RUN),
+        {"context": "check", "isRequired": True, "state": "SKIPPED"},
+    ]
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*scan"):
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_blames_a_skipped_status_on_any_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A skipped required status context is blamed on a failure anywhere.
+
+    A status context carries no workflow, so any broken check on the commit
+    explains it.
+    """
+    nodes: list[dict[str, object]] = [
+        _run_node("test", "FAILURE", workflow="Docs"),
+        {"context": "check", "isRequired": True, "state": "SKIPPED"},
+    ]
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancelled check superseded by a later success in its workflow is harmless.
+
+    A cancel-in-progress duplicate run leaves a cancelled ``test`` beside the
+    later run's ``test`` in the same workflow, which has a larger databaseId
+    and succeeded. The cancelled run did not skip the gate, so the gate passes.
+    """
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN)
+    _run_waiter_once(monkeypatch, _gate_beside_cancel(later))
+
+
+def test_wait_for_required_checks_excuses_a_cancel_that_never_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run cancelled while queued is superseded by a later-id success.
+
+    GitHub gives a run cancelled before it started a null ``startedAt``. Its
+    databaseId still orders it, so the later run's success excuses it and the
+    skipped gate passes.
+    """
+    queued = {**_run_node("test", "CANCELLED"), "startedAt": None}
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN)
+    _run_waiter_once(monkeypatch, [queued, _skipped_gate(), later])
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param(
+            _run_node("test", "SUCCESS", workflow="Docs", run_id=_LATER_RUN),
+            id="other-workflow-success",
+        ),
+        pytest.param(
+            _run_node("test", "SUCCESS", workflow_id=999, run_id=_LATER_RUN),
+            id="same-name-other-workflow-file",
+        ),
+        pytest.param(_run_node("test", "SKIPPED", run_id=_LATER_RUN), id="skipped"),
+        pytest.param(_run_node("test", "NEUTRAL", run_id=_LATER_RUN), id="neutral"),
+        pytest.param(
+            _run_node("test", "SUCCESS", run_id=_EARLIER_RUN),
+            id="earlier-success",
+        ),
+    ],
+)
+def test_wait_for_required_checks_a_cancel_not_superseded_skips_the_gate(
+    monkeypatch: pytest.MonkeyPatch, other: dict[str, object]
+) -> None:
+    """Only a later success of the same workflow's same-name check excuses a cancel.
+
+    A same-name success from another workflow (including another workflow file
+    that shares the name ``CI``), a skipped or neutral run of the same
+    workflow, or a success with a smaller databaseId than the cancelled run
+    did not supersede it, so the cancelled ``test`` explains the skipped gate.
+    """
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, _gate_beside_cancel(other))
+
+
+def test_wait_for_required_checks_fails_a_gate_beside_two_cancelled_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancelled check whose only same-name peer was also cancelled is broken.
+
+    Two cancelled runs of ``test`` do not supersede each other: neither
+    completed, so the skipped gate is blamed on them.
+    """
+    nodes = _skipped_gate_nodes("CANCELLED")
+    nodes.append(
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": "CANCELLED",
+            "status": "COMPLETED",
+        }
+    )
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def _gate_beside_rerun(rerun: str | None) -> list[dict[str, object]]:
+    """A cancelled CI ``test``, its re-run ending in ``rerun``, and a skipped gate.
+
+    A None ``rerun`` means the re-run of ``test`` is still in progress.
+    """
+    return _gate_beside_cancel(_run_node("test", rerun, run_id=_LATER_RUN))
+
+
+@pytest.mark.parametrize(
+    ("rerun", "fails"),
+    [
+        pytest.param("SUCCESS", False, id="rerun-succeeds"),
+        pytest.param("FAILURE", True, id="rerun-fails"),
+    ],
+)
+def test_wait_for_required_checks_waits_for_the_rerun_of_a_cancelled_check(
+    monkeypatch: pytest.MonkeyPatch, rerun: str, *, fails: bool
+) -> None:
+    """A cancelled check whose re-run is pending defers the skipped-gate verdict.
+
+    The cancelled CI ``test`` has a re-run of the same workflow in progress
+    for ten minutes. The waiter keeps waiting instead of blaming the skipped
+    required ``check`` on the cancel, then judges the gate by the re-run:
+    a later success passes, a failure fails.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        return _gate_beside_rerun(None if t - _WAITER_EPOCH < 600 else rerun)
+
+    if fails:
+        with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+            _drive_waiter(
+                monkeypatch, now, script, protection=_protection_requiring("check")
+            )
+    else:
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("check")
+        )
+    assert now["t"] - _WAITER_EPOCH >= 600
+
+
+def test_wait_for_required_checks_bounds_the_wait_for_a_cancelled_check_rerun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A re-run that never finishes fails at the pending-check limit.
+
+    The deferred verdict is not an unbounded wait: the re-run of ``test``
+    counts as a pending check, so it fails after 45 minutes and is named.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return _gate_beside_rerun(None)
+
+    with pytest.raises(ReleaseError, match=r"within 45 minutes.*: test\b"):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("check")
+        )
+    assert now["t"] - _WAITER_EPOCH >= timeouts.REQUIRED_CHECK_APPEAR
+
+
+def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check skipped with no failure elsewhere still passes.
+
+    Repositories skip jobs on purpose (a path filter, an ``if:`` on the
+    event); with every other check green the skip is not a failure signal.
+    """
+    _run_waiter_once(monkeypatch, _skipped_gate_nodes("SUCCESS"))
+
+
+def test_wait_for_required_checks_ungoverned_failure_fails_before_the_skip_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On an ungoverned repo every check is waited on, so a failure fails first.
+
+    The skipped-gate rule never decides an ungoverned wait: the failed check
+    is itself one of the checks the release waits on.
+    """
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=False)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response(_skipped_gate_nodes("FAILURE"))
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    with pytest.raises(ReleaseError, match=r"^CI checks failed on PR #42: test$"):
+        _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def _graphql_null_page_info_response(page_info: object = None) -> dict[str, object]:
+    """A rollup whose ``contexts.pageInfo`` is ``page_info``, by default null.
+
+    GitHub sends neither null, nor a list, nor a ``hasNextPage`` that is not
+    a boolean.
+    """
+    response = _graphql_checks_response([_check_node("lint", required=True, done=True)])
+    data = cast("dict[str, object]", response["data"])
+    repository = cast("dict[str, object]", data["repository"])
+    pull_request = cast("dict[str, object]", repository["pullRequest"])
+    commits = cast("dict[str, object]", pull_request["commits"])
+    nodes = cast("list[dict[str, object]]", commits["nodes"])
+    commit = cast("dict[str, object]", nodes[0]["commit"])
+    rollup = cast("dict[str, object]", commit["statusCheckRollup"])
+    contexts = cast("dict[str, object]", rollup["contexts"])
+    contexts["pageInfo"] = page_info
+    return response
+
+
+@pytest.mark.parametrize(
+    "page_info",
+    [
+        pytest.param(None, id="null"),
+        pytest.param([], id="empty-list"),
+        pytest.param({}, id="no-has-next-page"),
+        pytest.param({"hasNextPage": "false"}, id="string-has-next-page"),
+        pytest.param({"hasNextPage": None}, id="null-has-next-page"),
+    ],
+)
+def test_wait_for_required_checks_null_page_info_strikes_out(
+    monkeypatch: pytest.MonkeyPatch, page_info: object
+) -> None:
+    """A malformed ``pageInfo`` on every poll ends the wait after five strikes.
+
+    ``pageInfo`` must be an object whose ``hasNextPage`` is a boolean; null,
+    a list, or a missing or non-boolean ``hasNextPage`` is no evidence about
+    a second page, so the poll counts as a malformed response.
+
+    The response parses as far as the rollup, so it must not reset the
+    structural-failure count before ``pageInfo`` is checked; otherwise the
+    count never passes one and the wait runs to the two-hour deadline.
+    """
+    polls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal polls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        polls += 1
+        body = _graphql_null_page_info_response(page_info)
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock(step=1.0))
+    with pytest.raises(
+        ReleaseError, match="Unexpected GraphQL response structure 5 consecutive"
+    ):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert polls == 5
+
+
+@pytest.mark.parametrize(
+    "base_ref",
+    [
+        pytest.param(None, id="null"),
+        pytest.param("", id="empty"),
+        pytest.param(7, id="number"),
+    ],
+)
+def test_wait_for_required_checks_malformed_base_ref_strikes_out(
+    monkeypatch: pytest.MonkeyPatch, base_ref: object
+) -> None:
+    """A ``baseRefName`` that is not a non-empty string is a malformed response.
+
+    The base branch names the governance the release reads; a null, empty or
+    non-string name would read the governance of a branch that does not
+    exist (``None``, or a path with an empty segment). Each such poll counts
+    as a structural strike, so the wait ends after five, and no governance
+    is read.
+    """
+    polls = 0
+    governance_reads = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal polls, governance_reads
+        if _is_protection_call(cmd) or _is_ruleset_call(cmd):
+            governance_reads += 1
+            return _protection_response(protected=True)
+        polls += 1
+        node = _check_node("check", required=True, done=True)
+        body = _graphql_checks_response([node])
+        repository = cast("dict[str, object]", body["data"])["repository"]
+        pull_request = cast("dict[str, object]", repository)["pullRequest"]
+        cast("dict[str, object]", pull_request)["baseRefName"] = base_ref
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock(step=1.0))
+    with pytest.raises(
+        ReleaseError, match="Unexpected GraphQL response structure 5 consecutive"
+    ):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert polls == 5
+    assert governance_reads == 0
+
+
+def test_wait_for_required_checks_fails_when_contexts_span_two_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """More than 100 check contexts fails loudly instead of reading page one.
+
+    The query reads the first 100 contexts; a required check on the second
+    page would be invisible, so a passing first page proves nothing.
+    """
+    nodes = [_check_node("check", required=True, done=True)]
+    with pytest.raises(
+        ReleaseError, match=r"More than 100 CI checks.*PR #42.*only the first 100"
+    ):
+        _run_waiter_once(monkeypatch, nodes, has_next_page=True)
 
 
 def test_wait_for_required_checks_stops_promptly_when_interrupted(
@@ -10739,6 +12009,38 @@ def test_phases_9_10_both_fail_reports_both(
         _run_phases_9_10(info, "0.2.0", dry_run=False, start=9)
 
 
+def test_phases_9_10_report_failures_in_phase_order_whichever_ends_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Concurrent phase failures are reported in phase order, not finish order.
+
+    P10 raises first and P9 raises only after it, so the order the threads
+    finish in is the reverse of the phase order. The message still lists P9
+    before P10.
+    """
+    root = _make_release_project(tmp_path)
+    info = detect(root)
+    p10_failed = threading.Event()
+
+    def failing_p9(*args: object, **kwargs: object) -> None:
+        p10_failed.wait(timeout=10)
+        raise RuntimeError("P9 exploded")
+
+    def failing_p10(*args: object, **kwargs: object) -> None:
+        p10_failed.set()
+        raise RuntimeError("P10 exploded")
+
+    monkeypatch.setattr(release, "_phase9_post_release", failing_p9)
+    monkeypatch.setattr(release, "_phase10_propagate", failing_p10)
+
+    with pytest.raises(
+        ReleaseError,
+        match=r"2 task\(s\) failed: P9: RuntimeError: P9 exploded; "
+        r"P10: RuntimeError: P10 exploded",
+    ):
+        _run_phases_9_10(info, "0.2.0", dry_run=False, start=9)
+
+
 # ---------------------------------------------------------------------------
 # Phase 6 run selection
 #
@@ -11789,7 +13091,8 @@ def _graphql_null_rollup_response() -> dict[str, object]:
         "data": {
             "repository": {
                 "pullRequest": {
-                    "commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]}
+                    "baseRefName": "main",
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]},
                 }
             }
         }
@@ -13294,9 +14597,10 @@ def _rollup_response(rollup: object) -> str:
             "data": {
                 "repository": {
                     "pullRequest": {
+                        "baseRefName": "main",
                         "commits": {
                             "nodes": [{"commit": {"statusCheckRollup": rollup}}]
-                        }
+                        },
                     }
                 }
             }
