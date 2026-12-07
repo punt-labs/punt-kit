@@ -301,6 +301,7 @@ _CHECKS_AND_THREADS_GRAPHQL = json.dumps(
         "data": {
             "repository": {
                 "pullRequest": {
+                    "baseRefName": "main",
                     "commits": {
                         "nodes": [
                             {

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     import threading
     from collections.abc import Callable
 
+    from punt_kit.phases.shared.branch_governance import BranchGovernance
     from punt_kit.phases.shared.github_repo import GithubRepo
     from punt_kit.phases.shared.ops import ReleaseOps
 
@@ -107,23 +108,10 @@ class RequiredChecksWaiter:
             OSError: A GitHub command could not start.
         """
         slug = self._slug_of(cwd, resolve_repo)
-        owner, repo_name = slug.owner, slug.name
-
-        governance = self._repo.branch_protection(gh, owner, repo_name).merged(
-            self._repo.ruleset(gh, owner, repo_name)
-        )
-        governed = governance.governed
-        if not governed:
-            self._ops.warn(
-                f"No branch protection or ruleset configured on {owner}/{repo_name}'s "
-                "main branch — waiting for ALL checks to pass instead of only "
-                "required ones"
-            )
-
-        self._ops.info(
-            f"Waiting for {'required' if governed else 'all'} CI checks "
-            f"on PR #{pr_number}..."
-        )
+        self._ops.info(f"Waiting for CI checks on PR #{pr_number}...")
+        # None until the first well-formed poll names the pull request's base
+        # branch, whose protection and rulesets decide which checks gate it.
+        governance: BranchGovernance | None = None
         deadline = time.time() + CI_WATCH
         window = RequiredCheckWindow(self._ops, pr_number)
         consecutive_errors = 0
@@ -201,6 +189,7 @@ class RequiredChecksWaiter:
                 data = cast("dict[str, object]", raw["data"])
                 repository = cast("dict[str, object]", data["repository"])
                 pull_request = cast("dict[str, object]", repository["pullRequest"])
+                base = str(pull_request["baseRefName"])
                 commits = cast("dict[str, object]", pull_request["commits"])
                 nodes = cast("list[dict[str, object]]", commits["nodes"])
                 commit = cast("dict[str, object]", nodes[0]["commit"])
@@ -235,6 +224,9 @@ class RequiredChecksWaiter:
                 time.sleep(15)
                 continue
             structure_errors = 0
+            if governance is None:
+                governance = self._governance(gh, slug, base)
+            governed = governance.governed
 
             # Normalize CheckRun and StatusContext into a uniform format.
             # CheckRun has: name, isRequired, conclusion, status
@@ -270,8 +262,28 @@ class RequiredChecksWaiter:
                 window.required_missing(missing)
             time.sleep(15)
 
-        label = "required" if governed else "all"
+        label = (
+            "all" if governance is not None and not governance.governed else "required"
+        )
         self._ops.fail(f"Timed out waiting for {label} CI checks on PR #{pr_number}")
+
+    def _governance(self, gh: str, slug: RepoSlug, base: str) -> BranchGovernance:
+        """Read the protection and rulesets of the pull request's base branch."""
+        owner, repo_name = slug.owner, slug.name
+        governance = self._repo.branch_protection(gh, owner, repo_name, base).merged(
+            self._repo.ruleset(gh, owner, repo_name, base)
+        )
+        if not governance.governed:
+            self._ops.warn(
+                f"No branch protection or ruleset configured on {owner}/{repo_name}'s "
+                f"{base} branch — waiting for ALL checks to pass instead of only "
+                "required ones"
+            )
+        self._ops.info(
+            f"Waiting for {'required' if governance.governed else 'all'} CI checks "
+            f"targeting {base}..."
+        )
+        return governance
 
     @staticmethod
     def _await_required(
@@ -342,6 +354,7 @@ class RequiredChecksWaiter:
             "{"
             f'  repository(owner: "{owner}", name: "{repo_name}") {{'
             f"    pullRequest(number: {pr_number}) {{"
+            "      baseRefName"
             "      commits(last: 1) {"
             "        nodes {"
             "          commit {"

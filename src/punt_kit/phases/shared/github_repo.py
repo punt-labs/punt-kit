@@ -73,11 +73,11 @@ class GithubRepo:
         return RepoSlug.from_remote_url(result.stdout)
 
     def branch_protection(
-        self, gh: str, owner: str, repo_name: str
+        self, gh: str, owner: str, repo_name: str, branch: str
     ) -> BranchGovernance:
-        """Read ``main``'s branch protection rule and the checks it requires.
+        """Read ``branch``'s protection rule and the checks it requires.
 
-        ``gh api .../branches/main/protection`` returns HTTP 404 with the
+        ``gh api .../branches/{branch}/protection`` returns HTTP 404 with the
         message body ``"Branch not protected"`` when no protection rule is
         configured. The SAME endpoint also 404s when the token lacks
         ``admin:repo`` permissions on a repo that DOES have protection —
@@ -92,7 +92,7 @@ class GithubRepo:
         """
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/branches/main/protection"],
+                [gh, "api", f"repos/{owner}/{repo_name}/branches/{branch}/protection"],
                 cwd=str(self._root),
                 check=False,
             )
@@ -103,10 +103,12 @@ class GithubRepo:
         combined = (result.stderr + result.stdout).lower()
         return BranchGovernance(governed="branch not protected" not in combined)
 
-    def ruleset(self, gh: str, owner: str, repo_name: str) -> BranchGovernance:
-        """Read the active ruleset rules for ``main`` and the checks they require.
+    def ruleset(
+        self, gh: str, owner: str, repo_name: str, branch: str
+    ) -> BranchGovernance:
+        """Read the active ruleset rules for ``branch`` and the checks they require.
 
-        ``gh api repos/{owner}/{repo}/rules/branches/main`` returns the list
+        ``gh api repos/{owner}/{repo}/rules/branches/{branch}`` returns the list
         of *active* rules for the branch — a JSON array, empty when no
         ruleset targets it. This is a distinct mechanism from classic branch
         protection: a repo can be fully governed (required status checks,
@@ -122,7 +124,7 @@ class GithubRepo:
         """
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/rules/branches/main"],
+                [gh, "api", f"repos/{owner}/{repo_name}/rules/branches/{branch}"],
                 cwd=str(self._root),
                 check=False,
             )

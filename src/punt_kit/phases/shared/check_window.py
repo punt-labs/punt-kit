@@ -113,21 +113,28 @@ class RequiredCheckWindow:
         self._pending_since = {
             name: self._pending_since.get(name, now) for name in pending
         }
-        stuck = sorted(
-            name
-            for name, since in self._pending_since.items()
-            if now - since >= REQUIRED_CHECK_APPEAR
-        )
-        if stuck:
+        if now - min(self._pending_since.values(), default=now) >= (
+            REQUIRED_CHECK_APPEAR
+        ):
             self._ops.fail(
                 f"Required checks on PR #{self._pr_number} stayed pending and "
                 f"did not finish within {_APPEAR_MINUTES} minutes of the first "
-                f"poll that saw them pending: {', '.join(stuck)}. A check that "
-                "never finishes (a dead runner, an environment awaiting "
+                f"poll that saw them pending: {self._stuck_names(now)}. A check "
+                "that never finishes (a dead runner, an environment awaiting "
                 "approval, a status stuck pending) cannot gate the release. "
                 "Re-run or fix the checks, then resume."
             )
         self._ops.info(f"Waiting for: {', '.join(pending)}")
+
+    def _stuck_names(self, now: float) -> str:
+        """Join, sorted, the required checks pending for the whole limit."""
+        return ", ".join(
+            sorted(
+                name
+                for name, since in self._pending_since.items()
+                if now - since >= REQUIRED_CHECK_APPEAR
+            )
+        )
 
     def others_running(self, running: str) -> None:
         """Keep waiting while the checks named in ``running`` are unfinished.

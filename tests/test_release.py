@@ -4118,14 +4118,16 @@ def _graphql_checks_response(
     check_nodes: list[dict[str, object]],
     *,
     has_next_page: bool = False,
+    base_ref: str = "main",
 ) -> dict[str, object]:
     """Build a GraphQL response matching the nested structure used by
     ``_wait_for_required_checks``; ``has_next_page`` marks more than one
-    page of check contexts."""
+    page of check contexts, and ``base_ref`` is the pull request's base."""
     return {
         "data": {
             "repository": {
                 "pullRequest": {
+                    "baseRefName": base_ref,
                     "commits": {
                         "nodes": [
                             {
@@ -4508,7 +4510,9 @@ def test_branch_protection_exists_true_on_200(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
-    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
@@ -4517,7 +4521,9 @@ def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=False)),
     )
-    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is False
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is False
+    )
 
 
 def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> None:
@@ -4531,7 +4537,9 @@ def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> Non
             ),
         ),
     )
-    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
@@ -4543,7 +4551,9 @@ def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
             raises=subprocess.TimeoutExpired(_protection_argv(), 60),
         ),
     )
-    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None:
@@ -4563,7 +4573,9 @@ def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None
             ),
         ),
     )
-    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
+    assert (
+        repo.branch_protection("gh", "punt-labs", "punt-kit", "main").governed is True
+    )
 
 
 def test_wait_for_required_checks_falls_back_to_all_checks_when_unprotected(
@@ -4708,7 +4720,7 @@ def test_has_ruleset_true_when_rules_present(tmp_path: Path) -> None:
             match=_ruleset_argv(repo="ethos"), response=_ruleset_spec(governed=True)
         ),
     )
-    assert repo.ruleset("gh", "punt-labs", "ethos").governed is True
+    assert repo.ruleset("gh", "punt-labs", "ethos", "main").governed is True
 
 
 def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
@@ -4717,7 +4729,7 @@ def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_ruleset_argv(), response=_ruleset_spec(governed=False)),
     )
-    assert repo.ruleset("gh", "punt-labs", "punt-kit").governed is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit", "main").governed is False
 
 
 def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
@@ -4731,7 +4743,7 @@ def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
             ),
         ),
     )
-    assert repo.ruleset("gh", "punt-labs", "punt-kit").governed is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit", "main").governed is False
 
 
 def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> None:
@@ -4741,7 +4753,7 @@ def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> N
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
     with pytest.raises(AssertionError, match="unmatched network command"):
-        repo.ruleset("gh", "punt-labs", "punt-kit")
+        repo.ruleset("gh", "punt-labs", "punt-kit", "main")
 
 
 def test_wait_for_required_checks_ruleset_governed_no_legacy_warning(
@@ -5492,6 +5504,41 @@ def test_wait_for_required_checks_same_name_check_that_is_not_required_is_missin
         )
     elapsed = now["t"] - _WAITER_EPOCH
     assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+
+
+def test_wait_for_required_checks_reads_the_governance_of_the_pr_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The waiter probes the pull request's base branch, not ``main``.
+
+    The pull request targets ``release-base``, which has no protection and
+    no ruleset; only ``main`` requires ``lint`` and ``check``. Every check on
+    the pull request passed, so the release proceeds instead of waiting 45
+    minutes for ``main``'s ``check``, and no ``main`` endpoint is read.
+    """
+    probed: list[str] = []
+    lint = _check_node("lint", required=False, done=True)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if cmd[1] == "api" and cmd[2] != "graphql":
+            probed.append(cmd[2])
+            if cmd[2] == "repos/punt-labs/punt-kit/branches/main/protection":
+                return _as_mock(_protection_requiring("lint", "check"))
+            if _is_protection_call(cmd):
+                return _protection_response(protected=False)
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response([lint], base_ref="release-base")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert probed == [
+        "repos/punt-labs/punt-kit/branches/release-base/protection",
+        "repos/punt-labs/punt-kit/rules/branches/release-base",
+    ]
 
 
 def _run_waiter_once(
@@ -12581,7 +12628,8 @@ def _graphql_null_rollup_response() -> dict[str, object]:
         "data": {
             "repository": {
                 "pullRequest": {
-                    "commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]}
+                    "baseRefName": "main",
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]},
                 }
             }
         }
@@ -14086,9 +14134,10 @@ def _rollup_response(rollup: object) -> str:
             "data": {
                 "repository": {
                     "pullRequest": {
+                        "baseRefName": "main",
                         "commits": {
                             "nodes": [{"commit": {"statusCheckRollup": rollup}}]
-                        }
+                        },
                     }
                 }
             }

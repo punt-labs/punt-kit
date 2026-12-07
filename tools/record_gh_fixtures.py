@@ -733,6 +733,7 @@ class GhRecordingPlan:
             "{"
             f'  repository(owner: "{owner}", name: "{name}") {{'
             f"    pullRequest(number: {pr_number}) {{"
+            "      baseRefName"
             "      commits(last: 1) {"
             "        nodes {"
             "          commit {"

@@ -79,8 +79,8 @@ def _rule(prefix: list[str], fixture: str) -> FaultRule:
 
 def _governance(repo: GithubRepo) -> BranchGovernance:
     """Combine both governance reads, as ``RequiredChecksWaiter.wait`` does."""
-    return repo.branch_protection("gh", _OWNER, _REPO).merged(
-        repo.ruleset("gh", _OWNER, _REPO)
+    return repo.branch_protection("gh", _OWNER, _REPO, "main").merged(
+        repo.ruleset("gh", _OWNER, _REPO, "main")
     )
 
 
@@ -124,14 +124,14 @@ def test_has_branch_protection_false_on_the_documented_marker(tmp_path: Path) ->
     )
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.branch_protection("gh", _OWNER, _REPO).governed is False
+    assert repo.branch_protection("gh", _OWNER, _REPO, "main").governed is False
 
 
 def test_has_branch_protection_true_when_configured(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_PROTECTION_ARGV, "gh_api_branch_protection_protected.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.branch_protection("gh", _OWNER, _REPO).governed is True
+    assert repo.branch_protection("gh", _OWNER, _REPO, "main").governed is True
 
 
 def test_has_branch_protection_fails_safe_on_an_ambiguous_404(tmp_path: Path) -> None:
@@ -144,21 +144,21 @@ def test_has_branch_protection_fails_safe_on_an_ambiguous_404(tmp_path: Path) ->
     )
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.branch_protection("gh", _OWNER, _REPO).governed is True
+    assert repo.branch_protection("gh", _OWNER, _REPO, "main").governed is True
 
 
 def test_has_ruleset_true_on_a_governed_repo(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_RULESET_ARGV, "gh_api_rules_branches_governed.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.ruleset("gh", _OWNER, _REPO).governed is True
+    assert repo.ruleset("gh", _OWNER, _REPO, "main").governed is True
 
 
 def test_has_ruleset_false_on_an_ungoverned_repo(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_RULESET_ARGV, "gh_api_rules_branches_ungoverned.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.ruleset("gh", _OWNER, _REPO).governed is False
+    assert repo.ruleset("gh", _OWNER, _REPO, "main").governed is False
 
 
 def test_governance_reads_required_checks_from_branch_protection(

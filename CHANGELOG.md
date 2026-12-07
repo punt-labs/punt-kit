@@ -63,6 +63,13 @@ All notable changes to this project will be documented in this file.
   protection or ruleset every check is waited on, so any failed check fails
   the release before this rule applies.
 
+- `punt release run` reads the branch protection and rulesets of the
+  branch the release pull request targets (PL-1910). It used to read
+  `main`'s whatever the pull request's base, so a resumed release whose pull
+  request targets another branch waited for checks only `main` requires.
+  The checks query now reads the pull request's `baseRefName`, and the
+  first poll that returns it probes that branch's governance.
+
 - `punt release run` reads at most 100 checks per pull request (PL-1910). A
   pull request with more than 100 checks attached now fails, saying the wait
   reads only the first 100, instead of passing on a first page that may not
