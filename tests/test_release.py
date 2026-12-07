@@ -5198,28 +5198,40 @@ def _protection_requiring(*names: str) -> CompletedProcessSpec:
     )
 
 
-# The two states in which a listed required check holds the wait open: one
-# is still running, or every listed one passed while branch protection
-# requires ``check``, which is not listed yet.
-_HELD_OPEN = pytest.mark.parametrize(
-    "held_open",
-    [
-        pytest.param(_check_node("check", required=True, done=False), id="pending"),
-        pytest.param(_check_node("lint", required=True, done=True), id="missing"),
-    ],
-)
+def _rerun_check(elapsed: float, end: float, rerun_end: float) -> dict[str, object]:
+    """Return the required ``check`` node ``elapsed`` seconds into the wait.
+
+    ``check`` runs until ``end``, is listed as passed for one minute, then is
+    re-run (the same name back to IN_PROGRESS) until ``rerun_end``, and
+    passes. It stays listed throughout, as a check does on GitHub.
+    """
+    done = end <= elapsed < end + 60 or elapsed >= rerun_end
+    return _check_node("check", required=True, done=done)
 
 
-@_HELD_OPEN
-def test_wait_for_required_checks_required_check_resets_the_appearance_cap(
-    monkeypatch: pytest.MonkeyPatch, held_open: dict[str, object]
+# The two limits a re-run of a listed required check restarts: ``pending``,
+# the limit on a listed required check that stays pending, and ``missing``,
+# the limit on a configured required check that is not listed.
+_RERUN_LIMIT = pytest.mark.parametrize("limit", ["pending", "missing"])
+
+
+@_RERUN_LIMIT
+def test_wait_for_required_checks_rerun_restarts_the_required_check_limit(
+    monkeypatch: pytest.MonkeyPatch, limit: str
 ) -> None:
-    """A listed required check restarts the 45-minute limit when it disappears.
+    """A re-run of a listed required check restarts the 45-minute limit.
 
-    The first poll sees only a running ``test``. A required check then holds
-    the wait open for 40 minutes and disappears while ``test`` still runs.
-    The 45-minute limit counts from the poll where it went missing, so the
-    release keeps waiting and passes when the required checks pass.
+    Protection requires ``lint`` and ``check``. The first poll sees only a
+    running non-required ``test``, which starts the appearance cap.
+
+    ``pending``: ``check`` runs for 40 minutes, passes, and is re-run for 39
+    more while ``lint`` re-runs across the pass. Each run of ``check`` is
+    shorter than 45 minutes, so the release passes 80 minutes in.
+
+    ``missing``: ``lint`` passes, ``check`` is not listed, and ``lint`` is
+    re-run (back to pending) at 40 minutes. ``check`` is listed and passes 80
+    minutes in. Each stretch with ``check`` missing and nothing running is
+    shorter than 45 minutes, so the release passes.
     """
     now = {"t": _WAITER_EPOCH}
     running = _check_node("test", required=False, done=False)
@@ -5228,50 +5240,64 @@ def test_wait_for_required_checks_required_check_resets_the_appearance_cap(
         elapsed = t - _WAITER_EPOCH
         if elapsed < 60:
             return [running]
-        if elapsed < 40 * 60:
-            return [running, held_open]
-        if elapsed < 50 * 60:
-            return [running]
-        return [
-            _check_node("test", required=False, done=True),
-            _check_node("lint", required=True, done=True),
-            _check_node("check", required=True, done=True),
-        ]
+        test = _check_node("test", required=False, done=elapsed >= 80 * 60)
+        lint_running = 40 * 60 <= elapsed < 41 * 60
+        lint = _check_node("lint", required=True, done=not lint_running)
+        if limit == "pending":
+            return [test, lint, _rerun_check(elapsed, 40 * 60, 80 * 60)]
+        if elapsed < 80 * 60:
+            return [test, lint]
+        return [test, lint, _check_node("check", required=True, done=True)]
 
     _drive_waiter(
         monkeypatch, now, script, protection=_protection_requiring("lint", "check")
     )
-    assert now["t"] - _WAITER_EPOCH >= 50 * 60
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
 
 
-@_HELD_OPEN
-def test_wait_for_required_checks_required_check_restarts_the_grace_window(
-    monkeypatch: pytest.MonkeyPatch, held_open: dict[str, object]
+@_RERUN_LIMIT
+def test_wait_for_required_checks_required_limit_counts_from_the_last_rerun(
+    monkeypatch: pytest.MonkeyPatch, limit: str
 ) -> None:
-    """A required check that disappears with nothing running gets a full window.
+    """The 45-minute limit counts from the poll after a required check's re-run.
 
-    A required check holds the wait open for ten minutes, then disappears,
-    leaving only a finished ``test``. The five-minute window counts from the
-    first poll without it, not from the start of the wait.
+    Protection requires ``lint`` and ``check``; nothing else runs, so the
+    five-minute grace window never applies once a required check is listed.
+
+    ``pending``: ``check`` runs for ten minutes, passes for one while ``lint``
+    re-runs, and is re-run and never finishes. ``missing``: ``lint`` passes,
+    is re-run from minute 10 to 11, and passes; ``check`` is never listed.
+    Either way the release fails 45 minutes after minute 11, not 45 minutes
+    after the wait started.
     """
     now = {"t": _WAITER_EPOCH}
-    gone_since: list[float] = []
 
     def script(t: float) -> list[dict[str, object]]:
-        if t - _WAITER_EPOCH < 600:
-            return [held_open]
-        if not gone_since:
-            gone_since.append(t)
-        return [_check_node("test", required=False, done=True)]
+        elapsed = t - _WAITER_EPOCH
+        lint_running = 10 * 60 <= elapsed < 11 * 60
+        lint = _check_node("lint", required=True, done=not lint_running)
+        if limit == "pending":
+            return [lint, _rerun_check(elapsed, 10 * 60, float("inf"))]
+        return [lint]
 
-    with pytest.raises(ReleaseError, match="none are required"):
+    expected = (
+        r"stayed pending.*45 minutes.*: check\."
+        if limit == "pending"
+        else r"requires check, but no such check appeared.*45 minutes"
+    )
+    with pytest.raises(ReleaseError, match=expected):
         _drive_waiter(
             monkeypatch,
             now,
             script,
             protection=_protection_requiring("lint", "check"),
         )
-    assert now["t"] - gone_since[0] > check_window_mod.NO_CHECKS_GRACE
+    since_rerun = now["t"] - _WAITER_EPOCH - 11 * 60
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR
+        <= since_rerun
+        < timeouts.REQUIRED_CHECK_APPEAR + 30
+    )
 
 
 def test_wait_for_required_checks_appearance_cap_starts_at_the_first_listed_poll(
@@ -5338,10 +5364,12 @@ def test_wait_for_required_checks_restarts_the_missing_limit_while_one_runs(
 ) -> None:
     """The limit on a missing check counts from the last poll with none running.
 
-    Protection requires ``lint`` and ``check``. ``lint`` passes and ``check``
-    is missing for 40 minutes; ``check`` then runs for 10 minutes, is gone
-    again for 10 more (a re-run), and passes. Each absence is shorter than
-    45 minutes, so the release passes.
+    Protection requires ``lint``, ``check`` and ``docs``. ``lint`` passes;
+    ``check`` and ``docs`` are missing for 40 minutes. ``check`` is then
+    listed and runs for 10 minutes, passes, is re-run (back to IN_PROGRESS)
+    for 10 more, and passes; it stays listed throughout. ``docs`` is listed
+    and passes at 80 minutes. Each stretch with ``docs`` missing and no
+    required check running is shorter than 45 minutes, so the release passes.
     """
     now = {"t": _WAITER_EPOCH}
     lint = _check_node("lint", required=True, done=True)
@@ -5350,16 +5378,18 @@ def test_wait_for_required_checks_restarts_the_missing_limit_while_one_runs(
         elapsed = t - _WAITER_EPOCH
         if elapsed < 40 * 60:
             return [lint]
-        if elapsed < 50 * 60:
-            return [lint, _check_node("check", required=True, done=False)]
-        if elapsed < 60 * 60:
-            return [lint]
-        return [lint, _check_node("check", required=True, done=True)]
+        listed = [lint, _rerun_check(elapsed, 50 * 60, 61 * 60)]
+        if elapsed < 80 * 60:
+            return listed
+        return [*listed, _check_node("docs", required=True, done=True)]
 
     _drive_waiter(
-        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+        monkeypatch,
+        now,
+        script,
+        protection=_protection_requiring("lint", "check", "docs"),
     )
-    assert now["t"] - _WAITER_EPOCH >= 60 * 60
+    assert now["t"] - _WAITER_EPOCH >= 80 * 60
 
 
 def test_wait_for_required_checks_fails_when_a_configured_check_never_appears(
