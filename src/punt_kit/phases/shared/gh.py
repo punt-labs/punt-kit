@@ -89,9 +89,11 @@ class RequiredChecksWaiter:
                 receive SIGINT directly.
 
         Raises:
-            ReleaseError: The origin cannot be resolved, required checks fail,
-                polling fails repeatedly, the wait is interrupted, or it ends
-                without a verdict.
+            ReleaseError: The origin cannot be resolved, required checks fail
+                or are skipped beside a failed check, no check becomes
+                required in time, more than 100 checks are attached, polling
+                fails repeatedly, the wait is interrupted, or it ends without
+                a verdict.
             OSError: A GitHub command could not start.
         """
         slug = self._slug_of(cwd, resolve_repo)
@@ -207,9 +209,9 @@ class RequiredChecksWaiter:
                     )
                     time.sleep(15)
                     continue
-                rollup_obj = cast("dict[str, object]", rollup)
-                contexts = cast("dict[str, object]", rollup_obj["contexts"])
-                check_nodes = cast("list[dict[str, object]]", contexts["nodes"])
+                check_nodes = self._context_nodes(
+                    cast("dict[str, object]", rollup), pr_number
+                )
             except (KeyError, IndexError, TypeError) as exc:
                 structure_errors = self._strike(
                     structure_errors,
@@ -316,6 +318,7 @@ class RequiredChecksWaiter:
             "          commit {"
             "            statusCheckRollup {"
             "              contexts(first: 100) {"
+            "                pageInfo { hasNextPage }"
             "                nodes {"
             "                  ... on CheckRun {"
             "                    name"
@@ -378,6 +381,36 @@ class RequiredChecksWaiter:
             for c in checks
             if str(c.get("conclusion", "")).lower() in conclusions
         )
+
+    def _context_nodes(
+        self, rollup: dict[str, object], pr_number: int
+    ) -> list[dict[str, object]]:
+        """Return the rollup's check nodes, failing when a second page exists.
+
+        The query reads the first 100 contexts. A required check on a later
+        page would be invisible, so a commit with more contexts fails rather
+        than being judged on part of its checks. A response without
+        ``pageInfo`` carries no evidence of a second page.
+
+        Raises:
+            KeyError: The rollup lacks ``contexts`` or its ``nodes``.
+            TypeError: ``contexts`` or ``pageInfo`` is not an object.
+            ReleaseError: The contexts have a next page.
+        """
+        contexts = cast("dict[str, object]", rollup["contexts"])
+        nodes = cast("list[dict[str, object]]", contexts["nodes"])
+        # ``contexts["nodes"]`` succeeded, so ``contexts`` is an object. A
+        # malformed ``pageInfo`` raises TypeError from ``in`` or the
+        # subscript, which the caller counts as a structural strike.
+        page = cast("dict[str, object]", contexts.get("pageInfo", {}))
+        if "hasNextPage" in page and page["hasNextPage"] is True:
+            self._ops.fail(
+                f"More than 100 CI checks are attached to PR #{pr_number}; the "
+                "required-checks waiter reads only the first 100 and cannot "
+                "tell whether a required check is among the rest. Reduce the "
+                "checks on the commit, then resume."
+            )
+        return nodes
 
     @staticmethod
     def _pending_names(checks: list[dict[str, object]]) -> str:

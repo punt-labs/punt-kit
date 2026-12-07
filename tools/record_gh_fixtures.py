@@ -738,6 +738,7 @@ class GhRecordingPlan:
             "          commit {"
             "            statusCheckRollup {"
             "              contexts(first: 100) {"
+            "                pageInfo { hasNextPage }"
             "                nodes {"
             "                  ... on CheckRun {"
             "                    name"

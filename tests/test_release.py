@@ -4115,9 +4115,12 @@ def test_verify_finds_pure_plugin_in_install_all(tmp_path: Path) -> None:
 
 def _graphql_checks_response(
     check_nodes: list[dict[str, object]],
+    *,
+    has_next_page: bool = False,
 ) -> dict[str, object]:
     """Build a GraphQL response matching the nested structure used by
-    ``_wait_for_required_checks``."""
+    ``_wait_for_required_checks``; ``has_next_page`` marks more than one
+    page of check contexts."""
     return {
         "data": {
             "repository": {
@@ -4128,6 +4131,7 @@ def _graphql_checks_response(
                                 "commit": {
                                     "statusCheckRollup": {
                                         "contexts": {
+                                            "pageInfo": {"hasNextPage": has_next_page},
                                             "nodes": check_nodes,
                                         },
                                     },
@@ -5112,7 +5116,10 @@ def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(
 
 
 def _run_waiter_once(
-    monkeypatch: pytest.MonkeyPatch, nodes: list[dict[str, object]]
+    monkeypatch: pytest.MonkeyPatch,
+    nodes: list[dict[str, object]],
+    *,
+    has_next_page: bool = False,
 ) -> None:
     """Run the governed waiter against one fixed set of check nodes."""
 
@@ -5123,7 +5130,9 @@ def _run_waiter_once(
             return _ruleset_response(governed=False)
         result = MagicMock()
         result.returncode = 0
-        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stdout = json.dumps(
+            _graphql_checks_response(nodes, has_next_page=has_next_page)
+        )
         result.stderr = ""
         return result
 
@@ -5186,6 +5195,21 @@ def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
         },
     ]
     _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_fails_when_contexts_span_two_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """More than 100 check contexts fails loudly instead of reading page one.
+
+    The query reads the first 100 contexts; a required check on the second
+    page would be invisible, so a passing first page proves nothing.
+    """
+    nodes = [_check_node("check", required=True, done=True)]
+    with pytest.raises(
+        ReleaseError, match=r"More than 100 CI checks.*PR #42.*only the first 100"
+    ):
+        _run_waiter_once(monkeypatch, nodes, has_next_page=True)
 
 
 def test_wait_for_required_checks_stops_promptly_when_interrupted(
