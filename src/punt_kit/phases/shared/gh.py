@@ -410,21 +410,15 @@ class RequiredChecksWaiter:
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
         gates = [c for c in relevant if self._names_with([c], _SKIPPED)]
-        scopes = [SkippedGate(checks).scoped_to(g) for g in gates]
-        blamed = [
-            str(g.get("name", "?"))
-            for g, s in zip(gates, scopes, strict=True)
-            if s.broken()
-        ]
-        if blamed:
-            broken = dict.fromkeys(name for s in scopes for name in s.broken())
+        judged = SkippedGate(checks)
+        if blamed := judged.blamed(gates):
             self._ops.fail(
                 f"{prefix}CI checks were skipped on PR #{pr_number}: "
-                f"{', '.join(blamed)}; other checks failed: {', '.join(broken)}. "
-                "A required job that needs a failed job is skipped, which is "
-                "not a pass."
+                f"{', '.join(blamed)}; other checks failed: "
+                f"{', '.join(judged.broken_for(gates))}. A required job that "
+                "needs a failed job is skipped, which is not a pass."
             )
-        return list(dict.fromkeys(name for s in scopes for name in s.reruns()))
+        return judged.reruns_for(gates)
 
     @staticmethod
     def _names_with(

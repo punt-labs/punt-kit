@@ -25,8 +25,8 @@ class SkippedGate:
     another workflow, a skipped or neutral run, or a run that started
     earlier does not supersede it. A cancelled check is being re-run while
     a check of the same workflow and name has not completed; the verdict on
-    it waits for that run. ``scoped_to`` narrows the checks to those that
-    can explain one skipped gate.
+    it waits for that run. Each skipped gate is judged against only the
+    checks that can explain it.
     """
 
     __slots__ = ("_checks",)
@@ -39,8 +39,23 @@ class SkippedGate:
         self._checks = checks
         return self
 
-    def scoped_to(self, gate: dict[str, object]) -> SkippedGate:
-        """Keep only the checks that can explain why ``gate`` was skipped.
+    def blamed(self, gates: list[dict[str, object]]) -> list[str]:
+        """List the names of the skipped ``gates`` that a broken check explains."""
+        return [self._name(g) for g in gates if self._scope(self._checks, g).broken()]
+
+    def broken_for(self, gates: list[dict[str, object]]) -> list[str]:
+        """List, once each, the broken checks that explain any of ``gates``."""
+        scopes = [self._scope(self._checks, g) for g in gates]
+        return list(dict.fromkeys(n for s in scopes for n in s.broken()))
+
+    def reruns_for(self, gates: list[dict[str, object]]) -> list[str]:
+        """List, once each, the re-runs whose result decides any of ``gates``."""
+        scopes = [self._scope(self._checks, g) for g in gates]
+        return list(dict.fromkeys(n for s in scopes for n in s.reruns()))
+
+    @staticmethod
+    def _scope(checks: list[dict[str, object]], gate: dict[str, object]) -> SkippedGate:
+        """Judge only the ``checks`` that can explain why ``gate`` was skipped.
 
         A ``needs:`` job and the job it needs run in one workflow, so a
         skipped CheckRun (a check that carries a ``workflow``) is explained
@@ -48,13 +63,9 @@ class SkippedGate:
         workflow, so every check can explain it.
         """
         if "workflow" not in gate:
-            return self
+            return SkippedGate(checks)
         return SkippedGate(
-            [
-                c
-                for c in self._checks
-                if "workflow" in c and c["workflow"] == gate["workflow"]
-            ]
+            [c for c in checks if "workflow" in c and c["workflow"] == gate["workflow"]]
         )
 
     def broken(self) -> list[str]:
