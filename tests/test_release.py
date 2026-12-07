@@ -5043,7 +5043,9 @@ def test_wait_for_required_checks_fails_when_an_optional_check_never_finishes(
     ``preview`` sits IN_PROGRESS forever (a dead runner, an environment
     awaiting approval) and no check is required. Waiting for running checks
     is bounded by ``REQUIRED_CHECK_APPEAR``: the release fails naming the
-    stuck check well before ``CI_WATCH`` would have ended the wait.
+    stuck check well before ``CI_WATCH`` would have ended the wait. The
+    checks are still running, so the failure says so and points at them,
+    not at the required-checks configuration.
     """
     nodes = [
         _check_node("preview", required=False, done=False),
@@ -5076,11 +5078,14 @@ def test_wait_for_required_checks_fails_when_an_optional_check_never_finishes(
 
     with pytest.raises(
         ReleaseError, match=r"no check became required within 45 minutes.*preview"
-    ):
+    ) as failure:
         _wait_for_required_checks("gh", "/tmp", 42)
     elapsed = clock() - start
     assert elapsed < timeouts.CI_WATCH
     assert elapsed >= timeouts.REQUIRED_CHECK_APPEAR
+    message = str(failure.value)
+    assert "still running after 45 minutes: preview" in message
+    assert "required-checks configuration" not in message
 
 
 def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(

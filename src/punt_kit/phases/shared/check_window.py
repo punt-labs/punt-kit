@@ -148,6 +148,9 @@ class RequiredCheckWindow:
     def others_running(self, running: str) -> None:
         """Keep waiting while the checks named in ``running`` are unfinished.
 
+        The checks are slow or stuck, not misconfigured, so the failure names
+        them and says how to resume rather than blaming the configuration.
+
         Raises:
             ReleaseError: No check became required within
                 ``REQUIRED_CHECK_APPEAR`` of the first poll that saw checks
@@ -156,10 +159,13 @@ class RequiredCheckWindow:
         self._fail_past_cap(
             time.time(),
             f"CI checks are registered on PR #{self._pr_number}, but no check "
-            f"became required within {_APPEAR_MINUTES} minutes; still running: "
-            f"{running}. A check that never finishes (a dead runner, an "
-            "environment awaiting approval, a status stuck pending) cannot "
-            f"gate the release. {_CONFIG_CAUSES}",
+            f"became required within {_APPEAR_MINUTES} minutes; these are "
+            f"still running after {_APPEAR_MINUTES} minutes: {running}. A "
+            "required job that needs them has no check run until they finish. "
+            "If they are slow but healthy (a long test matrix), let them "
+            "finish, then resume; if one is stuck (a dead runner, an "
+            "environment awaiting approval, a status stuck pending), re-run "
+            "or cancel it, then resume.",
         )
         self._grace_start = None
         self._pending_since = {}

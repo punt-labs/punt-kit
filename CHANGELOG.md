@@ -20,7 +20,9 @@ All notable changes to this project will be documented in this file.
   checks with none required. A check that never finishes (a dead runner, an
   environment awaiting approval, a status stuck pending) fails the release at
   45 minutes, naming the checks still running, instead of after the 2-hour CI
-  watch. A required check that never runs fails 5 minutes after every other
+  watch. That message says the checks are still running and to let them
+  finish or re-run a stuck one before resuming; it does not blame the
+  required-checks configuration. A required check that never runs fails 5 minutes after every other
   check finishes, and at 45 minutes at the latest; the message names the
   limit that ended the wait. A listed required check restarts both limits,
   so a required check that disappears gets a fresh 5 and 45 minutes. A
