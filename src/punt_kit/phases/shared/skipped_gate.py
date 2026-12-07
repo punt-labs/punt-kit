@@ -18,12 +18,14 @@ class SkippedGate:
     """The checks on a commit, judged for what explains a skipped gate.
 
     A check is broken when it concluded failure, timed_out or
-    startup_failure, or when it was cancelled and not superseded. A
-    cancelled check is superseded only by a check of the same workflow and
-    name that concluded success and started after it: the later run of a
-    cancel-in-progress duplicate. A same-name check from another workflow,
-    a skipped or neutral run, or a run that started earlier does not
-    supersede it.
+    startup_failure, or when it was cancelled, not superseded and not being
+    re-run. A cancelled check is superseded only by a check of the same
+    workflow and name that concluded success and started after it: the
+    later run of a cancel-in-progress duplicate. A same-name check from
+    another workflow, a skipped or neutral run, or a run that started
+    earlier does not supersede it. A cancelled check is being re-run while
+    a check of the same workflow and name has not completed; the verdict on
+    it waits for that run.
     """
 
     __slots__ = ("_checks",)
@@ -38,11 +40,36 @@ class SkippedGate:
 
     def broken(self) -> str:
         """Join the names of the checks that explain a skipped gate."""
+        cancels = self._open_cancels()
         return ", ".join(
             self._name(c)
             for c in self._checks
             if self._conclusion(c) in _BROKEN
-            or (self._conclusion(c) == _CANCELLED and not self._superseded(c))
+            or (c in cancels and not self._rerunning(c))
+        )
+
+    def reruns(self) -> list[str]:
+        """List the unfinished re-runs of cancelled checks not yet superseded."""
+        keys = {self._key(c) for c in self._open_cancels()}
+        return [
+            self._name(c)
+            for c in self._checks
+            if not self._completed(c) and self._key(c) in keys
+        ]
+
+    def _open_cancels(self) -> list[dict[str, object]]:
+        """List the cancelled checks that no later success replaced."""
+        return [
+            c
+            for c in self._checks
+            if self._conclusion(c) == _CANCELLED and not self._superseded(c)
+        ]
+
+    def _rerunning(self, cancelled: dict[str, object]) -> bool:
+        """Whether a run of the same workflow and name has not completed."""
+        return any(
+            self._key(c) == self._key(cancelled) and not self._completed(c)
+            for c in self._checks
         )
 
     def _superseded(self, cancelled: dict[str, object]) -> bool:
@@ -57,12 +84,16 @@ class SkippedGate:
 
     @staticmethod
     def _key(check: dict[str, object]) -> tuple[str, str]:
-        """The workflow and name that identify re-runs of one job."""
+        """Return the workflow and name that identify re-runs of one job."""
         return (str(check.get("workflow") or ""), str(check.get("name", "?")))
 
     @staticmethod
     def _name(check: dict[str, object]) -> str:
         return str(check.get("name", "?"))
+
+    @staticmethod
+    def _completed(check: dict[str, object]) -> bool:
+        return str(check.get("status", "")).upper() == "COMPLETED"
 
     @staticmethod
     def _conclusion(check: dict[str, object]) -> str:

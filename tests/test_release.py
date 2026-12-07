@@ -5719,6 +5719,68 @@ def test_wait_for_required_checks_fails_a_gate_beside_two_cancelled_runs(
         _run_waiter_once(monkeypatch, nodes)
 
 
+def _gate_beside_rerun(rerun: str | None) -> list[dict[str, object]]:
+    """A cancelled CI ``test``, its re-run ending in ``rerun``, and a skipped gate.
+
+    A None ``rerun`` means the re-run of ``test`` is still in progress.
+    """
+    return _gate_beside_cancel(_run_node("test", rerun, started=_LATE))
+
+
+@pytest.mark.parametrize(
+    ("rerun", "fails"),
+    [
+        pytest.param("SUCCESS", False, id="rerun-succeeds"),
+        pytest.param("FAILURE", True, id="rerun-fails"),
+    ],
+)
+def test_wait_for_required_checks_waits_for_the_rerun_of_a_cancelled_check(
+    monkeypatch: pytest.MonkeyPatch, rerun: str, *, fails: bool
+) -> None:
+    """A cancelled check whose re-run is pending defers the skipped-gate verdict.
+
+    The cancelled CI ``test`` has a re-run of the same workflow in progress
+    for ten minutes. The waiter keeps waiting instead of blaming the skipped
+    required ``check`` on the cancel, then judges the gate by the re-run:
+    a later success passes, a failure fails.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        return _gate_beside_rerun(None if t - _WAITER_EPOCH < 600 else rerun)
+
+    if fails:
+        with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+            _drive_waiter(
+                monkeypatch, now, script, protection=_protection_requiring("check")
+            )
+    else:
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("check")
+        )
+    assert now["t"] - _WAITER_EPOCH >= 600
+
+
+def test_wait_for_required_checks_bounds_the_wait_for_a_cancelled_check_rerun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A re-run that never finishes fails at the pending-check limit.
+
+    The deferred verdict is not an unbounded wait: the re-run of ``test``
+    counts as a pending check, so it fails after 45 minutes and is named.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return _gate_beside_rerun(None)
+
+    with pytest.raises(ReleaseError, match=r"within 45 minutes.*: test\b"):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("check")
+        )
+    assert now["t"] - _WAITER_EPOCH >= timeouts.REQUIRED_CHECK_APPEAR
+
+
 def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

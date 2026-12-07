@@ -235,9 +235,11 @@ class RequiredChecksWaiter:
                 RequiredChecksWaiter._await_required(window, checks)
                 continue
 
-            self._fail_on_failures(checks, relevant, pr_number, governed=governed)
+            reruns = self._fail_on_failures(
+                checks, relevant, pr_number, governed=governed
+            )
 
-            pending = self._pending_names(relevant)
+            pending = list(dict.fromkeys(self._pending_names(relevant) + reruns))
             if pending:
                 window.required_running(pending)
             else:
@@ -384,7 +386,7 @@ class RequiredChecksWaiter:
         pr_number: int,
         *,
         governed: bool,
-    ) -> None:
+    ) -> list[str]:
         """Fail when a relevant check failed or a required gate was skipped by one.
 
         A required job declared ``needs: [tests]`` is skipped, not run, when
@@ -394,19 +396,27 @@ class RequiredChecksWaiter:
         other conclusion the gate was skipped by design and passes. An
         ungoverned wait never reaches that rule: every check is relevant, so
         a broken one has already failed the wait.
+
+        Returns:
+            The re-runs of cancelled checks that a skipped gate's verdict
+            waits for; empty when no relevant check was skipped.
         """
         prefix = "Required " if governed else ""
         failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
         skipped = self._names_with(relevant, _SKIPPED)
-        broken = SkippedGate(checks).broken()
-        if skipped and broken:
+        if not skipped:
+            return []
+        gate = SkippedGate(checks)
+        broken = gate.broken()
+        if broken:
             self._ops.fail(
                 f"{prefix}CI checks were skipped on PR #{pr_number}: {skipped}; "
                 f"other checks failed: {broken}. A required job that needs a "
                 "failed job is skipped, which is not a pass."
             )
+        return gate.reruns()
 
     @staticmethod
     def _names_with(

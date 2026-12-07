@@ -59,7 +59,10 @@ All notable changes to this project will be documented in this file.
   (a cancel-in-progress duplicate that a later run superseded). A same-name
   check from another workflow, a `skipped` or `neutral` run, or a run that
   started earlier does not supersede it. The waiter reads each check run's
-  workflow name and start time for this. A required check
+  workflow name and start time for this. While a run of the same workflow and
+  name as a cancelled check has not completed (a re-run), the release keeps
+  waiting instead of failing, then judges the gate by that run; the re-run
+  counts as a pending check, so it fails after 45 minutes. A required check
   skipped beside only other conclusions (`success`, `action_required`,
   `error`, `neutral`, a superseded `cancelled`, or still running) passes as
   skipped by design. On a repository with no branch
