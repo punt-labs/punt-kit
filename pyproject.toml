@@ -27,7 +27,7 @@ dev = [
     "ruff>=0.11.0",
     "mypy>=1.15.0",
     "pyright>=1.1.0",
-    "punt-oo-ratchet==0.9.1",
+    "punt-oo-ratchet==0.10.0",
     "pydoclint==0.12.0",
     "docstring-parser-fork==0.0.16",
     "markdown==3.11.3",
@@ -210,6 +210,29 @@ domain = [
     "punt_kit.phases.shared.timeouts",
     "punt_kit.phases.shared.version_assignment",
 ]
+
+[tool.oo-ratchet.goal.layers]
+mode = "advise"
+allow = 86
+
+[tool.oo-ratchet.goal.design]
+mode = "advise"
+allow = 79
+
+[tool.oo-ratchet.goal.oo]
+mode = "advise"
+allow = 46
+
+[tool.oo-ratchet.goal.coupling]
+mode = "advise"
+allow = 32
+
+[tool.oo-ratchet.goal.suppressions]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.design-advisory]
+allow = 78
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers -m 'not quarantine'"

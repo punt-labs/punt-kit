@@ -4,7 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `punt release run` no longer fails a pull request whose required check
+  only starts after other jobs finish (PL-1910). It used to give a required
+  check 5 minutes from the start of the wait to appear, so a repo that
+  requires a `check` job gated on 4–5-minute test jobs failed every release
+  with "none became required within 5 minutes". While any registered check is
+  still running, the release now waits and names the running checks; the
+  5-minute limit starts once every registered check has finished. A commit
+  with no checks at all (`[skip ci]`) and a required check that never runs
+  still fail after 5 minutes.
+
+- `make lint` passes with shellcheck 0.12. `scripts/release-plugin.sh` and
+  `scripts/restore-dev-plugin.sh` tested `grep -q` at the end of a pipe under
+  `pipefail` (SC2337), which can report a match as a failure. They now feed
+  `grep` a here-string or test the command's output directly.
+
 ### Changed
+
+- Upgrade the quality-gate dev dependency from `punt-oo-ratchet==0.9.1` to
+  `0.10.0`. A file's count of internal imports may now rise up to its limit
+  without failing `make check-coupling`. Every gate refuses a source or
+  baseline row outside the repository, or a source path typed in different
+  letter case from the disk, instead of passing it unjudged. A malformed
+  audit log line stops the gate and names the line. Baseline formats are
+  unchanged; the OO baseline records `gh.py`'s improved scores.
 
 - Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
   ratchet state files move from the repository root into
