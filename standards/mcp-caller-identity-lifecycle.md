@@ -5,6 +5,12 @@ engine-session lifecycle in [mcp-caller-identity.md](mcp-caller-identity.md)
 § 4.2. Tools: fuzz, ProB probcli (z-spec 0.20.5), 2026-11-04. Revision 2: live
 resources belong to a run; handle collisions resolved by `session_id`.
 
+Run every check below with `make model-check`. It type-checks the model and
+the six fidelity controls with `fuzz -t` and runs the probcli commands each
+file's header declares (`% model-check:` lines); a control passes only when
+ProB reaches its violation goal. The commands in this report are the ones
+those lines run.
+
 ## The model
 
 Two sessions (`sa`, `sb`), three main-thread pids (`pa`, `pb`, `pc`), three

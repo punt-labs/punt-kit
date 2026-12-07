@@ -83,10 +83,11 @@ spot.
 
 A docs-only PR (every changed file `verify_exempt`) is verified by
 `npx markdownlint-cli2` on each changed `.md` with zero findings and a
-read-through of the rendered text, and on each changed `.tex` by `fuzz -t`
-plus `probcli` as the file's header or the companion `.md` it names
-prescribes (a `*_buggy.tex` passes when `probcli` reports the violation it
-was built to show); no QA certification is needed.
+read-through of the rendered text, and on each changed `.tex` by
+`make model-check`, which type-checks every `standards/*.tex` model with
+`fuzz -t` and runs the `probcli` checks its header declares (a `*_buggy.tex`
+passes when `probcli` reports the violation it was built to show); no QA
+certification is needed. `make model-check` is never part of `make check`.
 
 ## Worker/evaluator table
 
@@ -160,14 +161,14 @@ implementation mission, and the operator ratifies the design:
 ## Formal classes
 
 Each class has a model, or acquires one with its first change, checked by
-`fuzz` (type-check) and `probcli` (model-check) and kept beside the standard
-or code it describes.
+`fuzz` (type-check) and `probcli` (model-check) through `make model-check`,
+and kept beside the standard or code it describes.
 
 1. **The PR review state machine.** `standards/pr-review.md`'s review
    markers, Qodo sessions and the outage fallback, findings and `answered`,
    rulings, escalations, and `merge_gate`. Model:
-   `standards/pr-review-model.tex`; the check commands and cardinality
-   bounds are in its header.
+   `standards/pr-review-model.tex`; the cardinality bounds `make
+   model-check` runs are in its header.
 2. **The `punt release run` phase sequence.** `src/punt_kit/release.py`, phases
    1 through 11, and `--resume-from`. It is a formal class because it is a
    sequential state machine with irreversible transitions (tag push, PyPI

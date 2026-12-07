@@ -6,19 +6,17 @@
 % outage fallback, findings and answered(f), fix and dismiss rulings,
 % finding escalations, and merge_gate.
 %
-% Type-check:  fuzz -t standards/pr-review-model.tex
-% Model-check (precise, no symmetry):
-%   timeout 3600 probcli standards/pr-review-model.tex -model_check \
-%     -card COMMIT 3 -card FINDING 1 -p MAX_INITIALISATIONS 10
-%   (660,063 states, 2,034,666 transitions, all visited, no
-%   counterexample, about 36 minutes and 1.9 GB)
-% Model-check (two findings, precise, smaller commit scope):
-%   timeout 1200 probcli standards/pr-review-model.tex -model_check \
-%     -card COMMIT 2 -card FINDING 2 -p MAX_INITIALISATIONS 10
-%   (243,246 states, 922,622 transitions, all visited, no
-%   counterexample, about 8 minutes and 0.8 GB)
-% COMMIT 3 with FINDING 2 is not part of the check.
-% probcli writes pr-review-model.fuzz beside the file; do not commit it.
+% Check: make model-check. It type-checks this file with fuzz -t, then runs
+% each "model-check:" line below as probcli <this file> <args>, under the
+% line's timeout in seconds; expect=pass needs every state visited with no
+% counterexample. COMMIT 3 with FINDING 2 is not part of the check.
+%
+% Precise, no symmetry (660,063 states, 2,034,666 transitions, about
+% 36 minutes and 1.9 GB):
+% model-check: timeout=3600 expect=pass -model_check -card COMMIT 3 -card FINDING 1 -p MAX_INITIALISATIONS 10
+% Two findings, precise, smaller commit scope (243,246 states, 922,622
+% transitions, about 8 minutes and 0.8 GB):
+% model-check: timeout=1200 expect=pass -model_check -card COMMIT 2 -card FINDING 2 -p MAX_INITIALISATIONS 10
 %
 % Named assumptions (each is outside the model; the consequence is stated):
 %  A1 Time is abstract. Every "30 minutes have passed" is an event the
