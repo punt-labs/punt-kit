@@ -192,6 +192,7 @@ domain = [
     "punt_kit.permission_rules",
     "punt_kit.pii_matcher",
     "punt_kit.tool_config",
+    "punt_kit.phases.shared.branch_governance",
     "punt_kit.phases.shared.changelog_blocks",
     "punt_kit.phases.shared.changelog_entry",
     "punt_kit.phases.shared.changelog_parser",

@@ -4508,7 +4508,7 @@ def test_branch_protection_exists_true_on_200(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
 
 
 def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
@@ -4517,7 +4517,7 @@ def test_branch_protection_exists_false_on_404(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=False)),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is False
+    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is False
 
 
 def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> None:
@@ -4531,7 +4531,7 @@ def test_branch_protection_exists_true_on_unrelated_error(tmp_path: Path) -> Non
             ),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
 
 
 def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
@@ -4543,7 +4543,7 @@ def test_branch_protection_exists_true_on_timeout(tmp_path: Path) -> None:
             raises=subprocess.TimeoutExpired(_protection_argv(), 60),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
 
 
 def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None:
@@ -4563,7 +4563,7 @@ def test_branch_protection_exists_true_on_permission_404(tmp_path: Path) -> None
             ),
         ),
     )
-    assert repo.has_branch_protection("gh", "punt-labs", "punt-kit") is True
+    assert repo.branch_protection("gh", "punt-labs", "punt-kit").governed is True
 
 
 def test_wait_for_required_checks_falls_back_to_all_checks_when_unprotected(
@@ -4708,7 +4708,7 @@ def test_has_ruleset_true_when_rules_present(tmp_path: Path) -> None:
             match=_ruleset_argv(repo="ethos"), response=_ruleset_spec(governed=True)
         ),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "ethos") is True
+    assert repo.ruleset("gh", "punt-labs", "ethos").governed is True
 
 
 def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
@@ -4717,7 +4717,7 @@ def test_has_ruleset_false_when_rules_empty(tmp_path: Path) -> None:
         tmp_path,
         FaultRule(match=_ruleset_argv(), response=_ruleset_spec(governed=False)),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "punt-kit") is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit").governed is False
 
 
 def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
@@ -4731,7 +4731,7 @@ def test_has_ruleset_false_on_error(tmp_path: Path) -> None:
             ),
         ),
     )
-    assert repo.has_ruleset("gh", "punt-labs", "punt-kit") is False
+    assert repo.ruleset("gh", "punt-labs", "punt-kit").governed is False
 
 
 def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> None:
@@ -4741,7 +4741,7 @@ def test_ruleset_check_does_not_hit_the_protection_endpoint(tmp_path: Path) -> N
         FaultRule(match=_protection_argv(), response=_protection_spec(protected=True)),
     )
     with pytest.raises(AssertionError, match="unmatched network command"):
-        repo.has_ruleset("gh", "punt-labs", "punt-kit")
+        repo.ruleset("gh", "punt-labs", "punt-kit")
 
 
 def test_wait_for_required_checks_ruleset_governed_no_legacy_warning(
@@ -5191,15 +5191,35 @@ def test_wait_for_required_checks_grace_counts_from_the_first_idle_poll(
     assert "within 5 minutes" in str(exc_info.value)
 
 
+def _protection_requiring(*names: str) -> CompletedProcessSpec:
+    """A branch-protection response whose required checks are ``names``."""
+    return CompletedProcessSpec(
+        stdout=json.dumps({"required_status_checks": {"contexts": list(names)}})
+    )
+
+
+# The two states in which a listed required check holds the wait open: one
+# is still running, or every listed one passed while branch protection
+# requires ``check``, which is not listed yet.
+_HELD_OPEN = pytest.mark.parametrize(
+    "held_open",
+    [
+        pytest.param(_check_node("check", required=True, done=False), id="pending"),
+        pytest.param(_check_node("lint", required=True, done=True), id="missing"),
+    ],
+)
+
+
+@_HELD_OPEN
 def test_wait_for_required_checks_required_check_resets_the_appearance_cap(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, held_open: dict[str, object]
 ) -> None:
     """A listed required check restarts the 45-minute limit when it disappears.
 
-    The first poll sees only a running ``test``. A pending required ``check``
-    is then listed for 40 minutes and disappears while ``test`` still runs.
-    The 45-minute limit counts from the poll where ``check`` went missing, so
-    the release keeps waiting and passes when ``check`` returns and passes.
+    The first poll sees only a running ``test``. A required check then holds
+    the wait open for 40 minutes and disappears while ``test`` still runs.
+    The 45-minute limit counts from the poll where it went missing, so the
+    release keeps waiting and passes when the required checks pass.
     """
     now = {"t": _WAITER_EPOCH}
     running = _check_node("test", required=False, done=False)
@@ -5209,39 +5229,48 @@ def test_wait_for_required_checks_required_check_resets_the_appearance_cap(
         if elapsed < 60:
             return [running]
         if elapsed < 40 * 60:
-            return [running, _check_node("check", required=True, done=False)]
+            return [running, held_open]
         if elapsed < 50 * 60:
             return [running]
         return [
             _check_node("test", required=False, done=True),
+            _check_node("lint", required=True, done=True),
             _check_node("check", required=True, done=True),
         ]
 
-    _drive_waiter(monkeypatch, now, script)
+    _drive_waiter(
+        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+    )
     assert now["t"] - _WAITER_EPOCH >= 50 * 60
 
 
+@_HELD_OPEN
 def test_wait_for_required_checks_required_check_restarts_the_grace_window(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, held_open: dict[str, object]
 ) -> None:
     """A required check that disappears with nothing running gets a full window.
 
-    A pending required ``check`` is listed for ten minutes, then disappears,
+    A required check holds the wait open for ten minutes, then disappears,
     leaving only a finished ``test``. The five-minute window counts from the
-    first poll without ``check``, not from the start of the wait.
+    first poll without it, not from the start of the wait.
     """
     now = {"t": _WAITER_EPOCH}
     gone_since: list[float] = []
 
     def script(t: float) -> list[dict[str, object]]:
         if t - _WAITER_EPOCH < 600:
-            return [_check_node("check", required=True, done=False)]
+            return [held_open]
         if not gone_since:
             gone_since.append(t)
         return [_check_node("test", required=False, done=True)]
 
     with pytest.raises(ReleaseError, match="none are required"):
-        _drive_waiter(monkeypatch, now, script)
+        _drive_waiter(
+            monkeypatch,
+            now,
+            script,
+            protection=_protection_requiring("lint", "check"),
+        )
     assert now["t"] - gone_since[0] > check_window_mod.NO_CHECKS_GRACE
 
 
@@ -5278,6 +5307,79 @@ def test_wait_for_required_checks_appearance_cap_starts_at_the_first_listed_poll
     # fails a minute early, one started by ``preview`` three minutes late.
     assert (
         timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 15
+    )
+
+
+def test_wait_for_required_checks_waits_for_a_configured_check_not_yet_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A passed required check is not enough while protection requires another.
+
+    Branch protection requires ``lint`` and ``check``. ``lint`` passes at
+    once; ``check`` is gated on tests and is first listed ten minutes later.
+    The release waits for it and passes once it does.
+    """
+    now = {"t": _WAITER_EPOCH}
+
+    def script(t: float) -> list[dict[str, object]]:
+        lint = _check_node("lint", required=True, done=True)
+        if t - _WAITER_EPOCH < 600:
+            return [lint]
+        return [lint, _check_node("check", required=True, done=True)]
+
+    _drive_waiter(
+        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+    )
+    assert now["t"] - _WAITER_EPOCH >= 600
+
+
+def test_wait_for_required_checks_restarts_the_missing_limit_while_one_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The limit on a missing check counts from the last poll with none running.
+
+    Protection requires ``lint`` and ``check``. ``lint`` passes and ``check``
+    is missing for 40 minutes; ``check`` then runs for 10 minutes, is gone
+    again for 10 more (a re-run), and passes. Each absence is shorter than
+    45 minutes, so the release passes.
+    """
+    now = {"t": _WAITER_EPOCH}
+    lint = _check_node("lint", required=True, done=True)
+
+    def script(t: float) -> list[dict[str, object]]:
+        elapsed = t - _WAITER_EPOCH
+        if elapsed < 40 * 60:
+            return [lint]
+        if elapsed < 50 * 60:
+            return [lint, _check_node("check", required=True, done=False)]
+        if elapsed < 60 * 60:
+            return [lint]
+        return [lint, _check_node("check", required=True, done=True)]
+
+    _drive_waiter(
+        monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+    )
+    assert now["t"] - _WAITER_EPOCH >= 60 * 60
+
+
+def test_wait_for_required_checks_fails_when_a_configured_check_never_appears(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check that never appears fails at the 45-minute limit, named."""
+    now = {"t": _WAITER_EPOCH}
+
+    def script(_t: float) -> list[dict[str, object]]:
+        return [_check_node("lint", required=True, done=True)]
+
+    with pytest.raises(
+        ReleaseError, match=r"requires check, but no such check appeared.*45 minutes"
+    ):
+        _drive_waiter(
+            monkeypatch, now, script, protection=_protection_requiring("lint", "check")
+        )
+    elapsed = now["t"] - _WAITER_EPOCH
+    assert (
+        timeouts.REQUIRED_CHECK_APPEAR <= elapsed < timeouts.REQUIRED_CHECK_APPEAR + 30
     )
 
 

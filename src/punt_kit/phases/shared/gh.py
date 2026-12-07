@@ -104,9 +104,10 @@ class RequiredChecksWaiter:
         slug = self._slug_of(cwd, resolve_repo)
         owner, repo_name = slug.owner, slug.name
 
-        branch_protected = self._repo.has_branch_protection(gh, owner, repo_name)
-        ruleset_governed = self._repo.has_ruleset(gh, owner, repo_name)
-        governed = branch_protected or ruleset_governed
+        governance = self._repo.branch_protection(gh, owner, repo_name).merged(
+            self._repo.ruleset(gh, owner, repo_name)
+        )
+        governed = governance.governed
         if not governed:
             self._ops.warn(
                 f"No branch protection or ruleset configured on {owner}/{repo_name}'s "
@@ -243,34 +244,50 @@ class RequiredChecksWaiter:
             prefix = "Required " if governed else ""
 
             if not relevant:
-                # ``checks`` (pre-isRequired-filter) distinguishes two
-                # distinct zero-check states: nothing has attached to the
-                # commit yet (checks empty), vs. checks have attached but
-                # none are required (checks non-empty, relevant empty —
-                # only possible when governed).
-                running = self._pending_names(checks)
-                if running:
-                    window.others_running(running)
-                    time.sleep(15)
-                    continue
-                window.expire(checks_present=bool(checks))
-                time.sleep(5)
+                RequiredChecksWaiter._await_required(window, checks)
                 continue
 
-            window.required_seen()
             self._fail_on_failures(checks, relevant, pr_number, governed=governed)
 
             pending = self._pending_names(relevant)
-            if not pending:
-                names = ", ".join(str(c.get("name", "?")) for c in relevant)
-                self._ops.ok(f"{prefix}CI checks passed: {names}")
-                return
-
-            self._ops.info(f"Waiting for: {pending}")
+            if pending:
+                window.required_seen()
+                self._ops.info(f"Waiting for: {pending}")
+            else:
+                # Every listed required check passed; branch protection or a
+                # ruleset may require one that is not listed yet.
+                missing = governance.missing_from(str(c.get("name")) for c in checks)
+                if not missing:
+                    names = ", ".join(str(c.get("name", "?")) for c in relevant)
+                    self._ops.ok(f"{prefix}CI checks passed: {names}")
+                    return
+                window.required_missing(missing)
             time.sleep(15)
 
         label = "required" if governed else "all"
         self._ops.fail(f"Timed out waiting for {label} CI checks on PR #{pr_number}")
+
+    @staticmethod
+    def _await_required(
+        window: RequiredCheckWindow, checks: list[dict[str, object]]
+    ) -> None:
+        """Wait out a poll with no relevant check, then sleep until the next.
+
+        ``checks`` (before the isRequired filter) distinguishes two zero-check
+        states: nothing has attached to the commit yet (checks empty), and
+        checks have attached but none is required (checks non-empty, which is
+        only possible when governed).
+
+        Raises:
+            ReleaseError: A budget of ``window`` has run out.
+        """
+        running = RequiredChecksWaiter._pending_names(checks)
+        if running:
+            window.others_running(running)
+            time.sleep(15)
+            return
+        window.expire(checks_present=bool(checks))
+        time.sleep(5)
 
     def _slug_of(
         self, cwd: str, resolve_repo: Callable[[Path], str | None]

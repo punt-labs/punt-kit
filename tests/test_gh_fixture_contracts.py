@@ -23,6 +23,7 @@ import pytest
 
 from punt_kit.detect import ProjectInfo
 from punt_kit.phases.phase07_github_release import Phase7GithubRelease
+from punt_kit.phases.shared.branch_governance import BranchGovernance
 from punt_kit.phases.shared.ci_run import CiRunWatch, TagRunSelector
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.phases.shared.gh import RequiredChecksWaiter
@@ -76,6 +77,13 @@ def _rule(prefix: list[str], fixture: str) -> FaultRule:
     return FaultRule(match=prefix, response=FaultRule.from_fixture(fixture))
 
 
+def _governance(repo: GithubRepo) -> BranchGovernance:
+    """Combine both governance reads, as ``RequiredChecksWaiter.wait`` does."""
+    return repo.branch_protection("gh", _OWNER, _REPO).merged(
+        repo.ruleset("gh", _OWNER, _REPO)
+    )
+
+
 def _noop_sleep(_seconds: float) -> None:
     """Patched in for ``time.sleep`` — every release-engine module
     shares one ``import time``, so patching the bare module attribute
@@ -106,7 +114,7 @@ def _no_resolve_threads(_gh: str, _cwd: str, _pr: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# GithubRepo.has_branch_protection / has_ruleset
+# GithubRepo.branch_protection / ruleset
 # ---------------------------------------------------------------------------
 
 
@@ -116,41 +124,124 @@ def test_has_branch_protection_false_on_the_documented_marker(tmp_path: Path) ->
     )
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.has_branch_protection("gh", _OWNER, _REPO) is False
+    assert repo.branch_protection("gh", _OWNER, _REPO).governed is False
 
 
 def test_has_branch_protection_true_when_configured(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_PROTECTION_ARGV, "gh_api_branch_protection_protected.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.has_branch_protection("gh", _OWNER, _REPO) is True
+    assert repo.branch_protection("gh", _OWNER, _REPO).governed is True
 
 
 def test_has_branch_protection_fails_safe_on_an_ambiguous_404(tmp_path: Path) -> None:
     """A 404 without the exact 'branch not protected' marker (e.g. an
     under-scoped token on a repo that IS protected) must not be read as
-    unprotected — see GithubRepo.has_branch_protection's own docstring.
+    unprotected — see GithubRepo.branch_protection's own docstring.
     """
     ops = _ops_with(
         _rule(_PROTECTION_ARGV, "gh_api_branch_protection_ambiguous_404.json")
     )
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.has_branch_protection("gh", _OWNER, _REPO) is True
+    assert repo.branch_protection("gh", _OWNER, _REPO).governed is True
 
 
 def test_has_ruleset_true_on_a_governed_repo(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_RULESET_ARGV, "gh_api_rules_branches_governed.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.has_ruleset("gh", _OWNER, _REPO) is True
+    assert repo.ruleset("gh", _OWNER, _REPO).governed is True
 
 
 def test_has_ruleset_false_on_an_ungoverned_repo(tmp_path: Path) -> None:
     ops = _ops_with(_rule(_RULESET_ARGV, "gh_api_rules_branches_ungoverned.json"))
     repo = GithubRepo(tmp_path, ops=ops)
 
-    assert repo.has_ruleset("gh", _OWNER, _REPO) is False
+    assert repo.ruleset("gh", _OWNER, _REPO).governed is False
+
+
+def test_governance_reads_required_checks_from_branch_protection(
+    tmp_path: Path,
+) -> None:
+    ops = _ops_with(
+        _rule(_PROTECTION_ARGV, "gh_api_branch_protection_protected.json"),
+        _rule(_RULESET_ARGV, "gh_api_rules_branches_ungoverned.json"),
+    )
+    governance = _governance(GithubRepo(tmp_path, ops=ops))
+
+    assert governance.governed is True
+    assert governance.missing_from([]) == "lint, test"
+    assert governance.missing_from(["lint", "test"]) == ""
+
+
+def test_governance_reads_required_checks_from_a_ruleset(tmp_path: Path) -> None:
+    ops = _ops_with(
+        _rule(_PROTECTION_ARGV, "gh_api_branch_protection_not_protected.json"),
+        _rule(_RULESET_ARGV, "gh_api_rules_branches_governed.json"),
+    )
+    governance = _governance(GithubRepo(tmp_path, ops=ops))
+
+    assert governance.governed is True
+    assert governance.missing_from(["lint"]) == "docs, test"
+
+
+def test_governance_requires_nothing_on_an_ungoverned_repo(tmp_path: Path) -> None:
+    ops = _ops_with(
+        _rule(_PROTECTION_ARGV, "gh_api_branch_protection_not_protected.json"),
+        _rule(_RULESET_ARGV, "gh_api_rules_branches_ungoverned.json"),
+    )
+    governance = _governance(GithubRepo(tmp_path, ops=ops))
+
+    assert governance.governed is False
+    assert governance.missing_from([]) == ""
+
+
+def test_governance_requires_nothing_when_protection_is_ambiguous(
+    tmp_path: Path,
+) -> None:
+    """An under-scoped token's 404 still reads as governed, with no names."""
+    ops = _ops_with(
+        _rule(_PROTECTION_ARGV, "gh_api_branch_protection_ambiguous_404.json"),
+        _rule(_RULESET_ARGV, "gh_api_rules_branches_ungoverned.json"),
+    )
+    governance = _governance(GithubRepo(tmp_path, ops=ops))
+
+    assert governance.governed is True
+    assert governance.missing_from([]) == ""
+
+
+def test_branch_governance_reads_protection_checks_array() -> None:
+    """Classic protection may name required checks as ``checks[].context``."""
+    protection: object = {
+        "required_status_checks": {
+            "contexts": ["lint"],
+            "checks": [{"context": "check", "app_id": 15368}],
+        }
+    }
+    governance = BranchGovernance.from_protection(protection)
+
+    assert governance.missing_from([]) == "check, lint"
+
+
+def test_branch_governance_ignores_unreadable_bodies() -> None:
+    """A response this parser cannot read names no checks; it does not raise."""
+    unreadable: list[object] = [{}, [], {"required_status_checks": None}, "text"]
+    for protection in unreadable:
+        governance = BranchGovernance.from_protection(protection)
+        assert governance.missing_from([]) == ""
+        assert governance.governed is True
+    rules: list[object] = [
+        "rule",
+        {
+            "type": "pull_request",
+            "parameters": {"required_status_checks": [{"context": "other"}]},
+        },
+        {"type": "required_status_checks"},
+        {"type": "required_status_checks", "parameters": {"required_status_checks": 1}},
+    ]
+    assert BranchGovernance.from_rules(rules).missing_from([]) == ""
+    assert BranchGovernance.from_rules(rules).governed is True
 
 
 # ---------------------------------------------------------------------------

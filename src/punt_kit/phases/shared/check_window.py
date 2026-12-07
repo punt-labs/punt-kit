@@ -49,10 +49,19 @@ class RequiredCheckWindow:
     first poll in that state. The appearance cap (``REQUIRED_CHECK_APPEAR``)
     counts from the first poll that saw checks with none required, and only
     a listed required check restarts it, so a non-required check that never
-    finishes cannot hold the release indefinitely.
+    finishes cannot hold the release indefinitely. A required check that
+    branch protection or a ruleset names, but that is not listed on the pull
+    request, has a limit of the same length, counted from the first poll that
+    found it missing with no listed required check running.
     """
 
-    __slots__ = ("_appear_deadline", "_grace_start", "_ops", "_pr_number")
+    __slots__ = (
+        "_appear_deadline",
+        "_grace_start",
+        "_missing_deadline",
+        "_ops",
+        "_pr_number",
+    )
 
     _ops: ReleaseOps
     _pr_number: int
@@ -62,6 +71,10 @@ class RequiredCheckWindow:
     # None until a poll first sees checks registered with none required, and
     # again after a poll lists a required check.
     _appear_deadline: float | None
+    # None until a poll finds a required check that branch protection or a
+    # ruleset names missing from the pull request, and again while a listed
+    # required check runs.
+    _missing_deadline: float | None
 
     def __new__(cls, ops: ReleaseOps, pr_number: int) -> Self:
         """Open the grace window for ``pr_number`` at the current time."""
@@ -70,12 +83,14 @@ class RequiredCheckWindow:
         self._pr_number = pr_number
         self._grace_start = time.time()
         self._appear_deadline = None
+        self._missing_deadline = None
         return self
 
     def required_seen(self) -> None:
-        """Note that a required check is listed; both budgets start over."""
+        """Note that a listed required check is running; every budget starts over."""
         self._appear_deadline = None
         self._grace_start = None
+        self._missing_deadline = None
 
     def others_running(self, running: str) -> None:
         """Keep waiting while the checks named in ``running`` are unfinished.
@@ -95,6 +110,32 @@ class RequiredCheckWindow:
         )
         self._grace_start = None
         self._ops.info(f"No required check yet; waiting for: {running}")
+
+    def required_missing(self, missing: str) -> None:
+        """Keep waiting for configured required checks not yet listed.
+
+        Every listed required check has passed, so the grace window and the
+        appearance cap start over; this limit runs instead.
+
+        Raises:
+            ReleaseError: The checks named in ``missing`` stayed unlisted for
+                ``REQUIRED_CHECK_APPEAR`` from the first poll that missed them
+                with no required check running.
+        """
+        self._appear_deadline = None
+        self._grace_start = None
+        now = time.time()
+        if self._missing_deadline is None:
+            self._missing_deadline = now + REQUIRED_CHECK_APPEAR
+        if now >= self._missing_deadline:
+            self._ops.fail(
+                f"Branch protection or a ruleset requires {missing}, but no "
+                f"such check appeared on PR #{self._pr_number} within "
+                f"{_APPEAR_MINUTES} minutes; every listed required check "
+                f"passed, and GitHub refuses the merge without it. "
+                f"{_CONFIG_CAUSES}"
+            )
+        self._ops.info(f"Waiting for required checks to appear: {missing}")
 
     def expire(self, *, checks_present: bool) -> None:
         """Fail once a budget has run out with nothing to wait on.
