@@ -103,6 +103,7 @@ class RequiredChecksWaiter:
         # None until the first well-formed poll names the pull request's base
         # branch, whose protection and rulesets decide which checks gate it.
         governance: BranchGovernance | None = None
+        governed_base: str | None = None
         deadline = time.time() + CI_WATCH
         window = RequiredCheckWindow(self._ops, pr_number)
         consecutive_errors = 0
@@ -218,8 +219,14 @@ class RequiredChecksWaiter:
                 time.sleep(15)
                 continue
             structure_errors = 0
-            if governance is None:
+            if governance is None or base != governed_base:
+                # A retargeted pull request answers to its new base's rules.
+                # Timing state belonged to the old rules, so it starts fresh;
+                # the outer CI_WATCH deadline is unaffected.
+                if governed_base is not None:
+                    window = RequiredCheckWindow(self._ops, pr_number)
                 governance = self._governance(gh, slug, base)
+                governed_base = base
             governed = governance.governed
 
             # Normalize CheckRun and StatusContext into a uniform format.
