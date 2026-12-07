@@ -5548,8 +5548,7 @@ def test_wait_for_required_checks_encodes_the_base_branch_in_rest_paths(
 
     ``#`` in ``release/v1#2`` would end the path and turn the rest into a URL
     fragment, so GitHub would answer for the branch ``release/v1``. The
-    classic protection endpoint takes the branch as one path segment, so its
-    slash is encoded too; the ruleset endpoint keeps the slash.
+    slash stays, as GitHub's branch endpoints accept it unencoded.
     """
     probed: list[str] = []
     lint = _check_node("lint", required=False, done=True)
