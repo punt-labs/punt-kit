@@ -32,8 +32,13 @@ _FAILURE_CONCLUSIONS = frozenset(
     }
 )
 
-# A completed check that did not run; a failure only beside a failed check.
+# A completed check that did not run; a failure only beside a broken check.
 _SKIPPED = frozenset({"skipped"})
+
+# Conclusions of a job that failed on its own. A job declared ``needs:`` on
+# one of these is skipped. A cancelled duplicate run, an optional job awaiting
+# approval, or an erroring optional status does not explain a skipped gate.
+_BROKEN = frozenset({"failure", "timed_out", "startup_failure"})
 
 # Consecutive failures of one kind before the wait gives up.
 _MAX_STRIKES = 5
@@ -194,15 +199,15 @@ class RequiredChecksWaiter:
                 nodes = cast("list[dict[str, object]]", commits["nodes"])
                 commit = cast("dict[str, object]", nodes[0]["commit"])
                 rollup = commit["statusCheckRollup"]
-                # The response parsed into the expected shape, whatever the
-                # rollup holds, so a run of structural failures ends here.
-                structure_errors = 0
                 # GitHub returns a null rollup until the first check run is
                 # attached to the commit, which on a freshly-opened PR is
                 # every poll for the first few seconds. That is the normal
                 # state, not a malformed response: say what is happening and
                 # keep waiting, so a warning stays a signal.
                 if rollup is None:
+                    # A well-formed response; a run of structural failures
+                    # ends here.
+                    structure_errors = 0
                     window.expire(checks_present=False)
                     self._ops.info(
                         "No checks registered on the commit yet — waiting..."
@@ -356,18 +361,20 @@ class RequiredChecksWaiter:
         A required job declared ``needs: [tests]`` is skipped, not run, when
         the tests fail, and GitHub reports it COMPLETED with conclusion
         SKIPPED. A skipped required check therefore fails only when another
-        check on the commit has a failure conclusion; a required check skipped
-        with every other check green was skipped by design and still passes.
+        check on the commit concluded failure, timed_out, or startup_failure;
+        beside any other conclusion it was skipped by design and passes. An
+        ungoverned wait never reaches that rule: every check is relevant, so
+        a broken one has already failed the wait.
         """
         prefix = "Required " if governed else ""
         failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
         skipped = self._names_with(relevant, _SKIPPED)
-        broken = self._names_with(checks, _FAILURE_CONCLUSIONS)
-        if governed and skipped and broken:
+        broken = self._names_with(checks, _BROKEN)
+        if skipped and broken:
             self._ops.fail(
-                f"Required CI checks were skipped on PR #{pr_number}: {skipped}; "
+                f"{prefix}CI checks were skipped on PR #{pr_number}: {skipped}; "
                 f"other checks failed: {broken}. A required job that needs a "
                 "failed job is skipped, which is not a pass."
             )

@@ -5312,19 +5312,13 @@ def _run_waiter_once(
     _wait_for_required_checks("gh", "/tmp", 42)
 
 
-def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A required ``needs:`` gate skipped because its dependency failed fails.
-
-    GitHub reports the gate COMPLETED with conclusion SKIPPED and isRequired
-    true; that is not a pass when another check on the commit failed.
-    """
-    nodes: list[dict[str, object]] = [
+def _skipped_gate_nodes(other_conclusion: str) -> list[dict[str, object]]:
+    """A non-required ``test`` with ``other_conclusion`` and a skipped required gate."""
+    return [
         {
             "name": "test",
             "isRequired": False,
-            "conclusion": "FAILURE",
+            "conclusion": other_conclusion,
             "status": "COMPLETED",
         },
         {
@@ -5334,8 +5328,33 @@ def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
             "status": "COMPLETED",
         },
     ]
+
+
+@pytest.mark.parametrize("conclusion", ["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"])
+def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
+    monkeypatch: pytest.MonkeyPatch, conclusion: str
+) -> None:
+    """A required ``needs:`` gate skipped because its dependency failed fails.
+
+    GitHub reports the gate COMPLETED with conclusion SKIPPED and isRequired
+    true; that is not a pass when another check on the commit failed, timed
+    out, or failed to start.
+    """
     with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
-        _run_waiter_once(monkeypatch, nodes)
+        _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
+
+
+@pytest.mark.parametrize("conclusion", ["CANCELLED", "ACTION_REQUIRED", "ERROR"])
+def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_non_failure(
+    monkeypatch: pytest.MonkeyPatch, conclusion: str
+) -> None:
+    """A required check skipped by design passes beside a cancelled optional check.
+
+    A cancel-in-progress duplicate run, an optional job awaiting approval, or
+    an erroring optional status did not fail the job the gate depends on, so
+    the skipped gate is not blamed on it.
+    """
+    _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
 
 
 def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
@@ -5346,21 +5365,80 @@ def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
     Repositories skip jobs on purpose (a path filter, an ``if:`` on the
     event); with every other check green the skip is not a failure signal.
     """
-    nodes: list[dict[str, object]] = [
-        {
-            "name": "test",
-            "isRequired": False,
-            "conclusion": "SUCCESS",
-            "status": "COMPLETED",
-        },
-        {
-            "name": "check",
-            "isRequired": True,
-            "conclusion": "SKIPPED",
-            "status": "COMPLETED",
-        },
-    ]
-    _run_waiter_once(monkeypatch, nodes)
+    _run_waiter_once(monkeypatch, _skipped_gate_nodes("SUCCESS"))
+
+
+def test_wait_for_required_checks_ungoverned_failure_fails_before_the_skip_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On an ungoverned repo every check is waited on, so a failure fails first.
+
+    The skipped-gate rule never decides an ungoverned wait: the failed check
+    is itself one of the checks the release waits on.
+    """
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=False)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response(_skipped_gate_nodes("FAILURE"))
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    with pytest.raises(ReleaseError, match=r"^CI checks failed on PR #42: test$"):
+        _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def _graphql_null_page_info_response() -> dict[str, object]:
+    """A rollup whose ``contexts.pageInfo`` is null, a shape GitHub never sends."""
+    response = _graphql_checks_response([_check_node("lint", required=True, done=True)])
+    data = cast("dict[str, object]", response["data"])
+    repository = cast("dict[str, object]", data["repository"])
+    pull_request = cast("dict[str, object]", repository["pullRequest"])
+    commits = cast("dict[str, object]", pull_request["commits"])
+    nodes = cast("list[dict[str, object]]", commits["nodes"])
+    commit = cast("dict[str, object]", nodes[0]["commit"])
+    rollup = cast("dict[str, object]", commit["statusCheckRollup"])
+    contexts = cast("dict[str, object]", rollup["contexts"])
+    contexts["pageInfo"] = None
+    return response
+
+
+def test_wait_for_required_checks_null_page_info_strikes_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A null ``pageInfo`` on every poll ends the wait after five strikes.
+
+    The response parses as far as the rollup, so it must not reset the
+    structural-failure count before ``pageInfo`` is checked; otherwise the
+    count never passes one and the wait runs to the two-hour deadline.
+    """
+    polls = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal polls
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        polls += 1
+        body = _graphql_null_page_info_response()
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock(step=1.0))
+    with pytest.raises(
+        ReleaseError, match="Unexpected GraphQL response structure 5 consecutive"
+    ):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert polls == 5
 
 
 def test_wait_for_required_checks_fails_when_contexts_span_two_pages(
