@@ -2760,3 +2760,30 @@ refusal is unnecessary.
 `/punt:disable` call the CLI, which calls the same library implementation; a
 dedicated MCP server would add another runtime without adding an enablement
 capability.
+
+## DES-048: The Required-Checks Waiter Bounds Its Wait for a Required Check
+
+**Date:** 2026-11-28
+
+**Decision.** `punt release` waits for the required checks on the release PR,
+and each wait has a bound that is shorter than the overall `CI_WATCH` deadline:
+
+- The no-checks grace window (`NO_CHECKS_GRACE`, 5 minutes) runs only while
+  nothing is registered or running. It is suspended while other registered
+  checks run, and it starts again at the first poll that sees none running. A
+  required job that depends on other jobs (a `check` job gated on the test
+  matrix) has no check run until those jobs finish, so a fixed grace would
+  fail a healthy release.
+- A required check that branch protection or a ruleset names but that is not
+  listed on the PR, and a listed required check that stays pending, each have
+  a limit of `REQUIRED_CHECK_APPEAR` (45 minutes). Each pending check name has
+  its own limit, counted from the first poll of an unbroken run that saw it
+  pending.
+- The overall wait is still bounded by `CI_WATCH` (2 hours).
+
+**Rejected alternative.** Waiting unbounded until `CI_WATCH` for any check to
+appear. A check that never finishes (a dead runner, an environment awaiting
+approval, a status stuck pending) would hold the release for the full two hours
+before failing, and the operator would learn nothing from the failure. The
+45-minute limit covers a test matrix that gates a required job and surfaces a
+stuck check long before the overall deadline.
