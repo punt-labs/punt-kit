@@ -12,14 +12,32 @@ All notable changes to this project will be documented in this file.
   requires a `check` job gated on 4–5-minute test jobs failed every release
   with "none became required within 5 minutes". While any registered check is
   still running, the release now waits and names the running checks; the
-  5-minute limit starts once every registered check has finished. A commit
-  with no checks at all (`[skip ci]`) and a required check that never runs
-  still fail after 5 minutes.
+  5-minute limit starts once every registered check has finished. That wait
+  lasts at most 45 minutes from the first poll that saw checks with none
+  required: a check that never finishes (a dead runner, an environment
+  awaiting approval, a status stuck pending) fails the release at 45 minutes,
+  naming the checks still running, instead of after the 2-hour CI watch. A
+  commit with no checks at all (`[skip ci]`) fails after 5 minutes. A required
+  check that never runs fails 5 minutes after every other check finishes, and
+  at 45 minutes at the latest.
+
+  The same wait also fails two cases it used to pass. A required gate job
+  declared `needs: [tests]` is skipped when the tests fail, and GitHub reports
+  it as completed and skipped; a skipped required check now fails the release
+  when any other check on the commit failed, and the message names both. A
+  required check skipped with every other check green still passes. A pull
+  request with more than 100 checks attached now fails, saying the wait reads
+  only the first 100, instead of passing on a first page that may not hold
+  the required check.
 
 - `make lint` passes with shellcheck 0.12. `scripts/release-plugin.sh` and
   `scripts/restore-dev-plugin.sh` tested `grep -q` at the end of a pipe under
   `pipefail` (SC2337), which can report a match as a failure. They now feed
-  `grep` a here-string or test the command's output directly.
+  `grep` a here-string or test the command's output directly. Both scripts
+  also stop with an error when `git ls-tree` fails (an unborn `HEAD`, a bad
+  commit), where they used to read the failure as "no `commands/`":
+  `release-plugin.sh` skipped its missing-`commands/` guard, and
+  `restore-dev-plugin.sh` restored only `plugin.json`.
 
 ### Changed
 
