@@ -5883,6 +5883,56 @@ def test_wait_for_required_checks_null_page_info_strikes_out(
     assert polls == 5
 
 
+@pytest.mark.parametrize(
+    "base_ref",
+    [
+        pytest.param(None, id="null"),
+        pytest.param("", id="empty"),
+        pytest.param(7, id="number"),
+    ],
+)
+def test_wait_for_required_checks_malformed_base_ref_strikes_out(
+    monkeypatch: pytest.MonkeyPatch, base_ref: object
+) -> None:
+    """A ``baseRefName`` that is not a non-empty string is a malformed response.
+
+    The base branch names the governance the release reads; a null, empty or
+    non-string name would read the governance of a branch that does not
+    exist (``None``, or a path with an empty segment). Each such poll counts
+    as a structural strike, so the wait ends after five, and no governance
+    is read.
+    """
+    polls = 0
+    governance_reads = 0
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        nonlocal polls, governance_reads
+        if _is_protection_call(cmd) or _is_ruleset_call(cmd):
+            governance_reads += 1
+            return _protection_response(protected=True)
+        polls += 1
+        node = _check_node("check", required=True, done=True)
+        body = _graphql_checks_response([node])
+        repository = cast("dict[str, object]", body["data"])["repository"]
+        pull_request = cast("dict[str, object]", repository)["pullRequest"]
+        cast("dict[str, object]", pull_request)["baseRefName"] = base_ref
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock(step=1.0))
+    with pytest.raises(
+        ReleaseError, match="Unexpected GraphQL response structure 5 consecutive"
+    ):
+        _wait_for_required_checks("gh", "/tmp", 42)
+    assert polls == 5
+    assert governance_reads == 0
+
+
 def test_wait_for_required_checks_fails_when_contexts_span_two_pages(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -180,7 +180,10 @@ class RequiredChecksWaiter:
                 data = cast("dict[str, object]", raw["data"])
                 repository = cast("dict[str, object]", data["repository"])
                 pull_request = cast("dict[str, object]", repository["pullRequest"])
-                base = str(pull_request["baseRefName"])
+                base = pull_request["baseRefName"]
+                if not isinstance(base, str) or not base:
+                    msg = f"baseRefName is not a non-empty string: {base!r}"
+                    raise TypeError(msg)
                 commits = cast("dict[str, object]", pull_request["commits"])
                 nodes = cast("list[dict[str, object]]", commits["nodes"])
                 commit = cast("dict[str, object]", nodes[0]["commit"])
