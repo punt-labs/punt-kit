@@ -76,7 +76,9 @@ def _commit_all(repo: Path, env: dict[str, str], message: str) -> None:
     _git(repo, env, "commit", "-q", "-m", message)
 
 
-def _run(repo: Path, env: dict[str, str], script: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    repo: Path, env: dict[str, str], script: str
+) -> subprocess.CompletedProcess[str]:
     """Run ``script`` from the repo's scripts/ directory."""
     return subprocess.run(
         ["bash", str(repo / "scripts" / script)],
@@ -184,9 +186,9 @@ def test_restore_dev_plugin_stops_when_ls_tree_fails(tmp_path: Path) -> None:
     result = _run(repo, env, "restore-dev-plugin.sh")
 
     assert result.returncode == 1
-    assert (
-        f"git ls-tree {dev_commit} -- plugin/commands/ failed" in result.stderr
-    ), result.stderr
+    assert f"git ls-tree {dev_commit} -- plugin/commands/ failed" in result.stderr, (
+        result.stderr
+    )
     assert json.loads((repo / PLUGIN_JSON).read_text())["name"] == "demo"
     # The script keeps git's stderr in an untracked .tmp/; tracked files and
     # the index are unchanged.
