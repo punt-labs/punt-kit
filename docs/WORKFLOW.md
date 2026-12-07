@@ -165,18 +165,16 @@ or code it describes.
 
 1. **The PR review state machine.** `standards/pr-review.md`'s review
    markers, Qodo sessions and the outage fallback, findings and `answered`,
-   rulings, escalations, `merge_gate` (machine A), and the Bugbot run,
-   rerun, window, and ruling behavior (machine B). Models:
-   `standards/pr-review-model.tex` and
-   `standards/pr-review-model-bugbot.tex`; the check commands and cardinality
-   bounds are in each file's header.
+   rulings, escalations, and `merge_gate`. Model:
+   `standards/pr-review-model.tex`; the check commands and cardinality
+   bounds are in its header.
 2. **The `punt release run` phase sequence.** `src/punt_kit/release.py`, phases
    1 through 11, and `--resume-from`. It is a formal class because it is a
    sequential state machine with irreversible transitions (tag push, PyPI
    publish, sibling-repo PRs) and re-entry at any phase, so a wrong
    `--resume-from` precondition can re-run or skip an irreversible step.
    The first change in this class writes its model at
-   `standards/release-model.tex`, beside the other two.
+   `standards/release-model.tex`, beside the PR review model.
 
 ## Backlog ordering for punt-kit
 

@@ -2141,7 +2141,7 @@ the forms it does not see.
 ## DES-032: Local Review First; Qodo and Bugbot Once; Copilot on Request
 
 **Date:** 2026-10-26
-**Status:** SETTLED
+**Status:** SETTLED — Bugbot removed by DES-048
 **Topic:** Which reviewers gate a PR, and how many remote rounds it pays
 **Supersedes:** DES-005 point 2 ("blocking CI and Copilot review") and its
 "skip Copilot review for small changes" rejection
@@ -2194,7 +2194,7 @@ bot findings. Figures: `punt-labs/.docs/review-strategy/SUMMARY.md`.
 ## DES-033: The Review State Machine Is Model-Checked, as Two Machines
 
 **Date:** 2026-10-27
-**Status:** SETTLED
+**Status:** SETTLED — machine B and the split removed by DES-048
 **Topic:** How `pr-review.md`'s review terms, `poll_tick`, and `merge_gate`
 are kept correct
 
@@ -2791,3 +2791,28 @@ approval, a status stuck pending) would hold the release for the full two hours
 before failing, and the operator would learn nothing from the failure. The
 45-minute limit covers a test matrix that gates a required job and surfaces a
 stuck check long before the overall deadline.
+
+## DES-049: Qodo Is the Only Remote Reviewer
+
+**Date:** 2026-12-07
+**Status:** SETTLED
+**Supersedes:** the Bugbot half of DES-032 point 2 and DES-033's machine B
+
+**Decision.** Qodo is the only remote PR reviewer (operator ruling
+2026-12-07). `merge_gate` in `standards/pr-review.md` has no Bugbot terms:
+`pending(pr)` waits on Qodo (and a requested Copilot review) for the current
+round, and round 2 is one `/agentic_review` comment. `bugbot_in`, `rerun(N)`,
+`bugbot_open`, `bugbot_stuck`, and the stuck-run proceed and wait rulings are
+gone from the standard, from `workflow.md`, and from the formal model.
+`standards/pr-review-model.tex` is one machine: with no Bugbot side there is
+no second machine to split off, and its deadlock-freedom argument no longer
+needs machine B's lemma. ProB visits every state with no counterexample at
+COMMIT 3 / FINDING 1 (660,063 states) and COMMIT 2 / FINDING 2 (243,246
+states), each under 2 GB. `punt repo init` no longer lists a Bugbot setup
+step.
+
+**Alternatives.** *Keep Bugbot as an optional reviewer.* Every optional
+reviewer adds terms to `pending` and `merge_gate` that each repo must read
+the same way; no repo uses Bugbot, so the terms would gate nothing.
+*Keep machine B in the tree unreferenced.* A model nobody checks drifts from
+the prose it claims to describe.
