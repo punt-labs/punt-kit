@@ -175,11 +175,10 @@ The `punt@punt-labs` plugin adds these commands to Claude Code. The plugin does 
 It then lists the steps that need GitHub or dashboard access:
 
 - **Branch protection** — the ruleset on `main`.
-- **Review bots** ([PR and Review](standards/pr-review.md)):
+- **Review bot** ([PR and Review](standards/pr-review.md)):
   - copy the packaged `pr_agent.toml` template, at the path init prints, to `.pr_agent.toml`;
   - fill in its placeholders and merge it to `main`;
   - set Qodo's "Review every push" to Disable;
-  - set Bugbot to review each PR once;
   - leave Copilot on request only, with no `copilot_code_review` ruleset rule.
 - **Repository settings** — Dependabot, secret scanning, and automatic deletion of merged branches.
 
@@ -225,7 +224,7 @@ One document per topic. Each project's `CLAUDE.md` links to the ones it follows.
 | [CLI](standards/cli.md) | typer, `punt-` PyPI prefix, entry point naming, global flags |
 | [Shell](standards/shell.md) | POSIX install scripts, bash dev scripts, shellcheck |
 | [CLI-Only Install](standards/install-cli-only.md) | `install.sh --no-plugin` / `<TOOL>_NO_PLUGIN=1`: install the CLI, skip the Claude Code plugin, identically across tools |
-| [GitHub](standards/github.md) | Branch protection, PR workflow, review bots (Qodo, Bugbot), Dependabot |
+| [GitHub](standards/github.md) | Branch protection, PR workflow, review bot (Qodo), Dependabot |
 | [CI](standards/ci.md) | PR, Nightly and release budgets, supported platforms and install channels, and required gates |
 | [Testing](standards/testing.md) | When test suites run, what they prove, and how language rules implement the gates |
 | [Workflow](standards/workflow.md) | The three-loop development structure (backlog / PR / mission), doorway conditions, gates, invariants |

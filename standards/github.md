@@ -1,6 +1,6 @@
 # GitHub Standards
 
-**Updated:** 2026-11-29
+**Updated:** 2026-12-07
 
 Rules for repository configuration, CI/CD, branch protection, and code review across all Punt Labs projects.
 
@@ -15,7 +15,7 @@ Every repository must protect `main` with a ruleset (preferred) or branch protec
 | Setting | Value | Why |
 |---------|-------|-----|
 | Require pull request | Yes | No direct pushes to main. Creates an audit trail. |
-| Required approvals | 0 | Qodo, Bugbot, and Copilot review as advisory (COMMENT, not APPROVE). Revisit when a project has 3+ developers. |
+| Required approvals | 0 | Qodo and Copilot review as advisory (COMMENT, not APPROVE). Revisit when a project has 3+ developers. |
 | Require conversation resolution | Yes | Unresolved review comments block merge. |
 | Require status checks to pass | Yes | CI must pass before merge. |
 | Prevent force push | Yes | Protects commit history. |
@@ -125,14 +125,12 @@ Add project-specific overrides in `.markdownlint-cli2.jsonc` when certain direct
 
 ## 3. Code Review
 
-### PR review bots: Qodo and Bugbot
+### PR review bot: Qodo
 
-Qodo and Bugbot are the default remote reviewers. Their sequencing, round cap, and merge conditions are owned by the [PR and Review standard](pr-review.md); this section covers only the repository configuration they need.
+Qodo is the only default remote reviewer. Its sequencing, round cap, and merge conditions are owned by the [PR and Review standard](pr-review.md); this section covers only the repository configuration it needs.
 
 - **Qodo** reads `.pr_agent.toml` from the default branch. Start from the punt-kit template (`src/punt_kit/templates/pr_agent.toml`), fill its `{{PLACEHOLDER}}` values, and merge it to `main` before the first PR that should use it. In the Qodo portal, set "Review every push" to Disable (the portal default is Enable); the config reviews once, on open.
-- **Bugbot** is configured in the Cursor dashboard to review each PR once, on open.
-
-Both leave COMMENT reviews (not APPROVE), so they do not count toward approval requirements. With required approvals set to 0, they serve as an advisory quality check alongside CI; Qodo's High findings post as threads that block merge through the conversation-resolution rule in section 1. When a project grows to 3+ developers, revisit the approval requirement — set it to 1 and require human approval.
+Qodo leaves COMMENT reviews (not APPROVE), so they do not count toward approval requirements. With required approvals set to 0, they serve as an advisory quality check alongside CI; Qodo's High findings post as threads that block merge through the conversation-resolution rule in section 1. When a project grows to 3+ developers, revisit the approval requirement — set it to 1 and require human approval.
 
 ### GitHub Copilot Code Review
 
@@ -219,7 +217,7 @@ Use this checklist when creating a new repo:
 3. Add `.markdownlint.jsonc` and `.markdownlint-cli2.jsonc` (org standard, section 2)
 4. Add CI workflow(s) per project type, including `docs.yml` (section 2)
 5. Configure branch protection ruleset with required status checks (sections 1, 4)
-6. Add `.pr_agent.toml` from the template and configure Qodo and Bugbot (section 3); do not enable Copilot code review
+6. Add `.pr_agent.toml` from the template and configure Qodo (section 3); do not enable Copilot code review
 7. Enable Dependabot and secret scanning (section 5)
 8. Enable auto-delete head branches. Leave GitHub auto-merge disabled — the leader merges human-authored PRs explicitly on `merge_gate` ([pr-review.md](pr-review.md), section 5) — unless the repo runs an automated propagation workflow that needs it (see the auto-merge row above), in which case keep it enabled for that path
 9. Verify with a test PR that CI runs and protection works

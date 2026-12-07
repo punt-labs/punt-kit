@@ -25,7 +25,7 @@ Each standard lives in its own document under `standards/`.
 | [Logging](standards/logging.md) | Language-neutral diagnostic policy: private files, multi-process-safe rotation, redaction; [Python rules](lang-rules/python/python-logging.md), [Go rules](lang-rules/go/go-logging.md), [Pharo rules](lang-rules/pharo/pharo-logging.md) |
 | [Telemetry](standards/telemetry.md) | Language-neutral OTel policy: privacy-safe schemas, local SQLite, retention, opt-in export; [Python rules](lang-rules/python/python-logging.md), [Go rules](lang-rules/go/go-logging.md), [Pharo rules](lang-rules/pharo/pharo-logging.md) |
 | [Naming](standards/naming.md) | Repo names, PyPI names, CLI names, slash commands, versioning (semver) |
-| [GitHub](standards/github.md) | Branch protection, CI/CD workflows, review bots (Qodo, Bugbot), required status checks, repo settings |
+| [GitHub](standards/github.md) | Branch protection, CI/CD workflows, review bot (Qodo), required status checks, repo settings |
 | [CI](standards/ci.md) | PR, Nightly and release budgets, supported-platform and install-channel evidence, and fail-closed gates |
 | [Workflow](standards/workflow.md) | Issue tracking, workflow tiers, branch discipline, commits, quality gates, code review, session close protocol, design decision logs, cross-project integration |
 | [Testing](standards/testing.md) | Trigger-based test tiers, independently selectable test kinds, coverage, isolation, and candidate and published-artifact checks |
@@ -132,7 +132,7 @@ Use this checklist to audit a project for compliance:
 - [ ] **Branch protection on main** — require PR with 1 approval, require status checks, prevent force push ([github](standards/github.md))
 - [ ] **CI workflow exists** — lint, test, or docs validation per project type ([github](standards/github.md))
 - [ ] **Required status checks configured** — CI must pass before merge ([github](standards/github.md))
-- [ ] **Review bots configured** — `.pr_agent.toml` from the template on the default branch, Qodo portal "Review every push" set to Disable, Bugbot set to review each PR once in the Cursor dashboard, no `copilot_code_review` ruleset rule ([github](standards/github.md))
+- [ ] **Review bot configured** — `.pr_agent.toml` from the template on the default branch, Qodo portal "Review every push" set to Disable, no `copilot_code_review` ruleset rule ([github](standards/github.md))
 - [ ] **Dependabot and secret scanning enabled** — security baseline ([github](standards/github.md))
 - [ ] **Auto-delete head branches enabled** — clean up after merge ([github](standards/github.md))
 - [ ] **Cross-project integrations are optional and one-way** — no circular dependencies ([workflow](standards/workflow.md))

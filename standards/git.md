@@ -1,6 +1,6 @@
 # Git Standard
 
-**Introduced:** 2026-07-27 · **Updated:** 2026-11-26
+**Introduced:** 2026-07-27 · **Updated:** 2026-12-07
 
 The mechanical git operations between starting work and pushing it: which
 branch a commit lands on, how a branch's history is protected once it is
@@ -67,7 +67,7 @@ nothing else guards it.
 
 **Never `git rebase` or `git push --force` (or `--force-with-lease`) on a
 branch with an open PR.** A force-push rewrites commit SHAs. Reviewers —
-Copilot, Bugbot, and any human — anchor their in-flight comments to SHAs;
+Qodo, Copilot, and any human — anchor their in-flight comments to SHAs;
 rewriting the SHAs orphans every one of those comments, and the review round
 restarts from nothing.
 

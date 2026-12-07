@@ -1,12 +1,12 @@
 # PR and Review Standard
 
-**Updated:** 2026-10-27
+**Updated:** 2026-12-07
 
 ## Philosophy
 
 A pull request is not a review mechanism — it is a merge gate. All review
 happens before the PR, locally, and code review is agent-owned end to end:
-the local review agents before the PR, and remote review (Qodo, Bugbot) as
+the local review agents before the PR, and remote review (Qodo) as
 an automated second opinion on already-clean code, bounded to at most two
 rounds. There is no human
 code-review gate — the operator may read the diff in the IDE, but that
@@ -193,7 +193,7 @@ through the Qodo CLI (`mark-implemented` or `dismiss`, with its
 `local_review_id`); an unclosed finding returns as `still_open` in every
 later run.
 
-### Remote review: Qodo and Bugbot, at most two rounds
+### Remote review: Qodo, at most two rounds
 
 Remote review is automated-only — there is no human reviewer in this phase,
 and none earlier: code review is agent-owned throughout (see Philosophy).
@@ -201,21 +201,17 @@ Because local review already ran to clean, remote findings should be few.
 The remote budget is fixed: at most two rounds, and the second only after a
 High was fixed.
 
-**Qodo** is the primary remote reviewer, configured by `.pr_agent.toml` (from
+**Qodo** is the only remote reviewer, configured by `.pr_agent.toml` (from
 the punt-kit `pr_agent.toml` template). It reviews once, when the PR opens,
 and never on push. High findings post inline as threads; the
 `required_review_thread_resolution` ruleset rule makes each one block the
 merge. Medium findings appear in the summary. Lows are dropped by
 `comments_routing`.
 
-**Bugbot** reviews each PR once, on its own, when the PR opens (Cursor
-dashboard setting: once per PR). Round 1 needs no `bugbot run` comment, and a
-push draws no Bugbot review. Its findings are handled whenever they arrive.
-
-**Round 2** — one `/agentic_review` comment plus one `bugbot run` comment —
-happens only when round 1's fixes included a High, and it is the last round. A
-new High in round 2 goes to the operator; it is never fixed or dismissed on
-the leader's own authority.
+**Round 2** — one `/agentic_review` comment — happens only when round 1's
+fixes included a High, and it is the last round. A new High in round 2 goes
+to the operator; it is never fixed or dismissed on the leader's own
+authority.
 
 **Copilot is not a default reviewer.** Repo rulesets carry no
 `copilot_code_review` rule (as of 2026-10-26), so Copilot reviews only when
@@ -228,19 +224,13 @@ The model holds only when these settings are in place:
   opened before it merged runs on the portal defaults.
 - "Review every push" is Disabled in the Qodo portal (the portal default is
   Enabled).
-- Bugbot is set to review each PR once, at open, in the Cursor dashboard.
 - The ruleset has no `copilot_code_review` rule.
-
-If a push still starts a Bugbot run, its findings are findings like any
-other.
 
 #### Terms
 
 All terms are read from GitHub; Qodo's login is `qodo-code-review[bot]`.
 The review markers, Qodo sessions, findings, rulings, and `merge_gate` are
-model-checked in [pr-review-model.tex](pr-review-model.tex); Bugbot runs,
-`rerun(N)`, and the run rulings in
-[pr-review-model-bugbot.tex](pr-review-model-bugbot.tex).
+model-checked in [pr-review-model.tex](pr-review-model.tex).
 
 ```text
 round(pr)    = 1 + the number of "/agentic_review" comments the leader has
@@ -255,32 +245,11 @@ qodo_in(N)   = `qodo read pr-review-session findings --pr-url <url>` reports
                A session that started before trigger(N) — a round-1 session
                for N = 2 — never completes round N, and a clean review
                counts like any other.
-bugbot_in(N) = a "Cursor Bugbot" check run on head(N) or a later branch
-               commit, started at or after trigger(N) — the PR open for
-               N = 1 (Bugbot's automatic run), round 2's "bugbot run" comment
-               for N = 2 — and completed with a conclusion showing the
-               review finished (success or neutral). A run that failed,
-               timed out, or was cancelled reviewed nothing, so it does not
-               count; a later push does not undo a completed run. A clean
-               run posts no review, so read the check run. Or: 30 minutes
-               have passed since trigger(N) (or since rerun(N), if later),
-               bugbot_open is false, and, if a run for round N failed,
-               rerun(N) was posted — the timeout covers an outage, never a
-               live run and never a skipped re-run.
-rerun(N)     = a "bugbot run" comment the leader posted because a round-N
-               run ended without a finished review, plus a ledger comment
-               `rerun(N): <failed check-run id>` posted in the same tick.
-               The ledger line is what records the round: the comment text
-               is the same for every round. One "bugbot run" comment may
-               serve several rounds, one ledger line each. Round 2's
-               trigger comment and a stuck-run nudge use the same text,
-               have no ledger line, and are neither: a round has at most
-               one rerun.
 copilot_in   = no Copilot review was requested on the PR, or one was and
                (a review by copilot-pull-request-reviewer exists or 30
                minutes have passed since the request)
-pending(pr)  = (not skipped(pr) and (not qodo_in(round(pr))
-               or not bugbot_in(round(pr)))) or not copilot_in
+pending(pr)  = (not skipped(pr) and not qodo_in(round(pr)))
+               or not copilot_in
                # a requested Copilot review counts on a skipped
                # (bot-authored) PR too
 finding      = any unresolved review thread, from any author, any Medium
@@ -294,7 +263,7 @@ answered(f)  = one path per source, never both:
                  mark-implemented` (the explanation names the fix sha) or
                  `dismiss` plus the reason and file:line. A ledger line
                  does not close it, except a reopened one (below).
-               - any other finding — Bugbot, a security automation, Copilot,
+               - any other finding — a security automation, Copilot,
                  a human, the local outage fallback: fixed by a commit on
                  the PR head, or a ledger comment gives the reason and
                  file:line.
@@ -323,8 +292,7 @@ new High     = a High raised by a round-2 review (one that started at or
                normal fix path
 escalation   = the leader's "escalated:" comment on one new round-2 High,
                on a fix-ruled finding whose fix was blocked in
-               local_review, on a blocked local_review, or on a stuck
-               Bugbot run; closed by a later
+               local_review, or on a blocked local_review; closed by a later
                ledger entry recording the operator's ruling. The entry
                closes the escalation, not the finding (see answered(f))
 skipped(pr)  = the PR author is a bot ([github_app] ignore_bot_pr in
@@ -348,13 +316,6 @@ delta range  = the PR's own commits in the head's history that no
                delta_base empty, `git log <head> --not <base branch>`, the
                merge-base(base branch, head)..head diff. Excluding the base
                branch keeps commits merged in from it out of every range
-bugbot_open  = a Cursor Bugbot check run on any commit of the PR, not only
-               the head, whose status is not completed (queued or in
-               progress), whatever its age, and that has no recorded
-               "proceed" ruling; only the run ending or a "proceed" ruling
-               clears it, and a "wait" ruling does not
-bugbot_stuck = a Bugbot run queued or in progress for more than 60 minutes,
-               with no recorded "proceed" ruling
 ```
 
 "Ledger comment" is a PR comment that records one finding, its reason, and
@@ -380,34 +341,6 @@ function poll_tick(pr):
             error, re-run once, then report to the operator and stop;
             its findings have no Qodo id, so they take the ledger path
                                                    # outage fallback
-    if a Bugbot run of any round M <= N completed without a finished
-            review (failure, timeout, or cancelled — a fix push cancels an
-            in-progress run) and no rerun(M) was posted:
-        comment "bugbot run"; and, for each such M, a ledger comment
-            "rerun(M): <failed check-run id>"
-                                           # together rerun(M) for every such
-                                           #   M: once per round, even after
-                                           #   the 30-minute fallback
-                                           #   elapsed, and for round 1 even
-                                           #   after round 2 opened; it
-                                           #   restarts the window; if the
-                                           #   re-run fails too or none
-                                           #   starts, the fallback in
-                                           #   bugbot_in applies
-    if a bugbot_stuck run has no "bugbot run" comment since it got stuck:
-        comment "bugbot run"               # once; the leader cancels nothing
-    if a run is still bugbot_stuck 30 minutes after that comment and no
-            escalation has been posted for this run:
-        post an escalation comment         # once, ever, per run; the operator
-                                           #   rules: "proceed" — the run is
-                                           #   abandoned, the ledger entry
-                                           #   names its check-run id, and
-                                           #   bugbot_open ignores it; "wait" —
-                                           #   the escalation closes and
-                                           #   bugbot_open stays true until
-                                           #   the run ends or the operator
-                                           #   later rules "proceed" on it,
-                                           #   which needs no new escalation
     for each finding not answered(f) and not under an open escalation
             nor in a diff whose block escalation is open:
         if N == 2 and f is a new High with no ruling:
@@ -445,8 +378,7 @@ function poll_tick(pr):
         resolves, not the agent
     if not skipped(pr) and not pending(pr) and N == 1
             and a High was fixed since trigger(1):
-        comment "/agentic_review"; comment "bugbot run"   # opens round 2,
-                                                          #   the last
+        comment "/agentic_review"          # opens round 2, the last
     if not pending(pr) and no delta review is running
             and the PR head is neither reviewed_head nor delta_head:
         run code_reviewer locally on the delta range; its findings are
@@ -471,7 +403,7 @@ function poll_tick(pr):
                                                #   gate is incomplete
                                                # see "The verification gate"
                                                #   below
-    if not pending(pr) and not bugbot_open and no finding is unanswered:
+    if not pending(pr) and no finding is unanswered:
         cadence = 15m
     else: cadence = 3m
     if the poll's interval is not cadence:
@@ -483,13 +415,6 @@ function poll_tick(pr):
 function merge_gate(state) -> bool:
     return CI green on the latest commit
        and not pending(pr)                 # no requested review outstanding
-       and not bugbot_open                 # any queued or in-progress run on
-                                           #   any commit, unless ruled
-                                           #   "proceed": its findings land
-                                           #   before the merge, until it
-                                           #   ends
-       and every round with a failed Bugbot run has its rerun(N)
-                                           # any round, not only round(pr)
        and reviewed_head is the PR head    # bot-authored PRs included
        and every finding is answered
        and zero unresolved review threads
