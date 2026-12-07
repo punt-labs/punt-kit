@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 from punt_kit.phases.shared.check_window import RequiredCheckWindow
 from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.repo_slug import RepoSlug
+from punt_kit.phases.shared.skipped_gate import SkippedGate
 from punt_kit.phases.shared.timeouts import CI_WATCH
 
 if TYPE_CHECKING:
@@ -35,16 +36,6 @@ _FAILURE_CONCLUSIONS = frozenset(
 
 # A completed check that did not run; a failure only beside a broken check.
 _SKIPPED = frozenset({"skipped"})
-
-# Conclusions of a job that failed on its own. A job declared ``needs:`` on
-# one of these is skipped. An optional job awaiting approval or an erroring
-# optional status does not explain a skipped gate.
-_BROKEN = frozenset({"failure", "timed_out", "startup_failure"})
-
-# GitHub also skips a job whose ``needs:`` job was cancelled. A cancelled
-# check is broken unless a run of the same name completed without being
-# cancelled: the cancel-in-progress duplicate that a later run superseded.
-_CANCELLED = "cancelled"
 
 # Consecutive failures of one kind before the wait gives up.
 _MAX_STRIKES = 5
@@ -367,6 +358,8 @@ class RequiredChecksWaiter:
             f"                    isRequired(pullRequestNumber: {pr_number})"
             "                    conclusion"
             "                    status"
+            "                    startedAt"
+            "                    checkSuite { workflowRun { workflow { name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"
@@ -397,45 +390,23 @@ class RequiredChecksWaiter:
         A required job declared ``needs: [tests]`` is skipped, not run, when
         the tests fail, and GitHub reports it COMPLETED with conclusion
         SKIPPED. A skipped required check therefore fails only when another
-        check on the commit is broken: it concluded failure, timed_out, or
-        startup_failure, or it was cancelled and no check of the same name
-        completed without being cancelled. Beside any other conclusion the
-        gate was skipped by design and passes. An ungoverned wait never
-        reaches that rule: every check is relevant, so a broken one has
-        already failed the wait.
+        check on the commit is broken (see ``SkippedGate``). Beside any
+        other conclusion the gate was skipped by design and passes. An
+        ungoverned wait never reaches that rule: every check is relevant, so
+        a broken one has already failed the wait.
         """
         prefix = "Required " if governed else ""
         failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
         skipped = self._names_with(relevant, _SKIPPED)
-        broken = self._broken_names(checks)
+        broken = SkippedGate(checks).broken()
         if skipped and broken:
             self._ops.fail(
                 f"{prefix}CI checks were skipped on PR #{pr_number}: {skipped}; "
                 f"other checks failed: {broken}. A required job that needs a "
                 "failed job is skipped, which is not a pass."
             )
-
-    @staticmethod
-    def _broken_names(checks: list[dict[str, object]]) -> str:
-        """Join the names of checks that explain a skipped ``needs:`` gate."""
-        superseding = {
-            str(c.get("name", "?"))
-            for c in checks
-            if str(c.get("status", "")).upper() == "COMPLETED"
-            and str(c.get("conclusion", "")).lower() != _CANCELLED
-        }
-        broken = [
-            c
-            for c in checks
-            if str(c.get("conclusion", "")).lower() in _BROKEN
-            or (
-                str(c.get("conclusion", "")).lower() == _CANCELLED
-                and str(c.get("name", "?")) not in superseding
-            )
-        ]
-        return ", ".join(str(c.get("name", "?")) for c in broken)
 
     @staticmethod
     def _names_with(
@@ -498,6 +469,18 @@ class RequiredChecksWaiter:
         ]
 
     @staticmethod
+    def _workflow_of(node: dict[str, object]) -> str:
+        """Name the workflow a CheckRun belongs to, or "" when GitHub gives none."""
+        name: object = node.get("checkSuite")
+        for key in ("workflowRun", "workflow", "name"):
+            name = (
+                cast("dict[str, object]", name).get(key)
+                if isinstance(name, dict)
+                else None
+            )
+        return name if isinstance(name, str) else ""
+
+    @staticmethod
     def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
         """Fold CheckRun and StatusContext nodes into one uniform check shape."""
         checks: list[dict[str, object]] = []
@@ -511,6 +494,8 @@ class RequiredChecksWaiter:
                         "isRequired": node.get("isRequired"),
                         "conclusion": node.get("conclusion"),
                         "status": node.get("status"),
+                        "startedAt": node.get("startedAt"),
+                        "workflow": RequiredChecksWaiter._workflow_of(node),
                     }
                 )
             elif "context" in node:

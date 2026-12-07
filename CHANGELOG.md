@@ -55,8 +55,11 @@ All notable changes to this project will be documented in this file.
   commit concluded `failure`, `timed_out` or `startup_failure`; the message
   names both. GitHub also skips a job whose needed job was cancelled, so a
   `cancelled` check fails a skipped required gate too, unless a check of the
-  same name completed with a conclusion other than `cancelled` (a
-  cancel-in-progress duplicate that a later run superseded). A required check
+  same workflow and the same name concluded `success` and started after it
+  (a cancel-in-progress duplicate that a later run superseded). A same-name
+  check from another workflow, a `skipped` or `neutral` run, or a run that
+  started earlier does not supersede it. The waiter reads each check run's
+  workflow name and start time for this. A required check
   skipped beside only other conclusions (`success`, `action_required`,
   `error`, `neutral`, a superseded `cancelled`, or still running) passes as
   skipped by design. On a repository with no branch

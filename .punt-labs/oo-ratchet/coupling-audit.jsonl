@@ -48,3 +48,4 @@
 {"ts":"2026-12-07T10:16:16Z","commit":"fa76067","source":null,"files_scored":108,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-07T10:17:17Z","commit":"fa76067","source":null,"files_scored":108,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-07T10:24:51Z","commit":"fa76067","source":null,"files_scored":108,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-07T14:49:25Z","commit":"9285552","source":null,"files_scored":109,"files_improved":1,"files_regressed":1,"verdict":"fail","reason":null,"deltas":{"src/punt_kit/phases/shared/gh.py":{"efferent_coupling":[4.0,5.0]}},"backfilled":["src/punt_kit/phases/shared/skipped_gate.py"]}

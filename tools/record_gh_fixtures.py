@@ -746,6 +746,8 @@ class GhRecordingPlan:
             f"                    isRequired(pullRequestNumber: {pr_number})"
             "                    conclusion"
             "                    status"
+            "                    startedAt"
+            "                    checkSuite { workflowRun { workflow { name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"

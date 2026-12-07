@@ -5620,25 +5620,82 @@ def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_non_failure(
     _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
 
 
+_EARLY = "2026-12-07T10:00:00Z"
+_LATE = "2026-12-07T10:05:00Z"
+
+
+def _run_node(
+    name: str,
+    conclusion: str | None,
+    *,
+    workflow: str = "CI",
+    started: str = _EARLY,
+) -> dict[str, object]:
+    """A non-required CheckRun of ``workflow``; a None conclusion is still running."""
+    return {
+        "name": name,
+        "isRequired": False,
+        "conclusion": conclusion,
+        "status": "COMPLETED" if conclusion else "IN_PROGRESS",
+        "startedAt": started,
+        "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}},
+    }
+
+
+def _gate_beside_cancel(*others: dict[str, object]) -> list[dict[str, object]]:
+    """A cancelled CI ``test``, a skipped required ``check``, and ``others``."""
+    return [
+        _run_node("test", "CANCELLED"),
+        {
+            "name": "check",
+            "isRequired": True,
+            "conclusion": "SKIPPED",
+            "status": "COMPLETED",
+        },
+        *others,
+    ]
+
+
 def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_cancel(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A cancelled check superseded by a completed run of the same name is harmless.
+    """A cancelled check superseded by a later success in its workflow is harmless.
 
     A cancel-in-progress duplicate run leaves a cancelled ``test`` beside the
-    later run's ``test``, which completed with success. The cancelled run did
-    not skip the gate, so the skipped gate passes.
+    later run's ``test`` in the same workflow, which started after it and
+    succeeded. The cancelled run did not skip the gate, so the gate passes.
     """
-    nodes = _skipped_gate_nodes("CANCELLED")
-    nodes.append(
-        {
-            "name": "test",
-            "isRequired": False,
-            "conclusion": "SUCCESS",
-            "status": "COMPLETED",
-        }
+    _run_waiter_once(
+        monkeypatch, _gate_beside_cancel(_run_node("test", "SUCCESS", started=_LATE))
     )
-    _run_waiter_once(monkeypatch, nodes)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param(
+            _run_node("test", "SUCCESS", workflow="Docs", started=_LATE),
+            id="other-workflow-success",
+        ),
+        pytest.param(_run_node("test", "SKIPPED", started=_LATE), id="skipped"),
+        pytest.param(_run_node("test", "NEUTRAL", started=_LATE), id="neutral"),
+        pytest.param(
+            _run_node("test", "SUCCESS", started="2026-12-07T09:55:00Z"),
+            id="earlier-success",
+        ),
+    ],
+)
+def test_wait_for_required_checks_a_cancel_not_superseded_skips_the_gate(
+    monkeypatch: pytest.MonkeyPatch, other: dict[str, object]
+) -> None:
+    """Only a later success of the same workflow's same-name check excuses a cancel.
+
+    A same-name success from another workflow, a skipped or neutral run of the
+    same workflow, or a success that started before the cancelled run did not
+    supersede it, so the cancelled ``test`` explains the skipped gate.
+    """
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, _gate_beside_cancel(other))
 
 
 def test_wait_for_required_checks_fails_a_gate_beside_two_cancelled_runs(
