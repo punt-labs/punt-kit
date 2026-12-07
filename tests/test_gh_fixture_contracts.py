@@ -183,7 +183,7 @@ def test_governance_reads_required_checks_from_a_ruleset(tmp_path: Path) -> None
     governance = _governance(GithubRepo(tmp_path, ops=ops))
 
     assert governance.governed is True
-    assert governance.missing_from(["lint"]) == "docs, test"
+    assert governance.missing_from(["lint"]) == "docs, ratchet, test"
 
 
 def test_governance_requires_nothing_on_an_ungoverned_repo(tmp_path: Path) -> None:
