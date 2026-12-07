@@ -5541,6 +5541,38 @@ def test_wait_for_required_checks_reads_the_governance_of_the_pr_base(
     ]
 
 
+def test_wait_for_required_checks_encodes_the_base_branch_in_rest_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A base branch name is percent-encoded in the governance REST paths.
+
+    ``#`` in ``release/v1#2`` would end the path and turn the rest into a URL
+    fragment, so GitHub would answer for the branch ``release/v1``. The
+    slash stays, as GitHub's branch endpoints accept it unencoded.
+    """
+    probed: list[str] = []
+    lint = _check_node("lint", required=False, done=True)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if cmd[1] == "api" and cmd[2] != "graphql":
+            probed.append(cmd[2])
+            if _is_protection_call(cmd):
+                return _protection_response(protected=False)
+            return _ruleset_response(governed=False)
+        body = _graphql_checks_response([lint], base_ref="release/v1#2")
+        return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _never_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+    assert probed == [
+        "repos/punt-labs/punt-kit/branches/release/v1%232/protection",
+        "repos/punt-labs/punt-kit/rules/branches/release/v1%232",
+    ]
+
+
 def _run_waiter_once(
     monkeypatch: pytest.MonkeyPatch,
     nodes: list[dict[str, object]],

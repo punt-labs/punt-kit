@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from typing import TYPE_CHECKING, Self, cast, final
+from urllib.parse import quote
 
 from punt_kit.phases.shared.branch_governance import BranchGovernance
 from punt_kit.phases.shared.errors import RemoteLookupError
@@ -90,9 +91,10 @@ class GithubRepo:
         isRequired-only wait behavior is preserved for anything we cannot
         confirm is genuinely unprotected.
         """
+        path = f"repos/{owner}/{repo_name}/branches/{self._ref(branch)}/protection"
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/branches/{branch}/protection"],
+                [gh, "api", path],
                 cwd=str(self._root),
                 check=False,
             )
@@ -122,9 +124,10 @@ class GithubRepo:
         protection" warning on a repo that turns out to be genuinely
         unprotected.
         """
+        path = f"repos/{owner}/{repo_name}/rules/branches/{self._ref(branch)}"
         try:
             result = self._ops.run(
-                [gh, "api", f"repos/{owner}/{repo_name}/rules/branches/{branch}"],
+                [gh, "api", path],
                 cwd=str(self._root),
                 check=False,
             )
@@ -136,6 +139,15 @@ class GithubRepo:
         if not isinstance(rules, list):
             return BranchGovernance(governed=False)
         return BranchGovernance.from_rules(cast("list[object]", rules))
+
+    @staticmethod
+    def _ref(branch: str) -> str:
+        """Percent-encode ``branch`` for a REST path, keeping its slashes.
+
+        An unencoded ``#``, ``?`` or ``%`` would end the path or change it, so
+        GitHub would answer for another branch.
+        """
+        return quote(branch, safe="/")
 
     @staticmethod
     def _decoded(body: str) -> object:
