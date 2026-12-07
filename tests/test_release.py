@@ -5696,8 +5696,12 @@ def test_wait_for_required_checks_ungoverned_failure_fails_before_the_skip_rule(
         _wait_for_required_checks("gh", "/tmp", 42)
 
 
-def _graphql_null_page_info_response() -> dict[str, object]:
-    """A rollup whose ``contexts.pageInfo`` is null, a shape GitHub never sends."""
+def _graphql_null_page_info_response(page_info: object = None) -> dict[str, object]:
+    """A rollup whose ``contexts.pageInfo`` is ``page_info``, by default null.
+
+    GitHub sends neither null, nor a list, nor a ``hasNextPage`` that is not
+    a boolean.
+    """
     response = _graphql_checks_response([_check_node("lint", required=True, done=True)])
     data = cast("dict[str, object]", response["data"])
     repository = cast("dict[str, object]", data["repository"])
@@ -5707,14 +5711,28 @@ def _graphql_null_page_info_response() -> dict[str, object]:
     commit = cast("dict[str, object]", nodes[0]["commit"])
     rollup = cast("dict[str, object]", commit["statusCheckRollup"])
     contexts = cast("dict[str, object]", rollup["contexts"])
-    contexts["pageInfo"] = None
+    contexts["pageInfo"] = page_info
     return response
 
 
+@pytest.mark.parametrize(
+    "page_info",
+    [
+        pytest.param(None, id="null"),
+        pytest.param([], id="empty-list"),
+        pytest.param({}, id="no-has-next-page"),
+        pytest.param({"hasNextPage": "false"}, id="string-has-next-page"),
+        pytest.param({"hasNextPage": None}, id="null-has-next-page"),
+    ],
+)
 def test_wait_for_required_checks_null_page_info_strikes_out(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, page_info: object
 ) -> None:
-    """A null ``pageInfo`` on every poll ends the wait after five strikes.
+    """A malformed ``pageInfo`` on every poll ends the wait after five strikes.
+
+    ``pageInfo`` must be an object whose ``hasNextPage`` is a boolean; null,
+    a list, or a missing or non-boolean ``hasNextPage`` is no evidence about
+    a second page, so the poll counts as a malformed response.
 
     The response parses as far as the rollup, so it must not reset the
     structural-failure count before ``pageInfo`` is checked; otherwise the
@@ -5729,7 +5747,7 @@ def test_wait_for_required_checks_null_page_info_strikes_out(
         if _is_ruleset_call(cmd):
             return _ruleset_response(governed=False)
         polls += 1
-        body = _graphql_null_page_info_response()
+        body = _graphql_null_page_info_response(page_info)
         return _as_mock(CompletedProcessSpec(stdout=json.dumps(body)))
 
     def _noop_sleep(_seconds: float) -> None:

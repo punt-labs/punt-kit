@@ -456,20 +456,30 @@ class RequiredChecksWaiter:
         The query reads the first 100 contexts. A required check on a later
         page would be invisible, so a commit with more contexts fails rather
         than being judged on part of its checks. A response without
-        ``pageInfo`` carries no evidence of a second page.
+        ``pageInfo`` carries no evidence of a second page. A ``pageInfo``
+        that is present must be an object whose ``hasNextPage`` is a boolean.
 
         Raises:
             KeyError: The rollup lacks ``contexts`` or its ``nodes``.
-            TypeError: ``contexts`` or ``pageInfo`` is not an object.
+            TypeError: ``contexts`` is not an object, or ``pageInfo`` is not
+                an object with a boolean ``hasNextPage``.
             ReleaseError: The contexts have a next page.
         """
         contexts = cast("dict[str, object]", rollup["contexts"])
         nodes = cast("list[dict[str, object]]", contexts["nodes"])
         # ``contexts["nodes"]`` succeeded, so ``contexts`` is an object. A
-        # malformed ``pageInfo`` raises TypeError from ``in`` or the
-        # subscript, which the caller counts as a structural strike.
-        page = cast("dict[str, object]", contexts.get("pageInfo", {}))
-        if "hasNextPage" in page and page["hasNextPage"] is True:
+        # malformed ``pageInfo`` raises TypeError, which the caller counts as
+        # a structural strike.
+        page = contexts.get("pageInfo", {"hasNextPage": False})
+        has_next = (
+            cast("dict[str, object]", page).get("hasNextPage")
+            if isinstance(page, dict)
+            else None
+        )
+        if not isinstance(has_next, bool):
+            msg = f"pageInfo is not an object with a boolean hasNextPage: {page!r}"
+            raise TypeError(msg)
+        if has_next:
             self._ops.fail(
                 f"More than 100 CI checks are attached to PR #{pr_number}; the "
                 "required-checks waiter reads only the first 100 and cannot "

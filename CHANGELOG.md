@@ -73,8 +73,9 @@ All notable changes to this project will be documented in this file.
 - `punt release run` reads at most 100 checks per pull request (PL-1910). A
   pull request with more than 100 checks attached now fails, saying the wait
   reads only the first 100, instead of passing on a first page that may not
-  hold the required check. A response whose `pageInfo` is `null` counts as a
-  malformed response: five in a row fail the release instead of polling to
+  hold the required check. A response whose `pageInfo` is not an object with a
+  boolean `hasNextPage` (`null`, a list, a missing or non-boolean
+  `hasNextPage`) counts as a malformed response: five in a row fail the release instead of polling to
   the 2-hour CI watch.
 
 - `make lint` passes with shellcheck 0.12. `scripts/release-plugin.sh` and
