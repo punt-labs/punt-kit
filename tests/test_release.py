@@ -5111,6 +5111,83 @@ def test_wait_for_required_checks_grace_never_outlives_the_appearance_cap(
     assert now["t"] - first_poll[0] <= timeouts.REQUIRED_CHECK_APPEAR + 60
 
 
+def _run_waiter_once(
+    monkeypatch: pytest.MonkeyPatch, nodes: list[dict[str, object]]
+) -> None:
+    """Run the governed waiter against one fixed set of check nodes."""
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if _is_protection_call(cmd):
+            return _protection_response(protected=True)
+        if _is_ruleset_call(cmd):
+            return _ruleset_response(governed=False)
+        result = MagicMock()
+        result.returncode = 0
+        result.stdout = json.dumps(_graphql_checks_response(nodes))
+        result.stderr = ""
+        return result
+
+    def _noop_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_run", fake_run)
+    monkeypatch.setattr(release, "_get_github_repo", _fake_get_github_repo)
+    monkeypatch.setattr("time.sleep", _noop_sleep)
+    monkeypatch.setattr("time.time", _make_fake_clock())
+    _wait_for_required_checks("gh", "/tmp", 42)
+
+
+def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required ``needs:`` gate skipped because its dependency failed fails.
+
+    GitHub reports the gate COMPLETED with conclusion SKIPPED and isRequired
+    true; that is not a pass when another check on the commit failed.
+    """
+    nodes: list[dict[str, object]] = [
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": "FAILURE",
+            "status": "COMPLETED",
+        },
+        {
+            "name": "check",
+            "isRequired": True,
+            "conclusion": "SKIPPED",
+            "status": "COMPLETED",
+        },
+    ]
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A required check skipped with no failure elsewhere still passes.
+
+    Repositories skip jobs on purpose (a path filter, an ``if:`` on the
+    event); with every other check green the skip is not a failure signal.
+    """
+    nodes: list[dict[str, object]] = [
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": "SUCCESS",
+            "status": "COMPLETED",
+        },
+        {
+            "name": "check",
+            "isRequired": True,
+            "conclusion": "SKIPPED",
+            "status": "COMPLETED",
+        },
+    ]
+    _run_waiter_once(monkeypatch, nodes)
+
+
 def test_wait_for_required_checks_stops_promptly_when_interrupted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

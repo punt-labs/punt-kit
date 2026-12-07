@@ -804,10 +804,10 @@
   },
   "src/punt_kit/phases/shared/gh.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.38,
-    "max_complexity": 26.0,
-    "avg_complexity": 5.88,
-    "module_size": 281.0,
+    "avg_params": 2.5,
+    "max_complexity": 22.0,
+    "avg_complexity": 5.2,
+    "module_size": 304.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

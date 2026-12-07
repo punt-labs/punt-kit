@@ -32,6 +32,9 @@ _FAILURE_CONCLUSIONS = frozenset(
     }
 )
 
+# A completed check that did not run; a failure only beside a failed check.
+_SKIPPED = frozenset({"skipped"})
+
 # Consecutive failures of one kind before the wait gives up.
 _MAX_STRIKES = 5
 
@@ -247,14 +250,7 @@ class RequiredChecksWaiter:
                 time.sleep(5)
                 continue
 
-            failed = [
-                c
-                for c in relevant
-                if str(c.get("conclusion", "")).lower() in _FAILURE_CONCLUSIONS
-            ]
-            if failed:
-                names = ", ".join(str(c.get("name", "?")) for c in failed)
-                self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {names}")
+            self._fail_on_failures(checks, relevant, pr_number, governed=governed)
 
             pending = self._pending_names(relevant)
             if not pending:
@@ -341,6 +337,46 @@ class RequiredChecksWaiter:
             "    }"
             "  }"
             "}"
+        )
+
+    def _fail_on_failures(
+        self,
+        checks: list[dict[str, object]],
+        relevant: list[dict[str, object]],
+        pr_number: int,
+        *,
+        governed: bool,
+    ) -> None:
+        """Fail when a relevant check failed or a required gate was skipped by one.
+
+        A required job declared ``needs: [tests]`` is skipped, not run, when
+        the tests fail, and GitHub reports it COMPLETED with conclusion
+        SKIPPED. A skipped required check therefore fails only when another
+        check on the commit has a failure conclusion; a required check skipped
+        with every other check green was skipped by design and still passes.
+        """
+        prefix = "Required " if governed else ""
+        failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
+        if failed:
+            self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
+        skipped = self._names_with(relevant, _SKIPPED)
+        broken = self._names_with(checks, _FAILURE_CONCLUSIONS)
+        if governed and skipped and broken:
+            self._ops.fail(
+                f"Required CI checks were skipped on PR #{pr_number}: {skipped}; "
+                f"other checks failed: {broken}. A required job that needs a "
+                "failed job is skipped, which is not a pass."
+            )
+
+    @staticmethod
+    def _names_with(
+        checks: list[dict[str, object]], conclusions: frozenset[str]
+    ) -> str:
+        """Join the names of checks whose conclusion is in ``conclusions``."""
+        return ", ".join(
+            str(c.get("name", "?"))
+            for c in checks
+            if str(c.get("conclusion", "")).lower() in conclusions
         )
 
     @staticmethod
