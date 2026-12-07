@@ -5830,6 +5830,37 @@ def test_wait_for_required_checks_a_later_execution_supersedes_a_cancel(
     _run_waiter_once(monkeypatch, _gate_beside_cancel(later))
 
 
+def _app_run(conclusion: str, *, app_id: int, run_id: int) -> dict[str, object]:
+    """A non-required ``scan`` CheckRun of GitHub App ``app_id``, with no workflow."""
+    return {
+        "name": "scan",
+        "isRequired": False,
+        "conclusion": conclusion,
+        "status": "COMPLETED",
+        "databaseId": run_id,
+        "checkSuite": {"workflowRun": None, "app": {"databaseId": app_id}},
+    }
+
+
+def test_wait_for_required_checks_one_app_does_not_supersede_anothers_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A same-name success from another GitHub App does not excuse a cancel.
+
+    Neither app's ``scan`` runs in an Actions workflow, so the workflow id
+    cannot tell them apart; the app id does. App 1's cancelled ``scan`` was
+    not replaced by app 2's later success, so it explains the skipped
+    required status ``check``.
+    """
+    nodes: list[dict[str, object]] = [
+        _app_run("CANCELLED", app_id=1, run_id=_RUN),
+        _app_run("SUCCESS", app_id=2, run_id=_LATER_RUN),
+        {"context": "check", "isRequired": True, "state": "SKIPPED"},
+    ]
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*scan"):
+        _run_waiter_once(monkeypatch, nodes)
+
+
 def test_wait_for_required_checks_blames_a_skipped_status_on_any_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

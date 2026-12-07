@@ -28,10 +28,12 @@ All notable changes to this project will be documented in this file.
   fails the release; split the matrix or require a check that runs sooner.
 
   The 45-minute limit also bounds a listed required check that stays pending.
-  It counts from the first poll that saw the check pending, and the failure
-  names the checks still pending and the limit. A required check that
-  completes and is re-run (the same name back to queued or in progress)
-  starts its 45 minutes again.
+  It counts from the first poll that saw the check run pending, and the
+  failure names the checks still pending and the limit. Each check run has
+  its own limit, keyed by its run id (a status context, which has none, by
+  its name): a required check that completes and is re-run (the same name
+  back to queued or in progress), or that a new run of the same name
+  replaces, starts its 45 minutes again.
 
 - `punt release run` waits for a required check that branch protection or a
   ruleset names but that the pull request does not list yet (PL-1910). GitHub
@@ -64,11 +66,12 @@ All notable changes to this project will be documented in this file.
   the same workflow file, a later run, concluded `success` (a
   cancel-in-progress duplicate that a later run superseded). A same-name
   check from another workflow file, even one with the same `name:`, a
-  `skipped` or `neutral` run, or an earlier run does not supersede it; the
-  later run may belong to another execution of the file. The waiter reads
-  each check run's workflow file id, its workflow run id and its own run id
-  for this; a larger run id is a later run, so a run cancelled before it
-  started is ordered too. While a run of the same job as a cancelled check has not
+  same-name check from another GitHub App (for runs outside Actions, such as
+  CodeQL's), a `skipped` or `neutral` run, or an earlier run does not
+  supersede it; the later run may belong to another execution of the file.
+  The waiter reads each check run's workflow file id, its workflow run id,
+  its app id and its own run id for this; a larger run id is a later run, so
+  a run cancelled before it started is ordered too. While a run of the same job as a cancelled check has not
   completed (a re-run), the release keeps
   waiting instead of failing, then judges the gate by that run; the re-run
   counts as a pending check, so it fails after 45 minutes. A required check

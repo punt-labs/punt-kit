@@ -373,8 +373,8 @@ class RequiredChecksWaiter:
             "                    conclusion"
             "                    status"
             "                    databaseId"
-            "                    checkSuite { workflowRun { databaseId"
-            " workflow { databaseId name } } }"
+            "                    checkSuite { app { databaseId } workflowRun {"
+            " databaseId workflow { databaseId name } } }"
             "                  }"
             "                  ... on StatusContext {"
             "                    context"
@@ -510,6 +510,23 @@ class RequiredChecksWaiter:
         ]
 
     @staticmethod
+    def _producer_of(node: dict[str, object]) -> str:
+        """Identify what produced a CheckRun: its workflow file, else its app.
+
+        A run of an Actions workflow is keyed by the workflow file's id. A
+        GitHub App's run (CodeQL, for one) has no workflow and is keyed by
+        the app's id, so two apps' same-name checks are not one job. A run
+        with neither gets "".
+        """
+        workflow = RequiredChecksWaiter._suite_id(
+            node, "workflowRun", "workflow", "databaseId"
+        )
+        if workflow:
+            return workflow
+        app = RequiredChecksWaiter._suite_id(node, "app", "databaseId")
+        return f"app:{app}" if app else ""
+
+    @staticmethod
     def _suite_id(node: dict[str, object], *path: str) -> str:
         """Read the integer id at ``path`` under a CheckRun's checkSuite, or "".
 
@@ -542,9 +559,7 @@ class RequiredChecksWaiter:
                         "conclusion": node.get("conclusion"),
                         "status": node.get("status"),
                         "runId": node.get("databaseId"),
-                        "workflow": RequiredChecksWaiter._suite_id(
-                            node, "workflowRun", "workflow", "databaseId"
-                        ),
+                        "workflow": RequiredChecksWaiter._producer_of(node),
                         "execution": RequiredChecksWaiter._suite_id(
                             node, "workflowRun", "databaseId"
                         ),

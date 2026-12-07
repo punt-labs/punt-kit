@@ -20,11 +20,12 @@ class SkippedGate:
     A check is broken when it concluded failure, timed_out or
     startup_failure, or when it was cancelled, not superseded and not being
     re-run. A cancelled check is superseded only by a later run of the same
-    job (the same check name in the same workflow file, with a larger
-    CheckRun databaseId) that concluded success: the later run of a
+    job (the same check name from the same producer, a workflow file or,
+    for a run outside Actions, a GitHub App, with a larger CheckRun
+    databaseId) that concluded success: the later run of a
     cancel-in-progress duplicate, which may belong to another execution of
-    the file. A same-name check from another workflow file, a skipped or
-    neutral run, or an earlier run does not supersede it. A cancelled check
+    the file. A same-name check from another producer, a skipped or neutral
+    run, or an earlier run does not supersede it. A cancelled check
     is being re-run while a check of the same job has not completed; the
     verdict on it waits for that run. Each skipped gate is judged against
     only the checks that can explain it.
@@ -82,8 +83,9 @@ class SkippedGate:
         if "workflow" not in gate:
             return SkippedGate(checks)
         # A CheckRun with no workflowRun (a GitHub App's, such as CodeQL's)
-        # has empty workflow and execution keys: it is judged only among such
-        # runs. A status context has no workflow key, so it is never pooled.
+        # has its app as its workflow key and an empty execution key: it is
+        # judged only among that app's runs. A status context has no workflow
+        # key, so it is never pooled.
         pool = [c for c in checks if c.get("workflow") == gate["workflow"]]
         own = [c for c in pool if c.get("execution") == gate.get("execution")]
         return SkippedGate._within(own, pool)
@@ -145,7 +147,7 @@ class SkippedGate:
 
     @staticmethod
     def _key(check: dict[str, object]) -> tuple[str, str]:
-        """Return the workflow file id and check name that identify one job."""
+        """Return the producer (workflow file or app) and name of one job."""
         return (str(check.get("workflow") or ""), str(check.get("name", "?")))
 
     @staticmethod
