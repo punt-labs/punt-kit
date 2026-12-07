@@ -36,15 +36,6 @@ if [[ "$current_name" == "$prod_name" ]]; then
   exit 1
 fi
 
-echo "Swapping plugin name: ${current_name} → ${prod_name}"
-python3 -c "
-import json, pathlib
-p = pathlib.Path('${PLUGIN_JSON}')
-d = json.loads(p.read_text())
-d['name'] = '${prod_name}'
-p.write_text(json.dumps(d, indent=2) + '\n')
-"
-
 # Remove -dev commands. Three outcomes, and telling them apart is the point:
 #
 #   1. commands/ is tracked at HEAD but missing from the working tree.
@@ -90,6 +81,17 @@ if [[ -d "$COMMANDS_DIR" ]]; then
 else
   echo "No ${COMMANDS_DIR} — swapping the name only"
 fi
+
+# Every refusal above has passed. Writing the prod name any earlier would
+# leave a refused run with a modified plugin.json in the working tree.
+echo "Swapping plugin name: ${current_name} → ${prod_name}"
+python3 -c "
+import json, pathlib
+p = pathlib.Path('${PLUGIN_JSON}')
+d = json.loads(p.read_text())
+d['name'] = '${prod_name}'
+p.write_text(json.dumps(d, indent=2) + '\n')
+"
 
 git -C "$REPO_ROOT" add "$PLUGIN_JSON"
 if [[ ${#dev_files[@]} -gt 0 ]]; then
