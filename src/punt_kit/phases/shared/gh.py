@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_kit.phases.shared.check_node import CheckNode
 from punt_kit.phases.shared.check_window import RequiredCheckWindow
 from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.repo_slug import RepoSlug
@@ -232,7 +233,7 @@ class RequiredChecksWaiter:
             # Normalize CheckRun and StatusContext into a uniform format.
             # CheckRun has: name, isRequired, conclusion, status
             # StatusContext has: context (not name), isRequired, state (not status)
-            checks = self._normalize(check_nodes)
+            checks = CheckNode.fold(check_nodes)
 
             relevant = (
                 [c for c in checks if c.get("isRequired")] if governed else checks
@@ -508,77 +509,3 @@ class RequiredChecksWaiter:
             for c in checks
             if str(c.get("status", "")).upper() != "COMPLETED"
         ]
-
-    @staticmethod
-    def _producer_of(node: dict[str, object]) -> str:
-        """Identify what produced a CheckRun: its workflow file, else its app.
-
-        A run of an Actions workflow is keyed by the workflow file's id. A
-        GitHub App's run (CodeQL, for one) has no workflow and is keyed by
-        the app's id, so two apps' same-name checks are not one job. A run
-        with neither gets "".
-        """
-        workflow = RequiredChecksWaiter._suite_id(
-            node, "workflowRun", "workflow", "databaseId"
-        )
-        if workflow:
-            return workflow
-        app = RequiredChecksWaiter._suite_id(node, "app", "databaseId")
-        return f"app:{app}" if app else ""
-
-    @staticmethod
-    def _suite_id(node: dict[str, object], *path: str) -> str:
-        """Read the integer id at ``path`` under a CheckRun's checkSuite, or "".
-
-        ``workflowRun.workflow.databaseId`` identifies the workflow file (two
-        files may share a ``name:``); ``workflowRun.databaseId`` identifies
-        one execution of it. A CheckRun of a GitHub App (CodeQL, for one) has
-        no workflowRun and gets "" for both.
-        """
-        value: object = node.get("checkSuite")
-        for key in path:
-            value = (
-                cast("dict[str, object]", value).get(key)
-                if isinstance(value, dict)
-                else None
-            )
-        return str(value) if isinstance(value, int) else ""
-
-    @staticmethod
-    def _normalize(check_nodes: list[dict[str, object]]) -> list[dict[str, object]]:
-        """Fold CheckRun and StatusContext nodes into one uniform check shape."""
-        checks: list[dict[str, object]] = []
-        for node in check_nodes:
-            if "name" in node:
-                # CheckRun — conclusion is the terminal result, status is
-                # the lifecycle state (QUEUED, IN_PROGRESS, COMPLETED)
-                checks.append(
-                    {
-                        "name": node["name"],
-                        "isRequired": node.get("isRequired"),
-                        "conclusion": node.get("conclusion"),
-                        "status": node.get("status"),
-                        "runId": node.get("databaseId"),
-                        "workflow": RequiredChecksWaiter._producer_of(node),
-                        "execution": RequiredChecksWaiter._suite_id(
-                            node, "workflowRun", "databaseId"
-                        ),
-                    }
-                )
-            elif "context" in node:
-                # StatusContext — state is SUCCESS/FAILURE/PENDING/ERROR/EXPECTED
-                # PENDING and EXPECTED mean the check hasn't completed
-                state = str(node.get("state", "")).upper()
-                checks.append(
-                    {
-                        "name": node["context"],
-                        "isRequired": node.get("isRequired"),
-                        "conclusion": state.lower() if state else None,
-                        "status": (
-                            "PENDING"
-                            if state in ("PENDING", "EXPECTED")
-                            else "COMPLETED"
-                        ),
-                    }
-                )
-        return checks
