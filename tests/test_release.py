@@ -5652,8 +5652,10 @@ def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_non_failure(
     _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
 
 
-_EARLY = "2026-12-07T10:00:00Z"
-_LATE = "2026-12-07T10:05:00Z"
+# CheckRun databaseIds: GitHub assigns a later run a larger id.
+_RUN = 10
+_LATER_RUN = 20
+_EARLIER_RUN = 5
 
 
 # The workflow file each test workflow name stands for, by GitHub databaseId.
@@ -5666,12 +5668,13 @@ def _run_node(
     *,
     workflow: str = "CI",
     workflow_id: int | None = None,
-    started: str = _EARLY,
+    run_id: int = _RUN,
 ) -> dict[str, object]:
     """A non-required CheckRun of ``workflow``; a None conclusion is still running.
 
     ``workflow_id`` is the workflow file's databaseId; None means the id
-    ``_WORKFLOW_IDS`` gives ``workflow``.
+    ``_WORKFLOW_IDS`` gives ``workflow``. ``run_id`` is the CheckRun's own
+    databaseId.
     """
     file_id = _WORKFLOW_IDS[workflow] if workflow_id is None else workflow_id
     return {
@@ -5679,7 +5682,7 @@ def _run_node(
         "isRequired": False,
         "conclusion": conclusion,
         "status": "COMPLETED" if conclusion else "IN_PROGRESS",
-        "startedAt": started,
+        "databaseId": run_id,
         "checkSuite": {
             "workflowRun": {"workflow": {"databaseId": file_id, "name": workflow}}
         },
@@ -5742,29 +5745,42 @@ def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_canc
     """A cancelled check superseded by a later success in its workflow is harmless.
 
     A cancel-in-progress duplicate run leaves a cancelled ``test`` beside the
-    later run's ``test`` in the same workflow, which started after it and
-    succeeded. The cancelled run did not skip the gate, so the gate passes.
+    later run's ``test`` in the same workflow, which has a larger databaseId
+    and succeeded. The cancelled run did not skip the gate, so the gate passes.
     """
-    _run_waiter_once(
-        monkeypatch, _gate_beside_cancel(_run_node("test", "SUCCESS", started=_LATE))
-    )
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN)
+    _run_waiter_once(monkeypatch, _gate_beside_cancel(later))
+
+
+def test_wait_for_required_checks_excuses_a_cancel_that_never_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run cancelled while queued is superseded by a later-id success.
+
+    GitHub gives a run cancelled before it started a null ``startedAt``. Its
+    databaseId still orders it, so the later run's success excuses it and the
+    skipped gate passes.
+    """
+    queued = {**_run_node("test", "CANCELLED"), "startedAt": None}
+    later = _run_node("test", "SUCCESS", run_id=_LATER_RUN)
+    _run_waiter_once(monkeypatch, [queued, _skipped_gate(), later])
 
 
 @pytest.mark.parametrize(
     "other",
     [
         pytest.param(
-            _run_node("test", "SUCCESS", workflow="Docs", started=_LATE),
+            _run_node("test", "SUCCESS", workflow="Docs", run_id=_LATER_RUN),
             id="other-workflow-success",
         ),
         pytest.param(
-            _run_node("test", "SUCCESS", workflow_id=999, started=_LATE),
+            _run_node("test", "SUCCESS", workflow_id=999, run_id=_LATER_RUN),
             id="same-name-other-workflow-file",
         ),
-        pytest.param(_run_node("test", "SKIPPED", started=_LATE), id="skipped"),
-        pytest.param(_run_node("test", "NEUTRAL", started=_LATE), id="neutral"),
+        pytest.param(_run_node("test", "SKIPPED", run_id=_LATER_RUN), id="skipped"),
+        pytest.param(_run_node("test", "NEUTRAL", run_id=_LATER_RUN), id="neutral"),
         pytest.param(
-            _run_node("test", "SUCCESS", started="2026-12-07T09:55:00Z"),
+            _run_node("test", "SUCCESS", run_id=_EARLIER_RUN),
             id="earlier-success",
         ),
     ],
@@ -5776,8 +5792,8 @@ def test_wait_for_required_checks_a_cancel_not_superseded_skips_the_gate(
 
     A same-name success from another workflow (including another workflow file
     that shares the name ``CI``), a skipped or neutral run of the same
-    workflow, or a success that started before the cancelled run did not
-    supersede it, so the cancelled ``test`` explains the skipped gate.
+    workflow, or a success with a smaller databaseId than the cancelled run
+    did not supersede it, so the cancelled ``test`` explains the skipped gate.
     """
     with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
         _run_waiter_once(monkeypatch, _gate_beside_cancel(other))
@@ -5809,7 +5825,7 @@ def _gate_beside_rerun(rerun: str | None) -> list[dict[str, object]]:
 
     A None ``rerun`` means the re-run of ``test`` is still in progress.
     """
-    return _gate_beside_cancel(_run_node("test", rerun, started=_LATE))
+    return _gate_beside_cancel(_run_node("test", rerun, run_id=_LATER_RUN))
 
 
 @pytest.mark.parametrize(

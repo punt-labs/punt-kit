@@ -286,9 +286,10 @@ def test_recorded_required_checks_fixture_matches_the_recorder() -> None:
     rollup = pull_request["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
     runs = [n for n in rollup["contexts"]["nodes"] if "name" in n]
     assert runs
-    selected = {"name", "isRequired", "conclusion", "status", "startedAt"}
+    selected = {"name", "isRequired", "conclusion", "status", "databaseId"}
     for run in runs:
         assert selected | {"checkSuite"} <= set(run), run
+        assert isinstance(run["databaseId"], int), run
         workflow_run = run["checkSuite"]["workflowRun"]
         if workflow_run is not None:
             assert {"databaseId", "name"} <= set(workflow_run["workflow"]), run

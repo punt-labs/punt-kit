@@ -363,7 +363,7 @@ class RequiredChecksWaiter:
             f"                    isRequired(pullRequestNumber: {pr_number})"
             "                    conclusion"
             "                    status"
-            "                    startedAt"
+            "                    databaseId"
             "                    checkSuite { workflowRun {"
             " workflow { databaseId name } } }"
             "                  }"
@@ -512,7 +512,7 @@ class RequiredChecksWaiter:
                         "isRequired": node.get("isRequired"),
                         "conclusion": node.get("conclusion"),
                         "status": node.get("status"),
-                        "startedAt": node.get("startedAt"),
+                        "runId": node.get("databaseId"),
                         "workflow": RequiredChecksWaiter._workflow_of(node),
                     }
                 )

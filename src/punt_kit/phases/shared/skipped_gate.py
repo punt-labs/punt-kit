@@ -19,14 +19,14 @@ class SkippedGate:
 
     A check is broken when it concluded failure, timed_out or
     startup_failure, or when it was cancelled, not superseded and not being
-    re-run. A cancelled check is superseded only by a check of the same
-    workflow and name that concluded success and started after it: the
-    later run of a cancel-in-progress duplicate. A same-name check from
-    another workflow, a skipped or neutral run, or a run that started
-    earlier does not supersede it. A cancelled check is being re-run while
-    a check of the same workflow and name has not completed; the verdict on
-    it waits for that run. Each skipped gate is judged against only the
-    checks that can explain it.
+    re-run. A cancelled check is superseded only by a later run of the same
+    job (the same check name in the same workflow file, with a larger
+    CheckRun databaseId) that concluded success: the later run of a
+    cancel-in-progress duplicate. A same-name check from another workflow
+    file, a skipped or neutral run, or an earlier run does not supersede
+    it. A cancelled check is being re-run while a check of the same job has
+    not completed; the verdict on it waits for that run. Each skipped gate
+    is judged against only the checks that can explain it.
     """
 
     __slots__ = ("_checks",)
@@ -34,7 +34,7 @@ class SkippedGate:
     _checks: list[dict[str, object]]
 
     def __new__(cls, checks: list[dict[str, object]]) -> Self:
-        """Judge ``checks``, each normalized with a workflow and a start time."""
+        """Judge ``checks``, each normalized with a workflow and a run id."""
         self = super().__new__(cls)
         self._checks = checks
         return self
@@ -64,6 +64,8 @@ class SkippedGate:
         """
         if "workflow" not in gate:
             return SkippedGate(checks)
+        # A CheckRun with no workflowRun (a GitHub App's, such as CodeQL's)
+        # has the empty workflow key: it is judged only among such runs.
         return SkippedGate(
             [c for c in checks if "workflow" in c and c["workflow"] == gate["workflow"]]
         )
@@ -103,14 +105,25 @@ class SkippedGate:
         )
 
     def _superseded(self, cancelled: dict[str, object]) -> bool:
-        """Whether a later success of the same workflow and name replaced it."""
-        started = str(cancelled.get("startedAt") or "")
-        return bool(started) and any(
+        """Whether a later run of the same job concluded success.
+
+        GitHub gives a later CheckRun a larger databaseId. A run cancelled
+        while queued has no start time, so the id, not the start, orders runs.
+        """
+        run = self._run_id(cancelled)
+        return run is not None and any(
             self._key(c) == self._key(cancelled)
             and self._conclusion(c) == "success"
-            and str(c.get("startedAt") or "") > started
+            and (later := self._run_id(c)) is not None
+            and later > run
             for c in self._checks
         )
+
+    @staticmethod
+    def _run_id(check: dict[str, object]) -> int | None:
+        # None: a check GitHub gave no databaseId cannot be ordered.
+        run = check.get("runId")
+        return run if isinstance(run, int) and not isinstance(run, bool) else None
 
     @staticmethod
     def _key(check: dict[str, object]) -> tuple[str, str]:

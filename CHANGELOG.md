@@ -58,13 +58,15 @@ All notable changes to this project will be documented in this file.
   of its own workflow; a failure in another workflow does not fail it. A
   skipped required status context carries no workflow, so any check on the
   commit explains it. GitHub also skips a job whose needed job was cancelled, so a
-  `cancelled` check fails a skipped required gate too, unless a check of the
-  same workflow and the same name concluded `success` and started after it
-  (a cancel-in-progress duplicate that a later run superseded). A same-name
-  check from another workflow, a `skipped` or `neutral` run, or a run that
-  started earlier does not supersede it. The waiter reads each check run's
-  workflow name and start time for this. While a run of the same workflow and
-  name as a cancelled check has not completed (a re-run), the release keeps
+  `cancelled` check fails a skipped required gate too, unless the same job of
+  the same workflow file, a later run, concluded `success` (a
+  cancel-in-progress duplicate that a later run superseded). A same-name
+  check from another workflow file, even one with the same `name:`, a
+  `skipped` or `neutral` run, or an earlier run does not supersede it. The
+  waiter reads each check run's workflow file id and its own run id for
+  this; a larger run id is a later run, so a run cancelled before it started
+  is ordered too. While a run of the same job as a cancelled check has not
+  completed (a re-run), the release keeps
   waiting instead of failing, then judges the gate by that run; the re-run
   counts as a pending check, so it fails after 45 minutes. A required check
   skipped beside only other conclusions (`success`, `action_required`,
