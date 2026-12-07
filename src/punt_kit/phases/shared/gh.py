@@ -36,9 +36,14 @@ _FAILURE_CONCLUSIONS = frozenset(
 _SKIPPED = frozenset({"skipped"})
 
 # Conclusions of a job that failed on its own. A job declared ``needs:`` on
-# one of these is skipped. A cancelled duplicate run, an optional job awaiting
-# approval, or an erroring optional status does not explain a skipped gate.
+# one of these is skipped. An optional job awaiting approval or an erroring
+# optional status does not explain a skipped gate.
 _BROKEN = frozenset({"failure", "timed_out", "startup_failure"})
+
+# GitHub also skips a job whose ``needs:`` job was cancelled. A cancelled
+# check is broken unless a run of the same name completed without being
+# cancelled: the cancel-in-progress duplicate that a later run superseded.
+_CANCELLED = "cancelled"
 
 # Consecutive failures of one kind before the wait gives up.
 _MAX_STRIKES = 5
@@ -378,23 +383,45 @@ class RequiredChecksWaiter:
         A required job declared ``needs: [tests]`` is skipped, not run, when
         the tests fail, and GitHub reports it COMPLETED with conclusion
         SKIPPED. A skipped required check therefore fails only when another
-        check on the commit concluded failure, timed_out, or startup_failure;
-        beside any other conclusion it was skipped by design and passes. An
-        ungoverned wait never reaches that rule: every check is relevant, so
-        a broken one has already failed the wait.
+        check on the commit is broken: it concluded failure, timed_out, or
+        startup_failure, or it was cancelled and no check of the same name
+        completed without being cancelled. Beside any other conclusion the
+        gate was skipped by design and passes. An ungoverned wait never
+        reaches that rule: every check is relevant, so a broken one has
+        already failed the wait.
         """
         prefix = "Required " if governed else ""
         failed = self._names_with(relevant, _FAILURE_CONCLUSIONS)
         if failed:
             self._ops.fail(f"{prefix}CI checks failed on PR #{pr_number}: {failed}")
         skipped = self._names_with(relevant, _SKIPPED)
-        broken = self._names_with(checks, _BROKEN)
+        broken = self._broken_names(checks)
         if skipped and broken:
             self._ops.fail(
                 f"{prefix}CI checks were skipped on PR #{pr_number}: {skipped}; "
                 f"other checks failed: {broken}. A required job that needs a "
                 "failed job is skipped, which is not a pass."
             )
+
+    @staticmethod
+    def _broken_names(checks: list[dict[str, object]]) -> str:
+        """Join the names of checks that explain a skipped ``needs:`` gate."""
+        superseding = {
+            str(c.get("name", "?"))
+            for c in checks
+            if str(c.get("status", "")).upper() == "COMPLETED"
+            and str(c.get("conclusion", "")).lower() != _CANCELLED
+        }
+        broken = [
+            c
+            for c in checks
+            if str(c.get("conclusion", "")).lower() in _BROKEN
+            or (
+                str(c.get("conclusion", "")).lower() == _CANCELLED
+                and str(c.get("name", "?")) not in superseding
+            )
+        ]
+        return ", ".join(str(c.get("name", "?")) for c in broken)
 
     @staticmethod
     def _names_with(

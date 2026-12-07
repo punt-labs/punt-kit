@@ -45,9 +45,13 @@ All notable changes to this project will be documented in this file.
   completed with conclusion `skipped` when the tests fail. On each poll, the
   release fails when a required check concluded `skipped` and any check on the
   commit concluded `failure`, `timed_out` or `startup_failure`; the message
-  names both. A required check skipped beside only other conclusions
-  (`success`, `cancelled`, `action_required`, `error`, `neutral`, or still
-  running) passes as skipped by design. On a repository with no branch
+  names both. GitHub also skips a job whose needed job was cancelled, so a
+  `cancelled` check fails a skipped required gate too, unless a check of the
+  same name completed with a conclusion other than `cancelled` (a
+  cancel-in-progress duplicate that a later run superseded). A required check
+  skipped beside only other conclusions (`success`, `action_required`,
+  `error`, `neutral`, a superseded `cancelled`, or still running) passes as
+  skipped by design. On a repository with no branch
   protection or ruleset every check is waited on, so any failed check fails
   the release before this rule applies.
 

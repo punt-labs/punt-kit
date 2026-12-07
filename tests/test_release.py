@@ -5432,7 +5432,9 @@ def _skipped_gate_nodes(other_conclusion: str) -> list[dict[str, object]]:
     ]
 
 
-@pytest.mark.parametrize("conclusion", ["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"])
+@pytest.mark.parametrize(
+    "conclusion", ["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED"]
+)
 def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
     monkeypatch: pytest.MonkeyPatch, conclusion: str
 ) -> None:
@@ -5440,23 +5442,66 @@ def test_wait_for_required_checks_fails_a_required_gate_skipped_by_a_failure(
 
     GitHub reports the gate COMPLETED with conclusion SKIPPED and isRequired
     true; that is not a pass when another check on the commit failed, timed
-    out, or failed to start.
+    out, failed to start, or was cancelled with no later run of the same name
+    completing. GitHub skips a job whose ``needs:`` job was cancelled, as it
+    does one whose ``needs:`` job failed.
     """
     with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
         _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
 
 
-@pytest.mark.parametrize("conclusion", ["CANCELLED", "ACTION_REQUIRED", "ERROR"])
+@pytest.mark.parametrize("conclusion", ["ACTION_REQUIRED", "ERROR"])
 def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_non_failure(
     monkeypatch: pytest.MonkeyPatch, conclusion: str
 ) -> None:
-    """A required check skipped by design passes beside a cancelled optional check.
+    """A required check skipped by design passes beside a non-failing check.
 
-    A cancel-in-progress duplicate run, an optional job awaiting approval, or
-    an erroring optional status did not fail the job the gate depends on, so
-    the skipped gate is not blamed on it.
+    An optional job awaiting approval or an erroring optional status did not
+    fail the job the gate depends on, so the skipped gate is not blamed on it.
     """
     _run_waiter_once(monkeypatch, _skipped_gate_nodes(conclusion))
+
+
+def test_wait_for_required_checks_passes_a_skipped_gate_beside_a_superseded_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancelled check superseded by a completed run of the same name is harmless.
+
+    A cancel-in-progress duplicate run leaves a cancelled ``test`` beside the
+    later run's ``test``, which completed with success. The cancelled run did
+    not skip the gate, so the skipped gate passes.
+    """
+    nodes = _skipped_gate_nodes("CANCELLED")
+    nodes.append(
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": "SUCCESS",
+            "status": "COMPLETED",
+        }
+    )
+    _run_waiter_once(monkeypatch, nodes)
+
+
+def test_wait_for_required_checks_fails_a_gate_beside_two_cancelled_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancelled check whose only same-name peer was also cancelled is broken.
+
+    Two cancelled runs of ``test`` do not supersede each other: neither
+    completed, so the skipped gate is blamed on them.
+    """
+    nodes = _skipped_gate_nodes("CANCELLED")
+    nodes.append(
+        {
+            "name": "test",
+            "isRequired": False,
+            "conclusion": "CANCELLED",
+            "status": "COMPLETED",
+        }
+    )
+    with pytest.raises(ReleaseError, match=r"check.*skipped.*test"):
+        _run_waiter_once(monkeypatch, nodes)
 
 
 def test_wait_for_required_checks_passes_a_required_check_skipped_by_design(
