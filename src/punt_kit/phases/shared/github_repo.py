@@ -91,7 +91,10 @@ class GithubRepo:
         isRequired-only wait behavior is preserved for anything we cannot
         confirm is genuinely unprotected.
         """
-        path = f"repos/{owner}/{repo_name}/branches/{self._ref(branch)}/protection"
+        # The classic endpoint takes the branch as one path segment, so its
+        # slashes must be encoded too (``release/1.x`` -> ``release%2F1.x``).
+        segment = quote(branch, safe="")
+        path = f"repos/{owner}/{repo_name}/branches/{segment}/protection"
         try:
             result = self._ops.run(
                 [gh, "api", path],
