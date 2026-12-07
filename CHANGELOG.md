@@ -11,24 +11,52 @@ All notable changes to this project will be documented in this file.
   check 5 minutes from the start of the wait to appear, so a repo that
   requires a `check` job gated on 4–5-minute test jobs failed every release
   with "none became required within 5 minutes". While any registered check is
-  still running, the release now waits and names the running checks; the
-  5-minute limit starts once every registered check has finished. That wait
-  lasts at most 45 minutes from the first poll that saw checks with none
-  required: a check that never finishes (a dead runner, an environment
-  awaiting approval, a status stuck pending) fails the release at 45 minutes,
-  naming the checks still running, instead of after the 2-hour CI watch. A
-  commit with no checks at all (`[skip ci]`) fails after 5 minutes. A required
-  check that never runs fails 5 minutes after every other check finishes, and
-  at 45 minutes at the latest.
+  still running, the release now waits and names the running checks. The
+  5-minute limit starts at the first poll that sees no check running, so it
+  runs a full 5 minutes after the last check finishes. A commit with no
+  checks at all (`[skip ci]`) fails after 5 minutes.
 
-  The same wait also fails two cases it used to pass. A required gate job
-  declared `needs: [tests]` is skipped when the tests fail, and GitHub reports
-  it as completed and skipped; a skipped required check now fails the release
-  when any other check on the commit failed, and the message names both. A
-  required check skipped with every other check green still passes. A pull
-  request with more than 100 checks attached now fails, saying the wait reads
-  only the first 100, instead of passing on a first page that may not hold
-  the required check.
+  That wait has a 45-minute limit, counted from the first poll that saw
+  checks with none required. A check that never finishes (a dead runner, an
+  environment awaiting approval, a status stuck pending) fails the release at
+  45 minutes, naming the checks still running, instead of after the 2-hour CI
+  watch. A required check that never runs fails 5 minutes after every other
+  check finishes, and at 45 minutes at the latest; the message names the
+  limit that ended the wait. A listed required check restarts both limits,
+  so a required check that disappears gets a fresh 5 and 45 minutes. A
+  required job gated on a test matrix that runs longer than 45 minutes now
+  fails the release; split the matrix or require a check that runs sooner.
+
+- `punt release run` waits for a required check that branch protection or a
+  ruleset names but that the pull request does not list yet (PL-1910). GitHub
+  lists a required check on a pull request only once it has run, so a release
+  whose only listed required check had passed used to proceed while GitHub
+  still refused the merge. The release reads the required names from branch
+  protection (`required_status_checks.contexts` and `checks[].context`) and
+  from each `required_status_checks` rule of the branch's rulesets. When every
+  listed required check has passed and a named one is missing, the release
+  logs "Waiting for required checks to appear" with the names, and fails after
+  45 minutes with a message naming them. The 45 minutes count from the first
+  poll that found a check missing with no listed required check running; a
+  required check that runs restarts them.
+
+- `punt release run` fails a required gate that was skipped because a job it
+  needs failed (PL-1910). GitHub reports a job declared `needs: [tests]` as
+  completed with conclusion `skipped` when the tests fail. On each poll, the
+  release fails when a required check concluded `skipped` and any check on the
+  commit concluded `failure`, `timed_out` or `startup_failure`; the message
+  names both. A required check skipped beside only other conclusions
+  (`success`, `cancelled`, `action_required`, `error`, `neutral`, or still
+  running) passes as skipped by design. On a repository with no branch
+  protection or ruleset every check is waited on, so any failed check fails
+  the release before this rule applies.
+
+- `punt release run` reads at most 100 checks per pull request (PL-1910). A
+  pull request with more than 100 checks attached now fails, saying the wait
+  reads only the first 100, instead of passing on a first page that may not
+  hold the required check. A response whose `pageInfo` is `null` counts as a
+  malformed response: five in a row fail the release instead of polling to
+  the 2-hour CI watch.
 
 - `make lint` passes with shellcheck 0.12. `scripts/release-plugin.sh` and
   `scripts/restore-dev-plugin.sh` tested `grep -q` at the end of a pipe under
@@ -38,6 +66,12 @@ All notable changes to this project will be documented in this file.
   commit), where they used to read the failure as "no `commands/`":
   `release-plugin.sh` skipped its missing-`commands/` guard, and
   `restore-dev-plugin.sh` restored only `plugin.json`.
+
+- `scripts/release-plugin.sh` writes the prod name into `plugin.json` only
+  after every refusal check has passed (PL-1910). A refused run (an unborn
+  `HEAD`, a tracked `commands/` deleted from the working tree, a `commands/`
+  with no `-dev` commands) used to exit with `plugin.json` already renamed in
+  the working tree; it now leaves the file unchanged.
 
 ### Changed
 
