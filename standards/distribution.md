@@ -135,6 +135,12 @@ scripts:
   after both success and failure paths.
 - **Marketplace refresh** — run `claude plugin marketplace update` before
   `claude plugin install` so existing users pick up `source.ref` pins (DES-003).
+- **Delegation** — the plugin steps (SSH fallback, marketplace refresh,
+  uninstall before install) may live in the CLI's own `install` command
+  instead of the script. The script then runs `"$BINARY" install`, and that
+  command carries every plugin-step requirement in this list. `punt audit`
+  accepts a line running `"$BINARY" install` (or the binary by name) in place
+  of the `marketplace update` and `insteadOf` text.
 - **Uninstall before install** — call
   `claude plugin uninstall <name>@<marketplace> < /dev/null 2>/dev/null || true`
   immediately before `claude plugin install`. The observed behavior on a

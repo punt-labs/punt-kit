@@ -110,6 +110,7 @@ entry = [
 adapters = [
     "punt_kit.audit_github",
     "punt_kit.audit_guide",
+    "punt_kit.audit_install_sh",
     "punt_kit.audit_repo_config",
     "punt_kit.audit_report",
     "punt_kit.claude_markers",
