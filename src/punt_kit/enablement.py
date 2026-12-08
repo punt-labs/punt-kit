@@ -204,6 +204,8 @@ class PuntEnablement:
             return self._report(
                 "enable", error=UNCLOSED_FENCE, reason="unclosed guide fence"
             )
+        # Refuse a host linked outside the checkout before anything is written.
+        ClaudeMdImport.write_target(self._root / self._scope.host)
         if refresh and (refusal := self._inventory_refusal(inventory)):
             return self._report("enable", error=refusal)
         self._guard(self._guide, inventory, disabled)

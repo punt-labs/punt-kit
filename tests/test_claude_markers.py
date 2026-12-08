@@ -8,6 +8,7 @@ import pytest
 
 from punt_kit.claude_markers import ClaudeMarkers
 from punt_kit.claude_md import ClaudeMdImport
+from punt_kit.errors import CommandFailure
 from punt_kit.init import run_init
 from punt_kit.phases.shared.text_file import TextFile
 
@@ -211,6 +212,23 @@ def test_migration_replaces_atomically(tmp_path: Path) -> None:
     assert target.read_bytes() == (
         b"\xef\xbb\xbfUser prose.\r\n\r\n## Standards References\r\n"
     )
+
+
+def test_init_refuses_a_host_linked_outside_the_project(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CLAUDE.md that links outside the project is refused, not rewritten."""
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me\n")
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "CLAUDE.md").symlink_to(victim)
+
+    with pytest.raises(CommandFailure):
+        run_init(str(project))
+
+    assert "links outside its directory" in capsys.readouterr().out
+    assert victim.read_text() == "keep me\n"
 
 
 def test_migration_failed_replace_preserves_original(

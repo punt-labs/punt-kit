@@ -206,6 +206,23 @@ class TestHardening:
         assert victim.read_text() == "keep me"
         assert not (tmp_path / ".claude").exists()
 
+    def test_refuses_host_linked_outside_the_checkout(self, tmp_path: Path) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        result = runner.invoke(
+            app, ["--json", "enable", str(repo), "--scope", "project"]
+        )
+
+        assert result.exit_code == 1
+        assert "outside" in json.loads(result.stdout)["error"]
+        assert victim.read_text() == "keep me\n"
+        assert not (repo / ".claude").exists()
+        assert not (repo / ".punt-labs").exists()
+
     def test_refuses_symlinked_subtree(self, tmp_path: Path) -> None:
         outside = tmp_path / "outside"
         outside.mkdir()

@@ -9,11 +9,13 @@ from rich.console import Console
 from rich.markup import escape
 
 from punt_kit.claude_md import ClaudeMdImport, write_atomically
+from punt_kit.errors import ReleaseError
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 console = Console()
+_PUNT_IMPORT = "@.punt-labs/punt/CLAUDE.md"
 
 
 class ClaudeDocument(Protocol):
@@ -49,16 +51,20 @@ class ClaudeMarkers:
         Malformed markers skip stripping with a warning, but still add references.
 
         Raises:
-            ReleaseError: The existing file cannot be read as UTF-8.
+            ReleaseError: The existing file cannot be read as UTF-8, or it is a
+                link to a file outside its directory.
             OSError: The updated file cannot be written.
         """
-        host_import = ClaudeMdImport(self._file.path, "@.punt-labs/punt/CLAUDE.md")
-        with host_import.locked():
-            return self._update_locked(references)
+        try:
+            target = ClaudeMdImport.write_target(self._file.path)
+        except ValueError as exc:
+            raise ReleaseError(str(exc)) from exc
+        with ClaudeMdImport(self._file.path, _PUNT_IMPORT).locked():
+            return self._update_locked(references, target)
 
-    def _update_locked(self, references: str) -> list[str]:
+    def _update_locked(self, references: str, target: Path) -> list[str]:
         if not self._file.path.exists():
-            self._write(references + "\n")
+            self._write(target, references + "\n")
             console.print("  [green]+[/green] Created CLAUDE.md")
             return ["CLAUDE.md"]
 
@@ -75,14 +81,14 @@ class ClaudeMarkers:
             migrated = self._append_references(existing, migrated, references)
         if migrated == existing:
             return []
-        self._write(migrated)
+        self._write(target, migrated)
         console.print(
             "  [yellow]↻[/yellow] Updated CLAUDE.md references and legacy sections"
         )
         return ["CLAUDE.md"]
 
-    def _write(self, text: str) -> None:
-        target = self._file.path.resolve()
+    @staticmethod
+    def _write(target: Path, text: str) -> None:
         raw = target.read_bytes() if target.exists() else b""
         bom = "\ufeff" if raw.startswith(b"\xef\xbb\xbf") else ""
         write_atomically(target, bom + text)

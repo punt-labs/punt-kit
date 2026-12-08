@@ -75,7 +75,8 @@ class ClaudeMdImport:
 
         Raises:
             ValueError: The file ends inside a fence that never closes, so the
-                appended line would be inert.
+                appended line would be inert; or the host is a link whose
+                target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
         with self.locked():
@@ -95,6 +96,7 @@ class ClaudeMdImport:
         no lock file is created for it.
 
         Raises:
+            ValueError: The host is a link whose target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
         if not self._host.is_file():
@@ -294,12 +296,31 @@ class ClaudeMdImport:
     def _write(self, text: str) -> None:
         """Replace the host file's contents with *text* atomically.
 
-        A symlinked path is resolved so the rename updates the real file and
-        preserves the link.
+        Raises:
+            ValueError: The host is a link whose target leaves its directory.
         """
-        write_atomically(
-            self._host.resolve() if self._host.is_symlink() else self._host, text
-        )
+        write_atomically(self.write_target(self._host), text)
+
+    @staticmethod
+    def write_target(host: Path) -> Path:
+        """Return the file a write to *host* replaces: it, or the file it links to.
+
+        Writing to the link's target keeps the link. The target must stay in
+        the host's own directory tree: a checkout cannot make punt rewrite a
+        file outside it by linking ``CLAUDE.md`` there.
+
+        Raises:
+            ValueError: *host* is a link whose target leaves its directory.
+        """
+        if not host.is_symlink():
+            return host
+        target = host.resolve()
+        if not target.is_relative_to(host.parent.resolve()):
+            raise ValueError(
+                f"{host.name} links outside its directory to {target}; "
+                "refusing to write through it"
+            )
+        return target
 
     @staticmethod
     def _validate(import_line: str) -> None:

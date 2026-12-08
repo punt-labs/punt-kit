@@ -284,6 +284,47 @@ class TestSymlink:
         assert link.is_symlink()
         assert real.read_text() == f"base\n{_LINE}\n"
 
+    def test_refuses_register_through_a_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        link = repo / "CLAUDE.md"
+        link.symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(link, _LINE).register()
+
+        assert victim.read_text() == "keep me\n"
+        assert link.is_symlink()
+
+    def test_refuses_prune_through_a_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text(f"keep me\n{_LINE}\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).prune()
+
+        assert victim.read_text() == f"keep me\n{_LINE}\n"
+
+    def test_writes_through_a_link_into_a_subdirectory(self, tmp_path: Path) -> None:
+        real = tmp_path / "docs" / "AGENTS.md"
+        real.parent.mkdir()
+        real.write_text("base\n")
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("docs/AGENTS.md")
+
+        assert ClaudeMdImport(link, _LINE).register() is True
+
+        assert real.read_text() == f"base\n{_LINE}\n"
+
 
 class TestPrune:
     """``disable``/``uninstall`` removes every matching top-level line."""
