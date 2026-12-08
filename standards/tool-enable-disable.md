@@ -359,7 +359,9 @@ leaves `git status --porcelain` empty.
     whose target does not exist is resolved by following the link chain to
     its end, so a dangling link outside the directory, reached directly or
     through an inside link, is refused too, never replaced by a regular
-    file, and a link loop is refused. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
+    file, and a link loop is refused. A dangling chain with a `..`
+    component is refused: past a missing directory, where `..` leads cannot
+    be known. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
     writes, follows its link wherever it resolves: it is the user's own file,
     not a checkout's, and a dotfiles manager commonly links it outside
     `~/.claude`.

@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 __all__ = ["UNCLOSED_FENCE", "ClaudeMdImport", "write_atomically"]
 
 _NEW_FILE_MODE = 0o644
+# A chain longer than the kernel follows is a loop; strict resolve already
+# refused any real loop before a chain is walked.
+_MAX_LINK_HOPS = 40
 UNCLOSED_FENCE = "CLAUDE.md ends inside an unclosed code fence; close it first"
 _LOCK_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
 TOOL_IMPORT = re.compile(r"@\.punt-labs/(?:local/)?[^/\s]+/CLAUDE\.md")
@@ -337,15 +340,16 @@ class ClaudeMdImport:
         exist yet falls back to the non-strict result, which a new file is
         written to.
 
-        A missing target whose non-strict result names a file that exists was
-        reached through a missing directory (``missing/../AGENTS.md``): the
-        host cannot be read there, so writing it would replace that file's
-        contents, and it is refused.
+        A dangling chain with a ``..`` component is refused: past a missing
+        directory (``missing/../AGENTS.md``) non-strict resolution collapses
+        ``..`` lexically, so it names a file the link never reaches, and
+        writing there would replace an existing file or leave the link
+        dangling.
 
         Raises:
             ValueError: The link, or a directory on its path, loops; the path
-                cannot be resolved; or it passes through a missing directory
-                onto an existing file.
+                cannot be resolved; or a dangling chain climbs with ``..``
+                past a missing directory.
         """
         loop = f"{host.name} is a symlink loop; refusing to write through it"
         try:
@@ -364,13 +368,26 @@ class ClaudeMdImport:
             raise ValueError(msg) from exc
         if target.is_symlink():
             raise ValueError(loop)
-        if target.exists():
+        if ClaudeMdImport._climbs(host):
             msg = (
-                f"{host.name} links through a missing directory onto "
-                f"{str(target)!r}; refusing to write through it"
+                f"{host.name} climbs with '..' past a missing directory; "
+                "refusing to write through it"
             )
             raise ValueError(msg)
         return target
+
+    @staticmethod
+    def _climbs(host: Path) -> bool:
+        """Return whether any link in *host*'s chain has a ``..`` component."""
+        path = host
+        for _ in range(_MAX_LINK_HOPS):
+            if not path.is_symlink():
+                return False
+            text = os.readlink(path)
+            if ".." in Path(text).parts:
+                return True
+            path = path.parent / text
+        return False
 
     @classmethod
     def link_refusal(cls, host: Path) -> str:

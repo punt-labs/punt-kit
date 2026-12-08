@@ -403,6 +403,17 @@ class TestSymlink:
 
         assert (tmp_path / "AGENTS.md").read_text() == "keep me\n"
 
+    def test_refuses_a_dangling_link_that_climbs_past_a_missing_directory(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "CLAUDE.md").symlink_to("missing/../AGENTS.md")
+
+        with pytest.raises(ValueError, match="missing directory"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert not (tmp_path / "AGENTS.md").exists()
+        assert not (tmp_path / "missing").exists()
+
     def test_names_an_unresolvable_link_without_calling_it_a_loop(
         self, tmp_path: Path
     ) -> None:
