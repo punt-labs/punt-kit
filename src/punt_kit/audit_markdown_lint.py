@@ -123,7 +123,8 @@ class MarkdownLintAudit:
         """Return the git-tracked Markdown files, so scratch files are not linted.
 
         ``core.fsmonitor`` is turned off so a copied checkout's ``.git/config``
-        cannot name a command for git to run.
+        cannot name a command for git to run. ``-z`` lists names unquoted, so
+        a non-ASCII name such as ``café.md`` is kept.
 
         Raises:
             ValueError: git could not list the files, with git's reason.
@@ -135,6 +136,7 @@ class MarkdownLintAudit:
                     "-c",
                     "core.fsmonitor=false",
                     "ls-files",
+                    "-z",
                     "--cached",
                     "*.md",
                     "**/*.md",
@@ -150,4 +152,4 @@ class MarkdownLintAudit:
             raise ValueError(f"git ls-files failed: {exc}") from exc
         if result.returncode != 0:
             raise ValueError(f"git ls-files failed: {result.stderr.strip()}")
-        return [f for f in result.stdout.strip().splitlines() if f.endswith(".md")]
+        return [f for f in result.stdout.split("\0") if f.endswith(".md")]

@@ -1540,9 +1540,13 @@ def test_requested_lint_fails_when_the_linter_times_out(
     def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         if "npx" in Path(args[0]).name:
             raise subprocess.TimeoutExpired(args, 60)
-        return subprocess.CompletedProcess(args, 0, stdout="notes.md\n", stderr="")
+        return subprocess.CompletedProcess(args, 0, stdout="notes.md\0", stderr="")
+
+    def which(_name: str) -> str:
+        return "/usr/bin/npx"
 
     monkeypatch.setattr("punt_kit.audit_markdown_lint.subprocess.run", run)
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
 
     findings = MarkdownLintAudit(detect(tmp_path / "repo"), run=True).findings()
 
@@ -1556,6 +1560,11 @@ def test_requested_lint_fails_when_git_cannot_list_files(
 ) -> None:
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     (tmp_path / "notes.md").write_text("# Notes\n")
+
+    def which(_name: str) -> str:
+        return "/usr/bin/npx"
+
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
 
     findings = MarkdownLintAudit(detect(tmp_path), run=True).findings()
 
@@ -1602,3 +1611,16 @@ def test_audit_does_not_run_a_command_named_in_the_repo_git_config(
 
     assert marker.exists()
     assert not ran.exists()
+
+
+def test_lint_passes_non_ascii_tracked_paths_unquoted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "café.md").write_text("# Café\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+
+    MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert ":café.md" in marker.read_text().split()

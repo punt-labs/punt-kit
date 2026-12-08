@@ -10,8 +10,6 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
 
-from rich.markup import escape
-
 from punt_kit.adoption_table import MIGRATION_TABLE, RowKind
 from punt_kit.audit_verdict import FAIL, PASS
 from punt_kit.phases.shared.errors import ReleaseError
@@ -169,8 +167,7 @@ class LayoutAudit:
                 self._gitlink_finding(),
                 *self._bare_file_findings(),
             ]
-        # A gitignore glob such as [abc] is a character class, not rich markup.
-        return [(status, label, escape(detail)) for status, label, detail in raw]
+        return raw
 
     def _git(self, *args: str, stdin: bytes = b"") -> bytes:
         """Run git; a git that cannot start is reported, not a traceback.
