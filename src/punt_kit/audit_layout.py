@@ -154,20 +154,18 @@ class LayoutAudit:
     def findings(self) -> list[Finding]:
         """Return every layout finding; the root-sentinel check runs outside git."""
         if not self._is_git_root() or not (self._root / ".punt-labs").is_dir():
-            raw = [self._root_sentinel_finding()]
-        else:
-            raw = [
-                self._gitignore_finding(),
-                self._tracked_local_finding(),
-                self._ignored_shared_finding(),
-                self._tool_ignore_finding(),
-                self._root_sentinel_finding(),
-                *self._live_state_findings(),
-                self._interim_exclude_finding(),
-                self._gitlink_finding(),
-                *self._bare_file_findings(),
-            ]
-        return raw
+            return [self._root_sentinel_finding()]
+        return [
+            self._gitignore_finding(),
+            self._tracked_local_finding(),
+            self._ignored_shared_finding(),
+            self._tool_ignore_finding(),
+            self._root_sentinel_finding(),
+            *self._live_state_findings(),
+            self._interim_exclude_finding(),
+            self._gitlink_finding(),
+            *self._bare_file_findings(),
+        ]
 
     def _git(self, *args: str, stdin: bytes = b"") -> bytes:
         """Run git; a git that cannot start is reported, not a traceback.

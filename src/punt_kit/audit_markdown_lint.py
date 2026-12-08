@@ -103,12 +103,14 @@ class MarkdownLintAudit:
 
         markdownlint-cli2 exits 1 for lint errors, which it writes to stderr
         one per line, and 2 when it cannot run at all (a broken config, a
-        throwing custom rule, a failed package fetch).
+        throwing custom rule). npx also exits 1 when it cannot fetch the
+        package, with no error line, so exit 1 counts as lint errors only
+        when stderr names some.
         """
         if result.returncode == 0:
             return [(PASS, "Markdown lint passes", f"{checked} file(s) checked")]
-        if result.returncode == 1:
-            errors = [line for line in result.stderr.splitlines() if " error " in line]
+        errors = [line for line in result.stderr.splitlines() if " error " in line]
+        if result.returncode == 1 and errors:
             return [
                 (
                     FAIL,
@@ -124,7 +126,8 @@ class MarkdownLintAudit:
 
         ``core.fsmonitor`` is turned off so a copied checkout's ``.git/config``
         cannot name a command for git to run. ``-z`` lists names unquoted, so
-        a non-ASCII name such as ``café.md`` is kept.
+        a non-ASCII name such as ``café.md`` is kept, and ``surrogateescape``
+        carries a name that is not UTF-8 through to the linter byte for byte.
 
         Raises:
             ValueError: git could not list the files, with git's reason.
@@ -144,6 +147,7 @@ class MarkdownLintAudit:
                 cwd=str(self._info.root),
                 capture_output=True,
                 text=True,
+                errors="surrogateescape",
                 timeout=5,
             )
         except subprocess.TimeoutExpired as exc:

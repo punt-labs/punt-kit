@@ -1624,3 +1624,42 @@ def test_lint_passes_non_ascii_tracked_paths_unquoted(
     MarkdownLintAudit(detect(repo), run=True).findings()
 
     assert ":café.md" in marker.read_text().split()
+
+
+def test_lint_reports_an_npx_failure_that_names_no_lint_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = "#!/bin/sh\necho 'npm ERR! 404 Not Found: markdownlint-cli2' >&2\nexit 1\n"
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 1: npm ERR! 404 Not Found: markdownlint-cli2",
+        )
+    ]
+
+
+def test_lint_passes_a_non_utf8_tracked_name_byte_for_byte(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    blob = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=b"# Cafe\n",
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "update-index", "--index-info"],
+        input=b"100644 " + blob + b"\tcaf\xe9.md\n",
+        check=True,
+    )
+
+    findings = MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert findings[0][1] != "Markdown lint ran"
+    assert b":caf\xe9.md" in marker.read_bytes().split()
