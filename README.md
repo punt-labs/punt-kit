@@ -253,12 +253,19 @@ One document per topic. Each project's `CLAUDE.md` links to the ones it follows.
 
 For this checkout, `uv sync` installs the PyPI
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/) dev package.
-`make check` includes OO, coupling/cohesion, and suppression-count ratchets;
-`make report` shows per-file OO metrics. See the
+`make check` includes OO, coupling/cohesion, suppression-count, layer-import,
+design and goal gates; `make report` shows per-file OO metrics. See the
 [adoption rule](lang-rules/python/python-oo-adoption.md) for baseline updates
 and CI wiring.
 
-`make check` includes `make design-shadow`, which checks design changes against
+`make check-layers` fails on any import between the four rings declared in
+`[tool.oo-ratchet.layers]` (entry, application, adapters, domain) that the
+committed layers baseline does not list. `make update-layers` drops retired
+crossings from the baseline. `make check-goal` runs `oo-ratchet goal show`
+against the `[tool.oo-ratchet.goal.*]` tables in `pyproject.toml`; the layers
+goal is enforced, so a crossing count above its allowance fails it.
+
+`make check` includes `make check-design`, which checks design changes against
 the merge base with `origin/main`. If that ref is missing, fetch it with
 `git fetch origin main:refs/remotes/origin/main`. For a change targeting another
 branch, run `make check DESIGN_BASE=origin/<target-branch>` after fetching it.
@@ -266,7 +273,7 @@ PR CI runs the same gate against the PR base and preserves the report in the
 job summary even on failure. The gate fails when the change adds a finding of a
 gate-capable design rule (`layer-import`, `unlayered-module`, `thick-entry`,
 `size-cap`, `stateless-single-method`) and on tool or input errors; existing
-findings do not fail it. Existing OO, coupling and suppression gates still apply independently.
+findings do not fail it. The other gates apply independently.
 `make report` includes a non-gating full design scan.
 
 ## Plugin Development Patterns

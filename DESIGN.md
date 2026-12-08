@@ -60,7 +60,7 @@ boundaries. Gating all current findings would require clearing existing debt.
 Instead, gate the merge-base verdict so existing debt remains visible without
 blocking unchanged code.
 
-**Outcome.** `make design-shadow` passes a literal environment-provided base ref
+**Outcome.** `make check-design` passes a literal environment-provided base ref
 to the CLI, which computes its merge-base internally. PR CI captures successful,
 empty and input-error output and appends it to the job summary even on failure.
 The target runs `oo-ratchet design SRC --base-ref BASE --enforce` and takes the
@@ -70,9 +70,10 @@ gate-capable rule (`layer-import`, `unlayered-module`, `thick-entry`,
 layers), 2 on a tool or input error, 0 otherwise. The existing OO, coupling and suppression gates remain independent constraints.
 `make report` runs the full design scan non-fatally; its existing OO diagnostic
 also continues on threshold findings so the design section is reached.
-`make check` includes `design-shadow` but not `report`; bare `make` continues to
+`make check` includes `check-design` but not `report`; bare `make` continues to
 show help. Baselines remain unchanged. New unmatched modules produce tier-1
-`unlayered-module` findings and fail the shadow gate.
+`unlayered-module` findings and fail the design gate. DES-050 adds the layers
+and goal gates beside it.
 
 ## DES-001: Plugin Dev/Prod Namespace Isolation
 
@@ -2816,3 +2817,42 @@ reviewer adds terms to `pending` and `merge_gate` that each repo must read
 the same way; no repo uses Bugbot, so the terms would gate nothing.
 *Keep machine B in the tree unreferenced.* A model nobody checks drifts from
 the prose it claims to describe.
+
+## DES-050: Layers and Goal Gates in `make check`, Layers Goal Enforced
+
+**Date:** 2026-12-08
+**Status:** SETTLED
+
+**Decision.** `make check` runs the six oo-ratchet gates python-oo-ratchet
+runs on itself: `check-oo`, `check-coupling`, `check-suppressions`,
+`check-layers`, `check-design` and `check-goal`. `check-layers` fails on any
+import between rings that the committed layers baseline does not list.
+`check-goal` runs `oo-ratchet goal show`, which exits 1 when an enforced goal
+is over its allowance. The layers goal is enforced at `allow = 86`, today's
+count, and the other goals stay advisory.
+
+Three things keep the crossing count from rising. `check-layers` with
+`--require-base` reads the baseline at the merge base, so neither a new
+import nor a hand-edited baseline gets past it. `goal show` only warns when
+an allowance rises, so `tests/test_ratchet_workflow.py` asserts the layers
+goal is enforced with `allow` equal to the measured count. That test fails a
+raised allowance, and it fails a commit that retires a crossing without
+lowering `allow`, so `check-goal` keeps failing on the next new crossing.
+
+The Ratchet workflow runs every gate in a step even after one fails, then
+fails the step if any did, so each gate's verdict reaches the log. On a pull
+request it runs layers and goal against the merge base. On a push to `main`
+it runs layers, design and goal against the pre-push tip, with `--tripwire`
+for layers. When that tip is not in the clone it compares against `HEAD~1`
+and emits a warning saying so. `design-shadow` is renamed `check-design`,
+keeping its environment-quoted `DESIGN_BASE` ref.
+
+**Alternatives.** *The noun-verb CLI (`oo-ratchet oo check SRC`)* that
+python-oo-ratchet's Makefile uses. The pinned 0.10.0 parses `check` as a source
+path and exits 2. The noun-verb CLI exists only on python-oo-ratchet's `main`,
+after the v0.10.0 tag, so the targets keep the flag syntax until a release
+carries it. *Enforce layers at `allow = 0`*, as python-oo-ratchet does. That
+fails `make check` on 86 existing crossings. Clearing them is a package
+restructuring that needs its own ratified design. *Leave the layers goal
+advisory.* Then only the baseline gate would catch a new crossing, and the
+goal would never fail CI.

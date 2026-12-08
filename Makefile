@@ -1,19 +1,18 @@
-.PHONY: help hooks model-check test test-changed test-push test-quarantine test-quarantine-run test-nightly coverage coverage-ci lint type check check-oo report update-oo check-coupling update-coupling check-suppressions update-suppressions check-comments check-docstrings check-standards build-api-docs format build smoke-candidate clean depot prfaq clean-tex
+.PHONY: help hooks model-check test test-changed test-push test-quarantine test-quarantine-run test-nightly coverage coverage-ci lint type check check-oo report update-oo check-coupling update-coupling check-suppressions update-suppressions check-layers update-layers check-design check-goal check-comments check-docstrings check-standards build-api-docs format build smoke-candidate clean depot prfaq clean-tex
 
 SRC := src/punt_kit/
 .DEFAULT_GOAL := help
 OO_BASE ?=
 COUPLING_BASE ?=
 SUPPRESSION_BASE ?=
+LAYERS_BASE ?=
+LAYERS_UPDATE ?=
+GOAL_BASE ?=
+# A git ref, not flags: the recipe passes it through the environment, quoted.
 DESIGN_BASE ?= origin/main
 # Two lines, not `override export X := ...`: GNU Make 3.81 (macOS) empties it.
 override DESIGN_BASE := $(value DESIGN_BASE)
 export DESIGN_BASE
-
-.PHONY: design-shadow
-
-design-shadow: ## Gate design changes against DESIGN_BASE
-	uv run oo-ratchet design "$(SRC)" --base-ref "$${DESIGN_BASE}" --enforce
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -80,7 +79,7 @@ type: ## Type check with mypy and pyright
 	uv run mypy src/ tests/ tools/
 	uv run pyright src/ tests/ tools/
 
-check: design-shadow lint type test check-oo check-coupling check-suppressions ## Run all quality gates
+check: lint type test check-oo check-coupling check-suppressions check-layers check-design check-goal ## Run all quality gates
 
 model-check: ## Type-check (fuzz) and model-check (ProB) every standards/*.tex model; not part of check
 	uv run python tools/model_check.py
@@ -106,6 +105,18 @@ check-suppressions: ## Suppression-count regression gate
 
 update-suppressions: ## Update suppression baseline
 	uv run oo-ratchet suppressions $(SRC) --update
+
+check-layers: ## Layer-import ratchet (the four rings in pyproject.toml)
+	uv run oo-ratchet layers $(SRC) --check $(LAYERS_BASE)
+
+update-layers: ## Drop retired layer edges from the baseline (extra flags: LAYERS_UPDATE)
+	uv run oo-ratchet layers $(SRC) --update $(LAYERS_UPDATE)
+
+check-design: ## Design gate: no added gate-capable finding against DESIGN_BASE
+	uv run oo-ratchet design "$(SRC)" --base-ref "$${DESIGN_BASE}" --enforce
+
+check-goal: ## Goal target in pyproject.toml; an unmet enforce goal exits 1
+	uv run oo-ratchet goal show $(SRC) $(GOAL_BASE)
 
 format: ## Auto-format code
 	uv run ruff format .

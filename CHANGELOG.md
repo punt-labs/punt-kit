@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `make check` runs `check-layers` and `check-goal` alongside the OO,
+  coupling, suppression and design gates. `check-layers` fails on any import
+  between rings that the committed layers baseline does not list.
+  `check-goal` runs `oo-ratchet goal show`. The layers goal in
+  `pyproject.toml` is now `mode = "enforce"` at `allow = 86`, today's count,
+  so a new crossing fails `make check`. A test holds that allowance equal to
+  the measured count, because `goal show` only warns when an allowance rises.
+  `make update-layers` drops retired crossings from the baseline. The Ratchet
+  workflow runs layers and goal against the merge base on pull requests. On
+  pushes to `main` it runs layers (`--tripwire`), design and goal against the
+  pre-push tip, and warns when it has to fall back to `HEAD~1`. Each ratchet
+  step runs every gate before failing, so one failure no longer hides the
+  others' verdicts.
+
 - `make model-check` type-checks every `standards/*.tex` Z model with fuzz
   and runs each probcli check its header declares
   (`% model-check: timeout=N expect=pass|goal|invariant ARGS...`).
@@ -132,6 +146,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `make design-shadow` is renamed `make check-design`, the name python-oo-ratchet
+  uses; its `DESIGN_BASE` ref and verdicts are unchanged. The Ratchet workflow's
+  step is now "Design ratchet".
 - Upgrade the quality-gate dev dependency from `punt-oo-ratchet==0.9.1` to
   `0.10.0`. A file's count of internal imports may now rise up to its limit
   without failing `make check-coupling`. Every gate refuses a source or

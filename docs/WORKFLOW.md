@@ -106,14 +106,16 @@ it), and is never a mission worker or evaluator.
 
 Every implementation mission in punt-kit carries this block verbatim in its
 contract. `make check` runs ruff, mypy, pyright, shellcheck, pytest, and the
-four gates from the pinned dev package
+six gates from the pinned dev package
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/) on
 `src/punt_kit/`: OO must-improve, coupling/cohesion regression-only,
-suppression-count regression-only, and the design gate against the merge base
-with `origin/main` (override `DESIGN_BASE`). `make report` shows per-file OO metrics.
-After passing, use `make update-oo`, `make update-coupling`, and
-`make update-suppressions`; stage changed root baselines and audit logs with
-the source. The [adoption rule](../lang-rules/python/python-oo-adoption.md)
+suppression-count regression-only, layer-import regression-only, the design
+gate against the merge base with `origin/main` (override `DESIGN_BASE`), and
+the goal target in `pyproject.toml` (the layers goal is enforced).
+`make report` shows per-file OO metrics.
+After passing, use `make update-oo`, `make update-coupling`,
+`make update-suppressions`, and `make update-layers`; stage the changed
+baselines and audit logs under `.punt-labs/oo-ratchet/` with the source. The [adoption rule](../lang-rules/python/python-oo-adoption.md)
 defines seeding and the PR merge-base / main post-merge CI wiring.
 The standing block reads:
 
@@ -126,7 +128,8 @@ The standing block reads:
 > forwarding to the first — is rejected even when the gate goes green.
 >
 > **Ratchets.** No OO metric regresses on a touched file and at least one
-> improves. Coupling/cohesion and suppression counts must not regress.
+> improves. Coupling/cohesion, suppression counts and layer crossings must
+> not regress.
 > Commit updated baselines and audit logs with the source; never hand-edit
 > them or rebaseline existing debt to make a gate pass.
 >
