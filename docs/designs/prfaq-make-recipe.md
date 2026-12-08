@@ -707,10 +707,8 @@ fixes a choice the issue left open, and is phrased for a one-word ruling.
 3. **`standards/makefile.md` "Template: `prfaq` target" is replaced.** The
    section's text becomes the hardened recipe as rendered, with the
    `TEX_FILES` opt-in rule and the § 3.4 contract table, and says the
-   section is rendered by `punt seed makefile`, not copied. A change that
-   shifts a documented rule in a standard is a cross-repo breaking change
-   under `CLAUDE.md` "Ethos & Delegation", so the sibling owners are
-   messaged before merge. Recommend the replacement. Confirm or
+   section is rendered by `punt seed makefile`, not copied. Recommend the
+   replacement. Confirm or
    course-correct.
 4. **cryptd's hand-rolled block is replaced by the managed section.** The
    issue treats cryptd as done ("formerly cryptd"); the design brings it

@@ -193,7 +193,7 @@ The sort is the standard's. What each rank means here:
    contradicts what the fleet runs (see the fleet reality check in
    `CLAUDE.md`).
 3. **Active epic continuity.** A standards rewrite in flight across sibling
-   repos keeps its claim until every affected repo has adopted it.
+   repos keeps its claim until done.
 4. **Debt that blocks throughput.** Release phases without a failure
    harness; standards text that duplicates another standard; plugin
    commands, skills, or hooks that reach outside `plugin/` at runtime.
