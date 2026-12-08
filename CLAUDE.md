@@ -243,17 +243,17 @@ See [DESIGN.md](DESIGN.md) DES-013, DES-014, and DES-016 for the full rationale.
 
 See the [PR and Review standard](standards/pr-review.md) for the full specification.
 
-PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo and Bugbot once at open, at most two rounds, Copilot only on request.
+PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open, at most two rounds, Copilot only on request.
 
 1. **Create PR** via `mcp__github__create_pull_request`. Prefer MCP GitHub tools over `gh` CLI where possible.
-2. **Read all feedback** once Qodo and Bugbot have reported, using MCP tools:
+2. **Read all feedback** once Qodo has reported, using MCP tools:
    - `mcp__github__pull_request_read` with `get_reviews` — check review verdicts
    - `mcp__github__pull_request_read` with `get_review_comments` — read inline comments
 3. **Take every comment seriously.** If a reviewer flags it, you fix it. There is no such thing as "pre-existing" or "unrelated to this change" — if you can see it, you own it. If you genuinely disagree, explain why in a reply — do not silently ignore.
 4. **Fix and push once per round.** The second round happens only after a High finding was fixed.
-5. **Merge when `merge_gate` in [pr-review.md](standards/pr-review.md) returns true.** CI green and resolved threads are not enough: Qodo and Bugbot must be in for the round, the head must be reviewed, every finding answered, and no escalation open. Use `mcp__github__merge_pull_request` (not `gh pr merge`, which has local side effects).
+5. **Merge when `merge_gate` in [pr-review.md](standards/pr-review.md) returns true.** CI green and resolved threads are not enough: Qodo must be in for the round, the head must be reviewed, every finding answered, and no escalation open. Use `mcp__github__merge_pull_request` (not `gh pr merge`, which has local side effects).
 
-**Verification.** `merge_gate` requires `verified_ok`: `gstack-qa` drives the changed artifact through its real entry point and certifies the commit SHA before the PR opens. punt-kit's verification — the three entry points (the installed `punt` wheel; a headless `claude -p --plugin-dir plugin` session for anything under `plugin/`; `sh install.sh`), its `verify_exempt` set, the per-workflow certifications, and its human-judged exception (none) — is defined in [docs/WORKFLOW.md](docs/WORKFLOW.md) under "Verification".
+**Verification.** `merge_gate` requires `verified_ok`: `gstack-qa` (the ethos plugin's `ethos:gstack-qa` skill) drives the changed artifact through its real entry point and certifies the commit SHA before the PR opens. punt-kit's verification — the three entry points (the installed `punt` wheel; a headless `claude -p --plugin-dir plugin` session for anything under `plugin/`; `sh install.sh`), its `verify_exempt` set, the per-workflow certifications, and its human-judged exception (none) — is defined in [docs/WORKFLOW.md](docs/WORKFLOW.md) under "Verification".
 
 ## Design Decisions
 

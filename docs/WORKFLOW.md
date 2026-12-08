@@ -83,10 +83,13 @@ spot.
 
 A docs-only PR (every changed file `verify_exempt`) is verified by
 `npx markdownlint-cli2` on each changed `.md` with zero findings and a
-read-through of the rendered text, and on each changed `.tex` by `fuzz -t`
-plus `probcli` as the file's header or the companion `.md` it names
-prescribes (a `*_buggy.tex` passes when `probcli` reports the violation it
-was built to show); no QA certification is needed.
+read-through of the rendered text, and on each changed Z model by
+`make model-check`. Every Z model lives directly in `standards/` (a test
+fails on a tracked `.tex` model anywhere else; `prfaq.tex` is a document, not
+a model). The target type-checks every `standards/*.tex` model with
+`fuzz -t` and runs the `probcli` checks its header declares (a `*_buggy.tex`
+passes when `probcli` reports the violation it was built to show); no QA
+certification is needed. `make model-check` is never part of `make check`.
 
 ## Worker/evaluator table
 
@@ -96,8 +99,9 @@ cross-repo breaking changes; the fleet reality check), and is not repeated
 here.
 
 The mission-dispatchable workers for punt-kit are the handles in that table.
-`gstack-qa` is the QA agent for the verification above and is never a mission
-worker or evaluator.
+`gstack-qa` is the QA workflow for the verification above, supplied by the
+ethos plugin as the `ethos:gstack-qa` skill (this repo keeps no agent file for
+it), and is never a mission worker or evaluator.
 
 ## The standing worker contract
 
@@ -160,23 +164,21 @@ implementation mission, and the operator ratifies the design:
 ## Formal classes
 
 Each class has a model, or acquires one with its first change, checked by
-`fuzz` (type-check) and `probcli` (model-check) and kept beside the standard
-or code it describes.
+`fuzz` (type-check) and `probcli` (model-check) through `make model-check`,
+and kept beside the standard or code it describes.
 
 1. **The PR review state machine.** `standards/pr-review.md`'s review
    markers, Qodo sessions and the outage fallback, findings and `answered`,
-   rulings, escalations, `merge_gate` (machine A), and the Bugbot run,
-   rerun, window, and ruling behavior (machine B). Models:
-   `standards/pr-review-model.tex` and
-   `standards/pr-review-model-bugbot.tex`; the check commands and cardinality
-   bounds are in each file's header.
+   rulings, escalations, and `merge_gate`. Model:
+   `standards/pr-review-model.tex`; the cardinality bounds `make
+   model-check` runs are in its header.
 2. **The `punt release run` phase sequence.** `src/punt_kit/release.py`, phases
    1 through 11, and `--resume-from`. It is a formal class because it is a
    sequential state machine with irreversible transitions (tag push, PyPI
    publish, sibling-repo PRs) and re-entry at any phase, so a wrong
    `--resume-from` precondition can re-run or skip an irreversible step.
    The first change in this class writes its model at
-   `standards/release-model.tex`, beside the other two.
+   `standards/release-model.tex`, beside the PR review model.
 
 ## Backlog ordering for punt-kit
 

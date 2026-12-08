@@ -160,7 +160,7 @@ transitions:
 | `type` | `script` \| `llm` | no | `script` (default) or `llm` for a judgment guard-check. |
 | `context` | string | llm guard-check | Guidance for the judgment; the executor reports PASS/FAIL. |
 
-Two guard-check types exist because the merge gate needs both. Four of its five
+Two guard-check types exist because the merge gate needs both. Three of its four
 clauses are deterministic (CI status, thread count, timestamp arithmetic) and
 are `check` shell. One clause — "no unaddressed **material** findings" — is
 irreducibly a judgment: materiality and "addressed" are what the leader decides
@@ -441,16 +441,11 @@ states:
           - description: Copilot reviewed the latest commit, or reviewed
               earlier and CI has been green more than ten minutes
             check: ./scripts/reviewer-gate.sh ${pr} copilot 600
-          # merge_gate clause 3: Bugbot reviewed latest, OR never reviewed
-          # this PR and >6min have passed since CI went green
-          - description: Bugbot reviewed the latest commit, or never reviewed
-              this PR and more than six minutes have passed since CI went green
-            check: ./scripts/reviewer-gate.sh ${pr} bugbot 360
-          # merge_gate clause 4: zero unresolved review threads
+          # merge_gate clause 3: zero unresolved review threads
           - description: Zero unresolved review threads
             check: |
               test "$(./scripts/unresolved-threads.sh ${pr})" -eq 0
-          # merge_gate clause 5: latest review round has no unaddressed
+          # merge_gate clause 4: latest review round has no unaddressed
           # material findings — the one judgment clause
           - description: The latest review round has no unaddressed material
               findings (fixed-and-resolved, or documented dismissal, counts as
@@ -566,13 +561,13 @@ states:
 `./scripts/reviewer-gate.sh <pr> <reviewer> <seconds>` encapsulates the
 two-armed clause for one reviewer: pass if that reviewer reviewed the latest
 commit, **or** the fallback holds — for Copilot, reviewed an earlier commit and
-CI green longer than `<seconds>`; for Bugbot, never reviewed this PR and more
-than `<seconds>` since CI went green. Naming the reviewer and the window as
-arguments keeps the two clauses one script with the difference in data, not two
-copies of shell. The exact `gh`/GraphQL incantations live in `pr-review.md` and
-`git.md`; the point here is the DSL shape and the 1:1 mapping to the five
-clauses, annotated inline. Where these five scripts live and ship — vendored
-with `punt` versus repo-local — is open question 6.
+CI green longer than `<seconds>`. Naming the reviewer and the window as
+arguments keeps the clause one script with the difference in data, so a
+reviewer added later is a new line, not a new copy of shell. The exact
+`gh`/GraphQL incantations live in `pr-review.md` and `git.md`; the point here
+is the DSL shape and the 1:1 mapping to the four clauses, annotated inline.
+Where these five scripts live and ship — vendored with `punt` versus
+repo-local — is open question 6.
 
 ### 3.1 Invariants this machine maintains
 
@@ -581,7 +576,7 @@ Written as invariants, since state machines are the home ground for them:
 1. **Single position.** Exactly one `current` state exists at all times,
    persisted before control returns. There is no "between states."
 2. **Merge only through the gate.** `merging` is reachable only from `watch`'s
-   second transition, whose `when` is the entire five-clause `merge_gate`.
+   second transition, whose `when` is the entire four-clause `merge_gate`.
    There is no other edge into `merging` or to `gh pr merge`. This is the DSL
    form of workflow invariant 2 ("a satisfied merge gate means merge — and the
    gate is the only path").

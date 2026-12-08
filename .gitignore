@@ -58,6 +58,9 @@
 *.tmp
 CLAUDE.md.tmp
 
+# --- Formal models: probcli writes <model>.fuzz beside each .tex ---
+standards/*.fuzz
+
 # --- Worktrees ---
 .worktrees/
 

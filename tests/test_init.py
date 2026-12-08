@@ -824,6 +824,20 @@ def test_init_manual_steps_name_the_packaged_pr_agent_template(
     assert Path(match.group(1)).is_file()
 
 
+def test_init_manual_steps_name_qodo_as_the_only_remote_reviewer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Qodo is the one remote reviewer; no step asks to configure another bot."""
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "test-pkg"\n')
+
+    run_init(str(tmp_path))
+
+    out = capsys.readouterr().out
+    assert "set Qodo 'Review every push' to Disable" in out
+    assert "bugbot" not in out.lower()
+    assert "cursor" not in out.lower()
+
+
 def test_init_reports_why_each_rule_was_removed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

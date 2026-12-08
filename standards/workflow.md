@@ -1,6 +1,6 @@
 # Workflow Standards
 
-**Updated:** 2026-10-27
+**Updated:** 2026-12-07
 
 How Punt Labs teams track work, delegate it, develop code, and ship it. All
 work runs as **three nested loops**. The outermost loop owns the backlog:
@@ -110,8 +110,8 @@ everything else: the backlog, the missions, the review cycles, and the
 merges.
 
 **Review of code is agent-owned end to end**: the evaluator inside each
-mission, the local review agents on the diff, and the remote reviewers
-(Qodo, Bugbot) on the PR. There is no human code-review gate. The
+mission, the local review agents on the diff, and the remote reviewer
+(Qodo) on the PR. There is no human code-review gate. The
 operator reads code in the IDE, but that inspection is separate, feeds
 design discussion only, and nothing in these loops waits on it; when it
 happens, it happens locally, before the PR — the PR is a merge gate, not a
@@ -410,9 +410,8 @@ function pr_loop(unit):
                                           #   push, once the unit is verified
                                           #   and merge-ready
     push; create the PR
-        # Qodo reviews once, on open (.pr_agent.toml); Bugbot reviews once,
-        #   on its own, at open — no "bugbot run" comment for round 1; a
-        #   Copilot review is requested only if the repo's WORKFLOW.md says so
+        # Qodo reviews once, on open (.pr_agent.toml); a Copilot review is
+        #   requested only if the repo's WORKFLOW.md says so
     schedule a background poll            # 3m while a review is pending, 15m
                                           #   after; never a blocking watch,
                                           #   never a foreground sleep loop
@@ -422,13 +421,12 @@ function pr_loop(unit):
     # where a closed issue returns to the funnel, so "closed" still means
     # merged at every batch exit.
 
-# Terms (round, trigger, head, qodo_in, bugbot_in, rerun, copilot_in,
-# pending, finding, answered, new High, escalation, skipped, reviewed_head,
-# delta_head, delta_base, delta range, bugbot_open, bugbot_stuck) are defined
-# in pr-review.md, with the full poll_tick; pr-review-model.tex and
-# pr-review-model-bugbot.tex model-check them.
-# A round is the PR open (round 1) or one "/agentic_review" plus one
-# "bugbot run" comment (round 2, only after a High fix; the last).
+# Terms (round, trigger, head, qodo_in, copilot_in, pending, finding,
+# answered, new High, escalation, skipped, reviewed_head, delta_head,
+# delta_base, delta range) are defined in pr-review.md, with the full
+# poll_tick; pr-review-model.tex model-checks them.
+# A round is the PR open (round 1) or one "/agentic_review" comment
+# (round 2, only after a High fix; the last).
 
 function poll_tick(pr):
     state = current reviews, threads, checks
@@ -441,28 +439,6 @@ function poll_tick(pr):
             it completes round N only if it completed — on an error, re-run
             once, then report to the operator and stop
                                           # outage fallback; ledger path
-    if a Bugbot run of any round M <= N completed without a finished
-            review (failure, timeout, or cancelled) and no rerun(M) was
-            posted:
-        comment "bugbot run"; and, for each such M, a ledger comment
-            "rerun(M): <failed check-run id>"
-                                          # rerun(M): once per round, even
-                                          #   after the fallback elapsed or
-                                          #   round 2 opened; it restarts
-                                          #   the window; then the fallback
-    if a bugbot_stuck run (open over 60 minutes) has no "bugbot run" comment
-            since it got stuck: comment "bugbot run"   # once; cancel nothing
-    if a run is still bugbot_stuck 30 minutes after that comment and no
-            escalation has been posted for this run:
-        post an escalation comment        # once, ever, per run; "proceed":
-                                          #   the run is abandoned, the ledger
-                                          #   entry names its check-run id,
-                                          #   and bugbot_open ignores it;
-                                          #   "wait": the escalation closes,
-                                          #   bugbot_open stays true until the
-                                          #   run ends or the operator later
-                                          #   rules "proceed" on it, with no
-                                          #   new escalation
     for each finding not answered(f) and not under an open escalation
             nor in a diff whose block escalation is open:
         if N == 2 and f is a new High with no ruling:
@@ -510,7 +486,7 @@ function poll_tick(pr):
                                           #   worker
     if not skipped(pr) and not pending(pr) and N == 1
             and a High was fixed since trigger(1):
-        comment "/agentic_review"; comment "bugbot run"   # round 2, the last
+        comment "/agentic_review"         # round 2, the last
     if not pending(pr) and no delta review is running
             and the PR head is neither reviewed_head nor delta_head:
         run code_reviewer locally on the delta range; its findings are
@@ -529,21 +505,15 @@ function poll_tick(pr):
             failure is a finding like any other
         else: report to the operator and stop   # no verification policy: the
                                           #   gate is incomplete
-    cadence = 15m if not pending(pr) and not bugbot_open and no finding is
-              unanswered, else 3m         # reschedule the poll when it changes
+    cadence = 15m if not pending(pr) and no finding is unanswered, else 3m
+                                          # reschedule the poll when it changes
     re-read state                         # the gate must see this tick's push
     if merge_gate(state): merge (squash); close_out()
 
 function merge_gate(state) -> bool:
     return CI green on the latest commit
-       and not pending(pr)                # Qodo and Bugbot in for the round
+       and not pending(pr)                # Qodo in for the round
                                           #   (and Copilot, if requested)
-       and not bugbot_open                # any queued or in-progress run on
-                                          #   any commit of the PR, whatever
-                                          #   its age, unless ruled
-                                          #   "proceed": its findings land
-                                          #   before the merge, until it ends
-       and every round with a failed Bugbot run has its rerun(N)
        and reviewed_head is the PR head   # bot-authored PRs included
        and every finding is answered
        and zero unresolved review threads
@@ -583,10 +553,6 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
                                           --   only the human-judged part
   ∧ ciGreen(head(pr))
   ∧ ¬ pending(pr)                         -- every requested review is in
-  ∧ ¬ bugbotOpen(pr)                      -- no Bugbot run on any commit of
-                                          --   the PR was open at merge
-  ∧ bugbotRerunsPosted(pr)                -- each round with a failed run
-                                          --   had its rerun(N)
   ∧ reviewedHead(pr) = head(pr)           -- merged code was reviewed, bot-
                                           --   authored PRs included
   ∧ (∀ f : findings(pr) • answered(f))    -- fixed on head, or reasoned
@@ -657,7 +623,7 @@ verified by a lint pass and a read-through.
 
 ### Remote review and merge
 
-Remote review (Qodo, Bugbot) is an automated second opinion on
+Remote review (Qodo) is an automated second opinion on
 already-clean code, at most two rounds — sequencing, dismissal rules, and the
 round-2 trigger are owned by [PR and Review](pr-review.md). The `merge_gate` predicate above
 is the whole merge decision: when it returns true, merge — do not ask, do
@@ -809,8 +775,8 @@ contract, or amends a standard consumed by other repos.
 A mission is **not required** for:
 
 - T4 changes — no issue, no mission; the commit is the record
-- Review-cycle fix rounds — findings from local review agents or remote
-  reviewers (Qodo, Bugbot) may be fixed by a bare `Agent()` spawn without
+- Review-cycle fix rounds — findings from local review agents or the remote
+  reviewer (Qodo) may be fixed by a bare `Agent()` spawn without
   a mission contract. The finding is the spec and the write set is obvious,
   so a contract adds nothing. Spawn the domain specialist, not a generic
   shell — a Python finding goes to the Python worker. The leader reviews the

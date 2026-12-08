@@ -4,11 +4,21 @@
 % A Z specification of the engine-session lifecycle of the punt-kit standard
 % standards/mcp-caller-identity.md, section 4.2 (Layer 2).
 %
-% Type-check:  fuzz -t standards/mcp-caller-identity-lifecycle.tex
-% Model-check: see standards/mcp-caller-identity-lifecycle.md for the exact
-%   probcli commands.  The safety properties I1--I6 are stated in the schema
-%   Safety and checked as reachability goals (a state invariant would make
-%   ProB disable the violating operation instead of reporting it).
+% Check: make model-check. It type-checks this file with fuzz -t, then runs
+% each "model-check:" line below as probcli <this file> <args>, under the
+% line's timeout in seconds. The safety properties I1--I6 are stated in the
+% schema Safety and checked as reachability goals of their violation (a
+% state invariant would make ProB disable the violating operation instead
+% of reporting it). Results: standards/mcp-caller-identity-lifecycle.md.
+% expect=pass needs every state visited with no counterexample: no
+% deadlock, then no reachable violation of each invariant.
+% model-check: timeout=3600 expect=pass -model_check -p MAX_OPERATIONS 1000 -p TIME_OUT 900000
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#(a,b).(a:hs & b:hs & a/=b & hsid(a)=hsid(b))"
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#h.(h:hs & hst(h)=ended & endby(h)/=lastrun(hsid(h)))"
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#s.(s:dursid & (s/:ran(hsid) or #h.(h:hs & hsid(h)=s & h/:dur)))"
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#h.((h:kept & (hst(h)/=dormant or h/:dom(resown))) or (h:hs & hst(h)=ended & h:dom(resown)))"
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#h.(h:hs & hpid(h)/=lastrun(hsid(h)))"
+% model-check: timeout=3600 expect=pass -model_check -nodead -p MAX_OPERATIONS 1000 -p TIME_OUT 900000 -goal "#h.(h:dom(resown) & resown(h)/=hpid(h))"
 %
 
 \documentclass[a4paper,10pt,fleqn]{article}

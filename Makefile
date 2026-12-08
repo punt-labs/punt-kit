@@ -1,4 +1,4 @@
-.PHONY: help hooks test test-changed test-push test-quarantine test-quarantine-run test-nightly coverage coverage-ci lint type check check-oo report update-oo check-coupling update-coupling check-suppressions update-suppressions check-comments check-docstrings check-standards build-api-docs format build smoke-candidate clean depot prfaq clean-tex
+.PHONY: help hooks model-check test test-changed test-push test-quarantine test-quarantine-run test-nightly coverage coverage-ci lint type check check-oo report update-oo check-coupling update-coupling check-suppressions update-suppressions check-comments check-docstrings check-standards build-api-docs format build smoke-candidate clean depot prfaq clean-tex
 
 SRC := src/punt_kit/
 .DEFAULT_GOAL := help
@@ -81,6 +81,9 @@ type: ## Type check with mypy and pyright
 	uv run pyright src/ tests/ tools/
 
 check: design-shadow lint type test check-oo check-coupling check-suppressions ## Run all quality gates
+
+model-check: ## Type-check (fuzz) and model-check (ProB) every standards/*.tex model; not part of check
+	uv run python tools/model_check.py
 
 check-oo: ## OO must-improve ratchet
 	uv run oo-ratchet oo $(SRC) --check $(OO_BASE)

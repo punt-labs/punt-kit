@@ -46,6 +46,28 @@ def _private_git_config(tmp_path_factory: pytest.TempPathFactory) -> Iterator[No
         yield
 
 
+_MODEL_CHECKERS = ("probcli", "fuzz")
+_REFUSED = 97
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_model_checkers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    # ProB runs for hours and only under make model-check. A test that reaches
+    # probcli or fuzz by name gets a stand-in that fails, not the real tool.
+    guard = tmp_path_factory.mktemp("model-checkers")
+    for name in _MODEL_CHECKERS:
+        stand_in = guard / name
+        stand_in.write_text(
+            f"#!/bin/sh\necho '{name} runs only under make model-check' >&2\n"
+            f"exit {_REFUSED}\n",
+            encoding="utf-8",
+        )
+        stand_in.chmod(0o755)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("PATH", f"{guard}{os.pathsep}{os.environ.get('PATH', '')}")
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     # COLUMNS applies to new consoles; patch the import-time consoles directly.

@@ -1,39 +1,34 @@
 %
 % **Introduced:** 2026-10-26
 %
-% A Z model of the PR review state in standards/pr-review.md, in two
-% machines checked separately (section "Two machines"):
-%   pr-review-model.tex         (this file) machine A, the review side:
-%     the review markers (reviewed_head, delta_head, delta_base), Qodo
-%     sessions and the outage fallback, findings and answered(f), fix and
-%     dismiss rulings, finding escalations, and merge_gate.
-%   pr-review-model-bugbot.tex  machine B, the Bugbot side: runs, rerun(N),
-%     the 30-minute window, stuck runs, proceed and wait rulings.
+% A Z model of the PR review state in standards/pr-review.md: the review
+% markers (reviewed_head, delta_head, delta_base), Qodo sessions and the
+% outage fallback, findings and answered(f), fix and dismiss rulings,
+% finding escalations, and merge_gate.
 %
-% Type-check:  fuzz -t standards/pr-review-model.tex
-% Model-check (precise, no symmetry):
-%   timeout 900 probcli standards/pr-review-model.tex -model_check \
-%     -card COMMIT 3 -card FINDING 1 -p MAX_INITIALISATIONS 10
-%   (1,973,091 states, all visited, about 9 minutes and 5 GB)
-% Model-check (two findings, precise, smaller commit scope):
-%   timeout 900 probcli standards/pr-review-model.tex -model_check \
-%     -card COMMIT 2 -card FINDING 2 -p MAX_INITIALISATIONS 10
-%   (774,800 states, 3,762,928 transitions, all visited, no
-%   counterexample, about 160 s and 2 GB)
-% COMMIT 3 with FINDING 2 does not finish in 8 GB and is not part of the
-% check.
-% probcli writes pr-review-model.fuzz beside the file; do not commit it.
+% Check: make model-check. It type-checks this file with fuzz -t, then runs
+% each "model-check:" line below as probcli <this file> <args>, under the
+% line's timeout in seconds; expect=pass needs every state visited with no
+% counterexample. COMMIT 3 with FINDING 2 is not part of the check.
+%
+% Precise, no symmetry (660,063 states, 2,034,666 transitions, about
+% 36 minutes and 1.9 GB):
+% model-check: timeout=3600 expect=pass -model_check -card COMMIT 3 -card FINDING 1 -p MAX_INITIALISATIONS 10
+% Two findings, precise, smaller commit scope (243,246 states, 922,622
+% transitions, about 8 minutes and 0.8 GB):
+% model-check: timeout=1200 expect=pass -model_check -card COMMIT 2 -card FINDING 2 -p MAX_INITIALISATIONS 10
 %
 % Named assumptions (each is outside the model; the consequence is stated):
 %  A1 Time is abstract. Every "30 minutes have passed" is an event the
 %     checker may fire at any point, including earlier than 30 minutes. This
 %     only adds behaviours, so safety results carry over.
-%  A2 Copilot, CI, and demo_ok are not modelled. copilot_in is a conjunct of
-%     pending, so leaving it out lets the delta review and round 2 start
-%     earlier than the prose allows: more behaviours, not fewer. CI and the
-%     demo gate are conjuncts of merge_gate only; a CI failure or a failed
-%     demo is a finding (FindingArrives) answered by a fix push.
-%  A3 Findings from any source (Copilot, a human, Bugbot, Qodo, a late bot
+%  A2 Copilot, CI, and verified_ok are not modelled. copilot_in is a
+%     conjunct of pending, so leaving it out lets the delta review and round
+%     2 start earlier than the prose allows: more behaviours, not fewer. CI
+%     and verified_ok are conjuncts of merge_gate only; a CI failure or a
+%     failed verification is a finding (FindingArrives) answered by a fix
+%     push.
+%  A3 Findings from any source (Copilot, a human, Qodo, a late bot
 %     comment, a failed demo) arrive through FindingArrives at any time
 %     before merge. Only the delta review's own findings are tied to its
 %     completion, because Promote reads them.
@@ -66,13 +61,17 @@
 %     modelled. The prose is only stricter: FixBlocked returns unruled
 %     findings to the pool, and the prose adds an open escalation that
 %     blocks Merge and holds the diff's findings until the ruling.
+%  A10 Review threads are not modelled. merge_gate's "zero unresolved review
+%     threads" has no conjunct here: the model treats an answered finding as
+%     done. The prose is only stricter, since it also needs each answered
+%     finding's thread resolved, so the safety results carry over.
 %
 \documentclass{article}
 \usepackage{fuzz}
 
 \begin{document}
 
-\title{A Formal Model of the PR Review State (\texttt{pr-review.md}), machine A: review}
+\title{A Formal Model of the PR Review State (\texttt{pr-review.md})}
 \author{Punt Labs}
 \maketitle
 
@@ -87,79 +86,30 @@ local review or push.
 Every non-merged state can still move, so the only waits are on the operator,
 the author, or a bot.
 
-The named assumptions A1--A9 in the file header bound what the result covers.
+The named assumptions A1--A10 in the file header bound what the result covers.
 
-\section{Two machines}
+\section{Deadlock freedom}
 
-One machine with both sides has a state space ProB cannot hold: at 2 commits,
-1 finding, and 1 run it is 899,610 states, and 3 commits do not finish in
-30 GB. The review side and the Bugbot side share only $round$, $skipped$, and
-$merged$, and each reads the other only through the gate. So each is checked
-alone, with the other side replaced by an abstraction that allows at least
-every behaviour the real side has.
-
-\textbf{The interface.} The Bugbot side contributes two predicates to the
-review side:
-\begin{itemize}
-\item $bugbot\_in(round)$, a conjunct of $\lnot pending$;
-\item $bugbot\_clear$: no live run without a ``proceed'' ruling and no open
-  run escalation, a conjunct of $merge\_gate$.
-\end{itemize}
-The review side contributes $round$ (round 2 opens only through
-$OpenRound2$) and the moment of $Merge$.
-
-\textbf{Machine A} (this file) replaces Bugbot with $bbIn$ and $bbClear$.
-Each becomes true through a one-shot event and then stays true. The review
-side reads both only positively, in guards, so a monotone true enables at least
-every review step the real Bugbot side enables: each real trace, projected onto
-the review variables, is a trace of machine A with the abstract events
-inserted where the real predicate first held.
-
-\textbf{Machine B} (\texttt{pr-review-model-bugbot.tex}) replaces the review
-side with two events: round 2 may open whenever Bugbot is in for round 1, and
-$Merge$ may fire whenever the Bugbot conjuncts hold. Both are weaker than the
-real guards, so each real trace projected onto the Bugbot variables is a trace
-of machine B.
-
-\textbf{Why the split is sound.} Each invariant mentions the variables of one
-machine plus the shared $round$, $skipped$, and $merged$. It holds on every
-real trace, because the trace's projection is a trace of the machine that owns
-the invariant.
-
-Deadlock freedom rests on a lemma, stated, proved by cases, and checked as I6
-in machine B: in every non-merged state where none of B's own events is
-enabled ($BugbotStart$ aside, which the proof does not need), the Bugbot
-conjuncts hold. B's $OpenRound2$ and $Merge$ are not among B's own events:
-they stand for the review side, so B being deadlock-free says nothing on its
-own, and the argument does not use it. Take a real non-merged state where
-nothing can move. B's own events are real events with the same guards, so all
-are disabled, and by the lemma $bugbot\_clear$ and $bugbot\_in(round)$ hold
-(the latter unless the PR is skipped, where $\lnot pending$ does not read it).
-Project the trace onto machine A with $BugbotInArrives$ for the current round
-and $BugbotClears$ inserted just before this state where they have not yet
-fired. $BugbotInArrives$ is inserted on a skipped PR too, harmlessly:
-$NotPending$ reads $bbIn$ only when $skipped = no$. Neither abstract event is
-enabled in the projected state, since both have fired. Every other variable is
-the real one, and A reads $bbIn$ and $bbClear$ only positively. Machine A has
-no deadlock, so some A event is enabled in the projected state. Each such
-event is enabled in the real state too, implies another A event that is, or
-is held only by an A2 conjunct, whose own event (a Copilot review or its 30
-minutes, CI completing, the demo) then moves. Besides the A2 conjuncts, three
-A guards are weaker than the real ones:
+ProB finds no deadlock in this model, so in every non-merged state some model
+event is enabled. Each such event is enabled in the real state too, implies
+another model event that is, or is held only by an A2 or A10 conjunct, whose
+own event (a Copilot review or its 30 minutes, CI completing, the
+verification, the leader resolving an answered finding's thread) then moves. Besides the A2 conjuncts, three model guards are weaker
+than the real ones:
 \begin{itemize}
 \item $EscalateFinding$ takes any unanswered finding, not only a new High.
   $AnswerLedger$ has the same finding guard: the real ledger answer covers a
   finding that is not a new High, the real escalation one that is.
 \item $FallbackStart$ may fire before 30 minutes (A1): the real ``30 minutes
   pass'' event moves.
-\item $OpenRound2$ omits ``a High was fixed''. With $bbClear = yes$, $Merge$
-  is enabled, or one of these is: $RuleDismiss$ ($escF \neq \emptyset$),
-  $FixBlocked$ ($fixing \cup fixPending \neq \emptyset$), $AnswerLedger$,
-  $DeltaReviewCompletes$ ($deltaRun \neq \emptyset$), $DeltaReviewStart$
-  ($head \notin deltaHead$), or $Promote$ ($head \in deltaHead$, every finding
-  answered).
+\item $OpenRound2$ omits ``a High was fixed''. $Merge$ is enabled, or one of
+  these is: $RuleDismiss$ ($escF \neq \emptyset$), $FixBlocked$ ($fixing \cup
+  fixPending \neq \emptyset$), $AnswerLedger$, $DeltaReviewCompletes$
+  ($deltaRun \neq \emptyset$), $DeltaReviewStart$ ($head \notin deltaHead$),
+  or $Promote$ ($head \in deltaHead$, every finding answered).
 \end{itemize}
-So the real state can move, and the real system has no deadlock.
+So a real non-merged state can always move, and the real system has no
+deadlock.
 
 \section{Given sets and enumerations}
 
@@ -228,15 +178,6 @@ any of them runs.
   qodoRun, fbRun : ROUND \pfun COMMIT
 \end{schema}
 
-\textbf{The Bugbot interface.} $bbIn$ is the rounds whose $bugbot\_in$ the
-Bugbot side has reported; $bbClear$ reports $bugbot\_clear$. Both are
-monotone (section ``Two machines'').
-
-\begin{schema}{BugbotIface}
-  bbIn : \power ROUND \\
-  bbClear : Flag
-\end{schema}
-
 \textbf{Findings and escalations.} Any number of findings may be escalated at
 once ($escF$). $fixPending$ holds findings the operator ruled ``fix'' whose fix
 has not yet landed; $fixing$ holds unruled findings whose fix commit awaits
@@ -262,7 +203,6 @@ $ledgered$ (findings answered by a ledger line or a Qodo CLI dismiss).
   Commits \\
   Review \\
   Qodo \\
-  BugbotIface \\
   Issues \\
   Gate
 \end{schema}
@@ -272,17 +212,16 @@ them in every state it visits. They live in $Invariant$, not in $State$: a
 predicate of $State$ is part of every $\Delta State$, so it would silently
 disable a violating operation instead of reporting it.
 (I1) A merge leaves every commit in the head's history covered by a review
-and every finding answered. (Machine B states the Bugbot half of I1.)
+and every finding answered.
 (I2) Every commit in a reviewed marker's history was covered by a completed
 review.
 (I3) No delta review re-covers a commit an earlier review already covered.
-(I5) A finding ruled ``fix'' is answered only by a fix push, or by a later
+(I4) A finding ruled ``fix'' is answered only by a fix push, or by a later
 ``dismiss'' ruling after its fix was blocked.
-(I7) Every answer has one recorded path (a pushed fix, a ``dismiss'' ruling,
+(I5) Every answer has one recorded path (a pushed fix, a ``dismiss'' ruling,
 or a ledger line), and no finding is answered while its fix awaits local
 review or push. $fixPending \cap answered = \emptyset$ lives here, not in
 $Issues$, so a violating operation is reported, not disabled.
-(I4, the Bugbot fallback, and I6, the deadlock lemma, are machine B's.)
 
 \begin{schema}{Invariant}
   State
@@ -301,12 +240,12 @@ $Issues$, so a violating operation is reported, not disabled.
 \section{Derived terms}
 
 $\lnot pending$: a skipped PR waits on no bot review; any other PR needs Qodo
-and Bugbot in for the current round.
+in for the current round.
 
 \begin{schema}{NotPending}
   State
 \where
-  skipped = yes \lor ( round \in qodoDone \land round \in bbIn )
+  skipped = yes \lor round \in qodoDone
 \end{schema}
 
 $reviewed\_head$ never moves backward. A completing review moves it to the
@@ -355,8 +294,6 @@ no finding.
   fbStarted' = \emptyset \\
   qodoRun' = \emptyset \\
   fbRun' = \emptyset \\
-  bbIn' = \emptyset \\
-  bbClear' = no \\
   findings' = \emptyset \\
   answered' = \emptyset \\
   escF' = \emptyset \\
@@ -369,40 +306,6 @@ no finding.
   merged' = no
 \end{schema}
 
-\section{The Bugbot interface events}
-
-Bugbot reports $bugbot\_in$ for the current round, once.
-
-\begin{schema}{BugbotInArrives}
-  \Delta State \\
-  \Xi Commits \\
-  \Xi Review \\
-  \Xi Qodo \\
-  \Xi Issues \\
-  \Xi Gate
-\where
-  merged = no \\
-  round \notin bbIn \\
-  bbIn' = bbIn \cup \{ round \} \\
-  bbClear' = bbClear
-\end{schema}
-
-Bugbot reports $bugbot\_clear$, once.
-
-\begin{schema}{BugbotClears}
-  \Delta State \\
-  \Xi Commits \\
-  \Xi Review \\
-  \Xi Qodo \\
-  \Xi Issues \\
-  \Xi Gate
-\where
-  merged = no \\
-  bbClear = no \\
-  bbClear' = yes \\
-  bbIn' = bbIn
-\end{schema}
-
 \section{Branch operations}
 
 $Push$ adds a commit on top of the head.
@@ -411,7 +314,6 @@ $Push$ adds a commit on top of the head.
   \Delta State \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate \\
   c? : COMMIT
@@ -430,7 +332,6 @@ marker is an ancestor of it. Its content keeps every fix (A7).
   \Delta State \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate \\
   c? : COMMIT
@@ -450,7 +351,6 @@ A Qodo session starts for the current round, once per round, on the head.
   \Delta State \\
   \Xi Commits \\
   \Xi Review \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate
 \where
@@ -470,7 +370,6 @@ on, not the head now, and completes the round that started it.
 \begin{schema}{QodoCompletes}
   \Delta State \\
   \Xi Commits \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate \\
   n? : ROUND
@@ -502,7 +401,6 @@ once per round. A1 lets it start before 30 minutes.
   \Delta State \\
   \Xi Commits \\
   \Xi Review \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate
 \where
@@ -519,7 +417,6 @@ once per round. A1 lets it start before 30 minutes.
 \begin{schema}{FallbackCompletes}
   \Delta State \\
   \Xi Commits \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate \\
   n? : ROUND
@@ -553,7 +450,6 @@ In round 2 the leader escalates a new High instead of answering it.
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -578,7 +474,6 @@ A ``dismiss'' ruling answers the finding as soon as it is recorded.
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -603,7 +498,6 @@ its fix lands ($FixPush$).
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -629,7 +523,6 @@ left unanswered.
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -655,7 +548,6 @@ A finding arrives from any source at any time before the merge (A3).
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -681,7 +573,6 @@ take this path.
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -706,7 +597,6 @@ exists and awaits local review. It answers nothing yet, whatever the source.
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING
 \where
@@ -730,7 +620,6 @@ answers the finding. Only now is the finding answered.
   \Delta State \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   f? : FINDING \\
   c? : COMMIT
@@ -755,14 +644,12 @@ answers the finding. Only now is the finding answered.
 \section{Rounds}
 
 Round 1 is in and a High was fixed: the leader opens round 2, the last, with
-``/agentic\_review'' and the round-2 ``bugbot run'' trigger. That trigger is not
-a $rerun$ (machine B). $head(2)$ is the head now.
+``/agentic\_review''. $head(2)$ is the head now.
 
 \begin{schema}{OpenRound2}
   \Delta State \\
   \Xi Commits \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate
 \where
@@ -797,7 +684,6 @@ this path with no marker at all.
   \Delta State \\
   \Xi Commits \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate
 \where
@@ -827,7 +713,6 @@ findings like any other.
   \Delta State \\
   \Xi Commits \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Gate \\
   new? : \power FINDING
 \where
@@ -864,7 +749,6 @@ sets, never the review in flight (defect (5)).
   \Delta State \\
   \Xi Commits \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues \\
   \Xi Gate
 \where
@@ -886,21 +770,18 @@ sets, never the review in flight (defect (5)).
 
 \section{Merge}
 
-$merge\_gate$: nothing pending, Bugbot clear, the head reviewed, every finding
-answered, at most two rounds, no open finding escalation. Machine B checks the
-Bugbot conjuncts.
+$merge\_gate$: nothing pending, the head reviewed, every finding answered, at
+most two rounds, no open finding escalation.
 
 \begin{schema}{Merge}
   \Delta State \\
   \Xi Commits \\
   \Xi Review \\
   \Xi Qodo \\
-  \Xi BugbotIface \\
   \Xi Issues
 \where
   merged = no \\
   NotPending \\
-  bbClear = yes \\
   head \in reviewedHead \\
   findings \subseteq answered \\
   round \leq 2 \\
