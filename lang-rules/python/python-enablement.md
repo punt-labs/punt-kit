@@ -21,7 +21,9 @@ tests.
 Read and write host files as bytes (or with `newline=""`) so no line ending
 is translated. Hold `fcntl.flock(fd, LOCK_EX)` on the sibling
 `.<host>.punt-import.lock` for the whole read-modify-write, named from the
-host path as written. Resolve the target with `os.path.realpath`; unless
+host path as written. Resolve the target with `os.path.realpath`. A resolved
+path that is still a link (`os.path.islink`) is a loop, because `realpath`
+stops on one instead of raising: refuse it. Unless
 `Path(target).is_relative_to(Path(host).parent.resolve())`, refuse before any
 file changes with an error naming `repr(target)`, so control characters are
 escaped. Then write a
