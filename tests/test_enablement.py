@@ -223,6 +223,43 @@ class TestHardening:
         assert not (repo / ".claude").exists()
         assert not (repo / ".punt-labs").exists()
 
+    def test_outside_link_is_named_before_its_target_is_read(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text("```\nopen fence\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.local.md").symlink_to(victim)
+
+        report = PuntEnablement(repo, Scope.LOCAL).enable()
+
+        assert "links outside its directory" in report.error
+        assert victim.read_text() == "```\nopen fence\n"
+        assert not (repo / ".claude").exists()
+
+    def test_disable_refuses_host_linked_outside_before_any_change(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        assert not PuntEnablement(repo, Scope.PROJECT).enable().error
+        outside = tmp_path / "outside.md"
+        outside.write_bytes((repo / "CLAUDE.md").read_bytes())
+        (repo / "CLAUDE.md").unlink()
+        (repo / "CLAUDE.md").symlink_to(outside)
+        settings = (repo / ".claude" / "settings.json").read_bytes()
+
+        result = runner.invoke(
+            app, ["--json", "disable", str(repo), "--scope", "project"]
+        )
+
+        assert result.exit_code == 1
+        assert "outside" in json.loads(result.stdout)["error"]
+        assert (repo / ".claude" / "settings.json").read_bytes() == settings
+        assert (repo / ".punt-labs" / "punt" / "enabled").exists()
+        assert IMPORT_LINE in outside.read_text()
+
     def test_refuses_symlinked_subtree(self, tmp_path: Path) -> None:
         outside = tmp_path / "outside"
         outside.mkdir()

@@ -45,6 +45,23 @@ class ClaudeMarkers:
         self._file = document
         return self
 
+    def validate(self) -> None:
+        """Raise if :meth:`update` would refuse the file, before anything is written.
+
+        Raises:
+            ReleaseError: The file cannot be read as UTF-8, or it is a link to a
+                file outside its directory.
+        """
+        self._target()
+        if self._file.path.exists():
+            self._file.read()
+
+    def _target(self) -> Path:
+        try:
+            return ClaudeMdImport.write_target(self._file.path)
+        except ValueError as exc:
+            raise ReleaseError(str(exc)) from exc
+
     def update(self, references: str) -> list[str]:
         """Remove legacy sections and add references unless already present.
 
@@ -55,12 +72,8 @@ class ClaudeMarkers:
                 link to a file outside its directory.
             OSError: The updated file cannot be written.
         """
-        try:
-            target = ClaudeMdImport.write_target(self._file.path)
-        except ValueError as exc:
-            raise ReleaseError(str(exc)) from exc
         with ClaudeMdImport(self._file.path, _PUNT_IMPORT).locked():
-            return self._update_locked(references, target)
+            return self._update_locked(references, self._target())
 
     def _update_locked(self, references: str, target: Path) -> list[str]:
         if not self._file.path.exists():

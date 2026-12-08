@@ -196,7 +196,7 @@ class PuntEnablement:
         files = (self._guide, self._marker, inventory, opt_out)
         if refusal := self._refusal(
             *files, *((disabled,) if self._scope is Scope.LOCAL else ())
-        ):
+        ) or ClaudeMdImport.link_refusal(self._root / self._scope.host):
             return self._report(
                 "enable", error=refusal, reason="unsafe activation target"
             )
@@ -204,8 +204,6 @@ class PuntEnablement:
             return self._report(
                 "enable", error=UNCLOSED_FENCE, reason="unclosed guide fence"
             )
-        # Refuse a host linked outside the checkout before anything is written.
-        ClaudeMdImport.write_target(self._root / self._scope.host)
         if refresh and (refusal := self._inventory_refusal(inventory)):
             return self._report("enable", error=refusal)
         self._guard(self._guide, inventory, disabled)
@@ -278,7 +276,9 @@ class PuntEnablement:
         """
         disabled = self._root / DISABLED
         extra = disabled if self._scope is Scope.LOCAL else self._root / OPT_OUT
-        if refusal := self._refusal(self._marker, extra):
+        if refusal := self._refusal(self._marker, extra) or ClaudeMdImport.link_refusal(
+            self._root / self._scope.host
+        ):
             return self._report(
                 "disable", error=refusal, reason="unsafe activation target"
             )
@@ -295,7 +295,7 @@ class PuntEnablement:
         changes = revoked.lines("removed from", self._scope.settings)
         try:
             self._withdraw(changes, mask_project=mask_project, opt_out=opt_out)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return self._report(
                 "disable", tuple(changes), error=str(exc), reason=type(exc).__name__
             )

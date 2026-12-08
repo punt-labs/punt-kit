@@ -317,10 +317,19 @@ class ClaudeMdImport:
         target = host.resolve()
         if not target.is_relative_to(host.parent.resolve()):
             raise ValueError(
-                f"{host.name} links outside its directory to {target}; "
+                f"{host.name} links outside its directory to {str(target)!r}; "
                 "refusing to write through it"
             )
         return target
+
+    @classmethod
+    def link_refusal(cls, host: Path) -> str:
+        """Return why :meth:`write_target` refuses *host*, or "" when it accepts it."""
+        try:
+            cls.write_target(host)
+        except ValueError as exc:
+            return str(exc)
+        return ""
 
     @staticmethod
     def _validate(import_line: str) -> None:

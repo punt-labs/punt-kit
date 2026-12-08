@@ -314,6 +314,35 @@ class TestSymlink:
 
         assert victim.read_text() == f"keep me\n{_LINE}\n"
 
+    def test_refusal_escapes_control_characters_in_the_target(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "evil\x1b[31m.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside") as raised:
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert "\x1b" not in str(raised.value)
+        assert "\\x1b" in str(raised.value)
+
+    def test_writes_through_an_inside_link_reached_by_a_linked_parent(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "AGENTS.md").write_text("base\n")
+        (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+        via = tmp_path / "via"
+        via.symlink_to(repo, target_is_directory=True)
+
+        assert ClaudeMdImport(via / "CLAUDE.md", _LINE).register() is True
+
+        assert (repo / "AGENTS.md").read_text() == f"base\n{_LINE}\n"
+
     def test_writes_through_a_link_into_a_subdirectory(self, tmp_path: Path) -> None:
         real = tmp_path / "docs" / "AGENTS.md"
         real.parent.mkdir()

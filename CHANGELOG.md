@@ -40,8 +40,9 @@ All notable changes to this project will be documented in this file.
 - `punt enable`, `punt disable` and `punt repo init` no longer write through a
   `CLAUDE.md` or `CLAUDE.local.md` that is a symlink to a file outside its own
   directory. A checkout could link `CLAUDE.md` to, say, `~/.bashrc` and have
-  punt rewrite it. Such a link is now refused with an error naming its target,
-  and `enable` refuses before writing anything. A link that stays inside the
+  punt rewrite it. Such a link is now refused before any file is written, with
+  an error naming its target; control characters in the target are escaped so
+  they cannot alter the terminal. A link that stays inside the
   repository, such as `CLAUDE.md -> AGENTS.md`, is still written through and
   kept.
 

@@ -144,20 +144,20 @@
   },
   "src/punt_kit/claude_markers.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.22,
+    "avg_params": 1.0,
     "max_complexity": 10.0,
-    "avg_complexity": 3.22,
-    "module_size": 102.0,
+    "avg_complexity": 2.91,
+    "module_size": 107.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_kit/claude_md.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.81,
+    "avg_params": 0.82,
     "max_complexity": 8.0,
-    "avg_complexity": 3.48,
-    "module_size": 224.0,
+    "avg_complexity": 3.41,
+    "module_size": 231.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -296,8 +296,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 1.4,
     "max_complexity": 9.0,
-    "avg_complexity": 3.96,
-    "module_size": 286.0,
+    "avg_complexity": 4.04,
+    "module_size": 287.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -346,7 +346,7 @@
     "avg_params": 1.14,
     "max_complexity": 16.0,
     "avg_complexity": 6.09,
-    "module_size": 524.0,
+    "module_size": 523.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

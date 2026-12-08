@@ -231,6 +231,24 @@ def test_init_refuses_a_host_linked_outside_the_project(
     assert victim.read_text() == "keep me\n"
 
 
+def test_init_refuses_an_outside_link_before_writing_anything(tmp_path: Path) -> None:
+    """The refusal comes before any workflow or pyproject.toml is written."""
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me\n")
+    project = tmp_path / "project"
+    project.mkdir()
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text('[project]\nname = "demo"\nversion = "0.1.0"\n')
+    (project / "CLAUDE.md").symlink_to(victim)
+
+    with pytest.raises(CommandFailure):
+        run_init(str(project), language="python")
+
+    assert sorted(p.name for p in project.iterdir()) == ["CLAUDE.md", "pyproject.toml"]
+    assert pyproject.read_text() == '[project]\nname = "demo"\nversion = "0.1.0"\n'
+    assert victim.read_text() == "keep me\n"
+
+
 def test_migration_failed_replace_preserves_original(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
