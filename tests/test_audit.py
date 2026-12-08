@@ -743,6 +743,8 @@ def test_audit_accepts_plugin_setup_delegated_to_the_cli(
         '"$INSTALL_DIR/$BINARY" install --no-plugin',
         '"$BINARY" install --no-plugin --help',
         '"$BINARY" install --scope user --dry-run',
+        '"$BINARY" install --dry-run=1',
+        '"$BINARY" install --no-plugin=true',
     ],
 )
 def test_audit_rejects_a_line_that_is_not_the_clis_install(
