@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from punt_kit.audit_github import GithubSettingsAudit
+from punt_kit.audit_install_sh import InstallScriptAudit
 from punt_kit.audit_repo_config import RepoConfigAudit
 from punt_kit.audit_report import (
     FAIL,
@@ -42,23 +43,6 @@ logger = logging.getLogger(__name__)
 
 TEMPLATES = importlib.resources.files("punt_kit") / "templates"
 _DEFAULTS = AuditOptions()
-
-
-def _doctor_invocation(binaries: list[str]) -> re.Pattern[str]:
-    """Match a line that runs the binary's doctor: ``<binary> doctor``.
-
-    The first token (quoted or not, optionally after ``if``) must contain a
-    ``$`` (``"$BINARY"``, ``"$INSTALL_DIR/$BINARY"``) or end with one of
-    ``binaries``; ``echo doctor``, ``# run doctor``, and a printf do not match.
-    ``doctor`` must be the whole argument: followed by whitespace, a shell
-    operator, or the end of the line, so ``doctor-check`` is a different
-    subcommand, not a run of doctor.
-    """
-    names = "|".join(map(re.escape, binaries)) or "(?!)"
-    binary = rf'"?(?:[\w./{{}}-]*\$[\w$./{{}}-]*|(?:[\w./-]*/)?(?:{names}))"?'
-    return re.compile(
-        rf"^[ \t]*(?:if[ \t]+)?{binary}[ \t]+doctor(?=[ \t;|&)]|$)", re.MULTILINE
-    )
 
 
 def run_audit(path: str, *, options: AuditOptions = _DEFAULTS) -> tuple[int, int]:
@@ -106,7 +90,7 @@ def run_audit(path: str, *, options: AuditOptions = _DEFAULTS) -> tuple[int, int
         *RepoConfigAudit(info).checks(),
         partial(_check_makefile, info),
         partial(_check_plugin_dev_isolation, info),
-        partial(_check_install_sh, info),
+        InstallScriptAudit(info).findings,
         partial(_check_readme_sha_pins, info),
         partial(_check_plugin_version_sync, info),
         GithubSettingsAudit(info.root).findings,
@@ -128,61 +112,24 @@ def _guarded(check: Callable[[], Findings]) -> Findings:
         return [(FAIL, "Project files are readable", escape(str(exc)))]
 
 
+# The CI workflows each language needs, before the docs workflow every repo needs.
+_CI_WORKFLOWS: dict[str | None, tuple[str, ...]] = {
+    "python": ("lint", "test"),
+    "node": ("lint",),
+    "swift": ("build",),
+}
+
+
 def _check_ci(info: ProjectInfo) -> list[tuple[str, str, str]]:
     """Check CI workflow existence per project type."""
-    results: list[tuple[str, str, str]] = []
     workflows_dir = info.root / ".github" / "workflows"
-
-    if info.language == "python":
-        lint_exists = (workflows_dir / "lint.yml").exists()
-        results.append(
-            (
-                PASS if lint_exists else FAIL,
-                "CI lint workflow exists",
-                ".github/workflows/lint.yml" if lint_exists else "Missing lint.yml",
-            )
-        )
-
-        test_exists = (workflows_dir / "test.yml").exists()
-        results.append(
-            (
-                PASS if test_exists else FAIL,
-                "CI test workflow exists",
-                ".github/workflows/test.yml" if test_exists else "Missing test.yml",
-            )
-        )
-
-    elif info.language == "node":
-        lint_exists = (workflows_dir / "lint.yml").exists()
-        results.append(
-            (
-                PASS if lint_exists else FAIL,
-                "CI lint workflow exists",
-                ".github/workflows/lint.yml" if lint_exists else "Missing lint.yml",
-            )
-        )
-
-    elif info.language == "swift":
-        build_exists = (workflows_dir / "build.yml").exists()
-        results.append(
-            (
-                PASS if build_exists else FAIL,
-                "CI build workflow exists",
-                ".github/workflows/build.yml" if build_exists else "Missing build.yml",
-            )
-        )
-
-    # All repos should have docs.yml
-    docs_exists = (workflows_dir / "docs.yml").exists()
-    results.append(
-        (
-            PASS if docs_exists else FAIL,
-            "CI docs workflow exists",
-            ".github/workflows/docs.yml" if docs_exists else "Missing docs.yml",
-        )
-    )
-
-    return results
+    names = (*_CI_WORKFLOWS.get(info.language, ()), "docs")
+    return [
+        (PASS, f"CI {name} workflow exists", f".github/workflows/{name}.yml")
+        if (workflows_dir / f"{name}.yml").exists()
+        else (FAIL, f"CI {name} workflow exists", f"Missing {name}.yml")
+        for name in names
+    ]
 
 
 def _check_tool_config(info: ProjectInfo) -> list[tuple[str, str, str]]:
@@ -565,40 +512,6 @@ def _check_plugin_dev_suffix(info: ProjectInfo) -> list[tuple[str, str, str]]:
             "Plugin name has -dev suffix",
             f"'{plugin_name}' — should be '{plugin_name}-dev'",
         )
-    ]
-
-
-def _check_install_sh(info: ProjectInfo) -> list[tuple[str, str, str]]:
-    """Check that hybrid projects have a compliant install.sh."""
-    if not info.is_hybrid:
-        return []
-
-    if not (install_sh := info.root / "install.sh").exists():
-        return [(FAIL, "install.sh exists", "Hybrid project requires install.sh")]
-
-    content = TextFile(install_sh).read()
-    strict = "set -eu" in content
-    refreshes = "marketplace update" in content or "marketplace_update" in content
-    fallback = "insteadOf" in content
-    doctor = _doctor_invocation(info.cli_commands).search(content) is not None
-    doctor_missing = (
-        'Missing doctor verification step: expected a line running "$BINARY" doctor'
-        f" or one of: {', '.join(info.cli_commands)}"
-    )
-    # label -> (satisfied, detail when satisfied, detail when not)
-    rules: dict[str, tuple[bool, str, str]] = {
-        "install.sh has strict mode": (strict, "set -eu", "Missing set -eu"),
-        "install.sh refreshes marketplace": (
-            refreshes,
-            "",
-            "Missing marketplace update step (DES-003)",
-        ),
-        "install.sh has SSH fallback": (fallback, "", "Missing HTTPS fallback for SSH"),
-        "install.sh runs doctor": (doctor, "", doctor_missing),
-    }
-    return [(PASS, "install.sh exists", "")] + [
-        (PASS, label, ok_detail) if satisfied else (FAIL, label, missing)
-        for label, (satisfied, ok_detail, missing) in rules.items()
     ]
 
 

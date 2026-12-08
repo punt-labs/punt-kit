@@ -5,6 +5,42 @@ proposing changes to settled decisions. See
 [patterns/design-decision-log.md](patterns/design-decision-log.md) for the
 format spec.
 
+## DES-051: install.sh May Delegate Plugin Setup to the CLI's Install
+
+**Date:** 2026-12-08
+**Status:** SETTLED
+**Topic:** When `punt repo audit` accepts an `install.sh` that leaves marketplace refresh and the SSH fallback to the CLI
+
+### Design
+
+A line in `install.sh` that runs the CLI's own `install` command satisfies the
+marketplace-refresh and SSH-fallback rules (DES-003). The match is on the
+invocation `"$BINARY" install` (or `${BINARY}`, after an optional directory such
+as `"$INSTALL_DIR/"`, or one of the project's CLI names), optionally after `if`
+or `if !`. A line that also carries `--help`, `-h`, `--dry-run` or `--no-plugin`
+does no plugin step and does not count: anywhere on the line, so a `-h` in
+the failure text of the same line also refuses it.
+
+### Why
+
+The CLI owns the plugin steps: it runs the marketplace update and the HTTPS
+fallback itself. Repeating them in the shell script duplicates logic that drifts.
+The audit can only see the text of `install.sh`, not what another command does
+inside it, so it accepts the delegation by its invocation and leaves the CLI's
+behaviour to the CLI's own tests. A CLI whose `install` is not plugin setup
+(quarry's sets up its daemon) is trusted on `standards/distribution.md`'s rule
+that a delegated command carries all five plugin steps; if such an installer
+dropped its own refresh and fallback text, the audit would report it as
+delegated.
+
+### Alternatives Considered
+
+| Alternative | Why Rejected |
+|-------------|-------------|
+| Parse shell grammar to resolve the command | Heavy for a line-oriented audit, and it still cannot see inside the CLI's `install`. |
+| Read only the first argument for the no-op flags | Passes `"$BINARY" install --scope user --dry-run` and `--dry-run=1`; the flags are refused anywhere on the line instead. |
+| Trust the CLI's `install` without auditing the call | Accepts any `install` verb, including `$SUDO install` and `"$PIPX" install`, which do no plugin setup. The match is restricted to the project's own binary. |
+
 ## DES-045: Punt CLI Command Map
 
 **Date:** 2026-11-24

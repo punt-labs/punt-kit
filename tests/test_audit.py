@@ -12,6 +12,7 @@ import pytest
 from punt_kit import audit
 from punt_kit.audit import run_audit
 from punt_kit.audit_guide import GuideAudit
+from punt_kit.audit_install_sh import InstallScriptAudit
 from punt_kit.audit_report import AuditOptions
 from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.detect import detect
@@ -589,11 +590,7 @@ def test_audit_hybrid_install_sh_fails_no_doctor(tmp_path: Path) -> None:
 
 def _install_sh_findings(root: Path) -> list[tuple[str, str, str]]:
     """What the install.sh check reports for the project at ``root``."""
-    check = cast(
-        "Callable[[ProjectInfo], list[tuple[str, str, str]]]",
-        vars(audit)["_check_install_sh"],
-    )
-    return check(detect(root))
+    return InstallScriptAudit(detect(root)).findings()
 
 
 def test_audit_install_sh_fails_when_doctor_is_only_mentioned(tmp_path: Path) -> None:
@@ -683,6 +680,79 @@ def test_audit_passes_the_repositorys_own_install_sh_doctor_check() -> None:
     findings = _install_sh_findings(_REPO_ROOT)
 
     assert (PASS, "install.sh runs doctor", "") in findings
+
+
+_PLUGIN_RULES = ("install.sh refreshes marketplace", "install.sh has SSH fallback")
+
+
+def _plugin_rule_statuses(tmp_path: Path, line: str) -> dict[str, str]:
+    """Plugin-step findings for an installer whose plugin setup is only ``line``.
+
+    The installer has strict mode and runs doctor, but carries no
+    ``marketplace update`` and no ``insteadOf`` text of its own.
+    """
+    _make_compliant_hybrid(tmp_path)
+    (tmp_path / "install.sh").write_text(
+        f'#!/bin/sh\nset -eu\n{line}\n"$BINARY" doctor\n'
+    )
+    return {
+        label: status
+        for status, label, _ in _install_sh_findings(tmp_path)
+        if label in _PLUGIN_RULES
+    }
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '"$BINARY" install',
+        '"$BINARY" install || plugin_rc=$?',
+        '  if "$BINARY" install; then',
+        '  if ! "$BINARY" install; then',
+        "  test-cli install",
+        '"$INSTALL_DIR/$BINARY" install',
+        '"${BINARY}" install --scope user',
+    ],
+)
+def test_audit_accepts_plugin_setup_delegated_to_the_cli(
+    tmp_path: Path, line: str
+) -> None:
+    """An installer that runs the CLI's own ``install`` delegates the plugin steps.
+
+    The CLI command does the marketplace refresh and the SSH fallback, so the
+    shell script need not repeat them.
+    """
+    assert _plugin_rule_statuses(tmp_path, line) == dict.fromkeys(_PLUGIN_RULES, PASS)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "  echo install",
+        "# run test-cli install",
+        "printf 'run test-cli install\\n'",
+        '"$BINARY" install-hooks',
+        '"$BINARY" installer',
+        "  uv tool install test-cli",
+        '$SUDO install -m 0755 "$tmp" "$INSTALL_DIR/$BINARY"',
+        "${SUDO} install -m 755 a b",
+        '"$PIPX" install punt-x',
+        "$NPM install -g x",
+        '"$BINARY" install --help',
+        "test-cli install -h",
+        '"$BINARY" install --dry-run',
+        '"$INSTALL_DIR/$BINARY" install --no-plugin',
+        '"$BINARY" install --no-plugin --help',
+        '"$BINARY" install --scope user --dry-run',
+        '"$BINARY" install --dry-run=1',
+        '"$BINARY" install --no-plugin=true',
+    ],
+)
+def test_audit_rejects_a_line_that_is_not_the_clis_install(
+    tmp_path: Path, line: str
+) -> None:
+    """A mention of install, or another command's install, delegates nothing."""
+    assert _plugin_rule_statuses(tmp_path, line) == dict.fromkeys(_PLUGIN_RULES, FAIL)
 
 
 # --- install.sh behavior ---
