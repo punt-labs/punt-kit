@@ -153,7 +153,7 @@ The `punt@punt-labs` plugin adds these commands to Claude Code. The plugin does 
 | Slash Command | What it does |
 |---------------|-------------|
 | `/punt:init [path]` | Run `punt repo init` |
-| `/punt:audit [path] [--fix]` | Run `punt repo audit` |
+| `/punt:audit [path] [--fix] [--lint-markdown]` | Run `punt repo audit` |
 | `/punt:pii [path] [--staged]` | Run `punt repo scan-pii` |
 | `/punt:reconcile [path]` | Run `punt repo audit`, then have Claude compare the project's CI workflows, `CLAUDE.md`, and `pyproject.toml` with the standards and edit the parts that differ. Use it for changes that need judgment, which `punt repo audit --fix` does not make |
 | `/punt:auto <playbook>` | Run an automation playbook: `release`, `autopilot`, `makefile`, `permissions-rollout`, `reconcile-memory`, or `standards-rollout` |

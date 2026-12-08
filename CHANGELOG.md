@@ -257,7 +257,14 @@ All notable changes to this project will be documented in this file.
   rules, which can be JavaScript, so auditing an untrusted checkout ran its
   code. The default audit now prints an informational line instead; pass
   `--lint-markdown` to run the lint. When it runs, it uses
-  `markdownlint-cli2@0.24.2` rather than whatever version npx fetches that day.
+  `markdownlint-cli2@0.24.2` rather than whatever version npx fetches that day,
+  passes each tracked file as a literal path, and fails the audit naming the
+  cause when the lint cannot run (npx missing, a linter crash, a timeout, a git
+  error). Its error count now comes from the linter's error output, so a
+  failing lint no longer reports 0 errors.
+- `punt repo audit` no longer runs a command named in the audited checkout's
+  `.git/config`: its git calls turn off `core.fsmonitor`, which a copied
+  checkout could set to any program.
 
 ## [0.20.0] - 2026-11-25
 

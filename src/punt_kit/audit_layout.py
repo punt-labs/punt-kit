@@ -181,7 +181,7 @@ class LayoutAudit:
         """
         try:
             return subprocess.run(
-                ["git", *args],
+                ["git", "-c", "core.fsmonitor=false", *args],
                 cwd=str(self._root),
                 input=stdin,
                 capture_output=True,
