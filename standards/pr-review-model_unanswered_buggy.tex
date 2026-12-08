@@ -85,9 +85,9 @@ The named assumptions A1--A10 in the file header bound what the result covers.
 
 ProB finds no deadlock in this model, so in every non-merged state some model
 event is enabled. Each such event is enabled in the real state too, implies
-another model event that is, or is held only by an A2 conjunct, whose own
-event (a Copilot review or its 30 minutes, CI completing, the verification)
-then moves. Besides the A2 conjuncts, three model guards are weaker
+another model event that is, or is held only by an A2 or A10 conjunct, whose
+own event (a Copilot review or its 30 minutes, CI completing, the
+verification, the leader resolving an answered finding's thread) then moves. Besides the A2 conjuncts, three model guards are weaker
 than the real ones:
 \begin{itemize}
 \item $EscalateFinding$ takes any unanswered finding, not only a new High.

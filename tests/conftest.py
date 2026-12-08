@@ -58,9 +58,8 @@ def _no_model_checkers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Non
     for name in _MODEL_CHECKERS:
         stand_in = guard / name
         stand_in.write_text(
-            f"#!{sys.executable}\nimport sys\n"
-            f"sys.stderr.write('{name} runs only under make model-check\\n')\n"
-            f"sys.exit({_REFUSED})\n",
+            f"#!/bin/sh\necho '{name} runs only under make model-check' >&2\n"
+            f"exit {_REFUSED}\n",
             encoding="utf-8",
         )
         stand_in.chmod(0o755)

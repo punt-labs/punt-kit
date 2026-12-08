@@ -136,13 +136,23 @@ def test_invariant_run_needs_exactly_an_invariant_violation() -> None:
 
 def _stand_in(directory: Path, name: str, output: str) -> Path:
     """Write an executable that prints `output` and exits 0."""
+    text = directory / f"{name}.out"
+    text.write_text(output, encoding="utf-8")
     path = directory / name
-    path.write_text(
-        f"#!{sys.executable}\nimport sys\nsys.stdout.write({output!r})\n",
-        encoding="utf-8",
-    )
+    path.write_text(f'#!/bin/sh\nexec cat "{text}"\n', encoding="utf-8")
     path.chmod(0o755)
     return path
+
+
+def test_stand_ins_run_from_a_directory_with_spaces(tmp_path: Path) -> None:
+    """The stand-in names no interpreter, so a spaced path cannot split it."""
+    spaced = tmp_path / "a dir with spaces"
+    spaced.mkdir()
+    stand_in = _stand_in(spaced, "probcli", _CLEAN)
+
+    done = subprocess.run([stand_in], capture_output=True, text=True, check=True)
+
+    assert done.stdout == _CLEAN
 
 
 def _repo(tmp_path: Path, *headers: str) -> Path:
@@ -160,6 +170,19 @@ def test_main_fails_a_model_whose_goal_probcli_could_not_set(
     root = _repo(tmp_path, "% model-check: timeout=30 expect=pass -goal y=2\n")
     fuzz = _stand_in(tmp_path, "fuzz", "")
     probcli = _stand_in(tmp_path, "probcli", _BROKEN_GOAL)
+    argv = ["model_check", str(root), "--fuzz", str(fuzz), "--probcli", str(probcli)]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert main() == 1
+
+
+def test_main_fails_a_model_that_declares_no_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model whose declaration was lost is never explored; that fails."""
+    root = _repo(tmp_path, "% model-chek: timeout=30 expect=pass -model_check\n")
+    fuzz = _stand_in(tmp_path, "fuzz", "")
+    probcli = _stand_in(tmp_path, "probcli", _CLEAN)
     argv = ["model_check", str(root), "--fuzz", str(fuzz), "--probcli", str(probcli)]
     monkeypatch.setattr(sys, "argv", argv)
 
@@ -258,16 +281,30 @@ def test_every_control_goal_is_a_goal_its_main_model_checks() -> None:
 def test_every_main_model_goal_and_invariant_has_a_fidelity_control() -> None:
     """A goal no control reaches could be unreachable by construction."""
     controls = _controls()
-    reached: set[str] = {goal for c in controls for goal in _goals(c, "goal")}
     for model in models(_ROOT):
         if model.stem.endswith("_buggy"):
             continue
-        assert _goals(model, "pass") <= reached, model.name
         mine = [c for c in controls if _main_model(c) == model]
+        reached: set[str] = {goal for c in mine for goal in _goals(c, "goal")}
+        assert _goals(model, "pass") <= reached, model.name
         if "\\begin{schema}{Invariant}" in model.read_text(encoding="utf-8"):
             assert any(r.expect == "invariant" for c in mine for r in runs(c)), (
                 f"{model.name} has no invariant control"
             )
+
+
+def test_every_z_model_lives_where_the_runner_looks() -> None:
+    """A model outside standards/ would never be checked by make model-check."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "*.tex"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    checked = {m.relative_to(_ROOT).as_posix() for m in models(_ROOT)}
+
+    assert set(tracked) - checked == {"prfaq.tex"}
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")

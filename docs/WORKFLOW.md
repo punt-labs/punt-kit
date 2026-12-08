@@ -83,8 +83,10 @@ spot.
 
 A docs-only PR (every changed file `verify_exempt`) is verified by
 `npx markdownlint-cli2` on each changed `.md` with zero findings and a
-read-through of the rendered text, and on each changed `.tex` by
-`make model-check`, which type-checks every `standards/*.tex` model with
+read-through of the rendered text, and on each changed Z model by
+`make model-check`. Every Z model lives directly in `standards/` (a test
+fails on a tracked `.tex` model anywhere else; `prfaq.tex` is a document, not
+a model). The target type-checks every `standards/*.tex` model with
 `fuzz -t` and runs the `probcli` checks its header declares (a `*_buggy.tex`
 passes when `probcli` reports the violation it was built to show); no QA
 certification is needed. `make model-check` is never part of `make check`.
@@ -97,8 +99,9 @@ cross-repo breaking changes; the fleet reality check), and is not repeated
 here.
 
 The mission-dispatchable workers for punt-kit are the handles in that table.
-`gstack-qa` is the QA agent for the verification above and is never a mission
-worker or evaluator.
+`gstack-qa` is the QA workflow for the verification above, supplied by the
+ethos plugin as the `ethos:gstack-qa` skill (this repo keeps no agent file for
+it), and is never a mission worker or evaluator.
 
 ## The standing worker contract
 

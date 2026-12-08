@@ -10,7 +10,8 @@ by every probcli run its header declares, one per line::
 (``*_buggy.tex``): ProB must report exactly one error, ``goal_found`` or
 ``invariant_violation``. probcli exits 0 even when a goal fails to parse, so
 the verdict is read from its error summary, never from the exit status alone.
-A run that times out never meets its expectation. The ``.fuzz`` file probcli
+A run that times out never meets its expectation, and a model that declares
+no run fails rather than passing on fuzz alone. The ``.fuzz`` file probcli
 writes beside a model is removed after its runs. Any failure fails the check.
 """
 
@@ -146,7 +147,7 @@ class _Checker:
             typer.echo(output)
         self._report(f"{model.name} fuzz", argv, code == 0, time.monotonic() - start)
         if not declared:
-            typer.echo(f"{model.name}: no model-check line; fuzz only")
+            self._report(f"{model.name} declares no model-check run", [], False, 0)
         try:
             for run in declared:
                 argv = [self._probcli, str(model), *run.args]
