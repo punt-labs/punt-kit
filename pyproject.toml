@@ -215,8 +215,13 @@ domain = [
     "punt_kit.phases.shared.version_assignment",
 ]
 
+# The target "oo-ratchet goal show" (make check-goal) measures. The layers
+# allowance is enforced: a gap above it fails make check. Every other table
+# advises. goal show only warns when an allowance rises, so
+# tests/test_ratchet_workflow.py holds the layers allowance equal to the
+# measured count: a commit that retires a crossing lowers it in the same change.
 [tool.oo-ratchet.goal.layers]
-mode = "advise"
+mode = "enforce"
 allow = 86
 
 [tool.oo-ratchet.goal.design]

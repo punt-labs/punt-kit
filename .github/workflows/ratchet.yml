@@ -32,9 +32,14 @@ jobs:
           case "${HEAD_REF}" in
             release/*|post-release/*) OO_ARGS="${OO_ARGS} --allow-no-improvement" ;;
           esac
-          make check-oo OO_BASE="${OO_ARGS}"
-          make check-coupling COUPLING_BASE="--base-ref ${BASE} --require-base"
-          make check-suppressions SUPPRESSION_BASE="--base-ref ${BASE} --require-base"
+          # Run every gate so one failure does not hide another's verdict.
+          status=0
+          make check-oo OO_BASE="${OO_ARGS}" || status=1
+          make check-coupling COUPLING_BASE="--base-ref ${BASE} --require-base" || status=1
+          make check-suppressions SUPPRESSION_BASE="--base-ref ${BASE} --require-base" || status=1
+          make check-layers LAYERS_BASE="--base-ref ${BASE} --require-base" || status=1
+          make check-goal GOAL_BASE="--base-ref ${BASE}" || status=1
+          exit "${status}"
       - name: Ratchets (main, post-merge tripwire)
         if: github.event_name == 'push'
         env:
@@ -45,13 +50,21 @@ jobs:
           if [ -n "${BEFORE}" ] && [ "${BEFORE}" != "0000000000000000000000000000000000000000" ] \
             && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             BASE="${BEFORE}"
+          else
+            echo "::warning::pre-push tip '${BEFORE}' is not available; the gates compare against HEAD~1 only"
           fi
-          make check-oo OO_BASE="--base-ref ${BASE} --require-base --allow-no-improvement --tripwire"
-          make check-coupling COUPLING_BASE="--base-ref ${BASE} --require-base --tripwire"
-          make check-suppressions SUPPRESSION_BASE="--base-ref ${BASE} --require-base --tripwire"
+          # Run every gate so one failure does not hide another's verdict.
+          status=0
+          make check-oo OO_BASE="--base-ref ${BASE} --require-base --allow-no-improvement --tripwire" || status=1
+          make check-coupling COUPLING_BASE="--base-ref ${BASE} --require-base --tripwire" || status=1
+          make check-suppressions SUPPRESSION_BASE="--base-ref ${BASE} --require-base --tripwire" || status=1
+          make check-layers LAYERS_BASE="--base-ref ${BASE} --require-base --tripwire" || status=1
+          make check-design DESIGN_BASE="${BASE}" || status=1
+          make check-goal GOAL_BASE="--base-ref ${BASE}" || status=1
+          exit "${status}"
 
       # Retain the verdict or input error even after another gate fails.
-      - name: Design ratchet (shadow gate)
+      - name: Design ratchet
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         shell: bash
         env:
@@ -59,9 +72,9 @@ jobs:
         run: |
           status=0
           {
-            echo '### Design ratchet (shadow gate)'
+            echo '### Design ratchet'
             echo '```text'
-            make design-shadow 2>&1 || status=$?
+            make check-design 2>&1 || status=$?
             echo '```'
             exit "${status}"
           } | tee -a "${GITHUB_STEP_SUMMARY}"
