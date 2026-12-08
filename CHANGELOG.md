@@ -26,7 +26,8 @@ All notable changes to this project will be documented in this file.
   "refreshes marketplace" and "SSH fallback", reported as "delegated to the
   CLI's install command". `echo install`, a comment, a printf,
   `install-hooks`, `uv tool install`, another tool's install (`$SUDO install`,
-  `"$PIPX" install`) and a `--help`, `-h` or `--dry-run` run do not count.
+  `"$PIPX" install`) and a line with `--help`, `-h`, `--dry-run` or
+  `--no-plugin` anywhere on it do not count.
   `standards/distribution.md` says the delegated command carries all five
   plugin steps: SSH fallback, marketplace refresh, uninstall before install,
   detect uninstall failure and stdin protection.

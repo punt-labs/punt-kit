@@ -84,14 +84,15 @@ class InstallScriptAudit:
         Only ``"$BINARY"`` (or ``${BINARY}``, after an optional directory such
         as ``"$INSTALL_DIR/"``) or one of the project's CLI names counts as the
         CLI: ``install`` is also a subcommand of coreutils, pipx and npm, so
-        ``$SUDO install`` or ``"$PIPX" install`` does not count. A run that
-        only asks for help or a dry run does not count either.
+        ``$SUDO install`` or ``"$PIPX" install`` does not count. A run with
+        ``--help``, ``-h``, ``--dry-run`` or ``--no-plugin`` anywhere on the
+        line does no plugin step, so it does not count either.
         """
         names = "|".join(map(re.escape, self._info.cli_commands)) or "(?!)"
         cli = rf'"?(?:[\w./${{}}-]*/)?(?:\$BINARY|\$\{{BINARY\}}|{names})"?'
         pattern = (
             rf"^[ \t]*(?:if[ \t]+)?{cli}[ \t]+install(?=[ \t;|&)]|$)"
-            r"(?![ \t]+(?:--help|-h|--dry-run)\b)"
+            r"(?![^\n]*[ \t](?:--help|-h|--dry-run|--no-plugin)(?=[ \t;|&)]|$))"
         )
         return re.search(pattern, content, re.MULTILINE) is not None
 
