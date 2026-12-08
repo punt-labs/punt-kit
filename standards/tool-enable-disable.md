@@ -361,7 +361,8 @@ leaves `git status --porcelain` empty.
     through an inside link, is refused too, never replaced by a regular
     file, and a link loop is refused. A dangling chain with a `..`
     component is refused: past a missing directory, where `..` leads cannot
-    be known. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
+    be known. So is a dangling link whose lexically resolved target exists,
+    which a linked directory climbing with `..` can produce. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
     writes, follows its link wherever it resolves: it is the user's own file,
     not a checkout's, and a dotfiles manager commonly links it outside
     `~/.claude`.

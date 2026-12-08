@@ -27,7 +27,9 @@ directory, and repeat until the path is not a link, refusing a chain longer
 than 40 links as a loop. Refuse the chain before any file changes if any link
 text has a `..` component: past a missing directory, `filepath.Join` cleans
 `missing/../AGENTS.md` lexically to a path the link never reaches, so the
-write would replace an existing file or leave the host dangling. Otherwise
+write would replace an existing file or leave the host dangling. Refuse it too
+when the final path exists: a linked directory on the way can climb with `..`
+onto an existing file that the host cannot be read through. Otherwise
 resolve the final path's deepest existing ancestor with `filepath.EvalSymlinks` (a linked
 directory on the way is followed, a loop refused) and join the missing
 components, which the write creates; check that path, so a dangling

@@ -408,11 +408,24 @@ class TestSymlink:
     ) -> None:
         (tmp_path / "CLAUDE.md").symlink_to("missing/../AGENTS.md")
 
-        with pytest.raises(ValueError, match="missing directory"):
+        with pytest.raises(ValueError, match="chain contains '..'"):
             ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
 
         assert not (tmp_path / "AGENTS.md").exists()
         assert not (tmp_path / "missing").exists()
+
+    def test_refuses_a_linked_directory_that_climbs_onto_a_file(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "real").mkdir()
+        (tmp_path / "real" / "AGENTS.md").write_text("keep me\n")
+        (tmp_path / "d").symlink_to("missing/../real")
+        (tmp_path / "CLAUDE.md").symlink_to("d/AGENTS.md")
+
+        with pytest.raises(ValueError, match="missing directory"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / "real" / "AGENTS.md").read_text() == "keep me\n"
 
     def test_names_an_unresolvable_link_without_calling_it_a_loop(
         self, tmp_path: Path

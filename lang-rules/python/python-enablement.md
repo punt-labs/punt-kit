@@ -35,9 +35,10 @@ TED-13's sorted insertion rather than copying that method. Test LF, CRLF and lon
 dangling fence, a host linked into its own directory (written through, link
 kept), a host linked outside it (refused, target unchanged), a dangling link
 outside it (refused, no file created), an inside link to a dangling link
-outside (refused, no file created), a dangling link that climbs with `..` past
-a missing directory (refused: `realpath` collapses `..` lexically there), a
-link loop (refused), the lock's name for a linked host, and two parallel
+outside (refused, no file created), a dangling link whose chain has a `..`
+component (refused: past a missing directory `realpath` collapses `..`
+lexically), a dangling link whose `realpath` result exists, as through a
+linked directory that climbs (refused, file unchanged), a link loop (refused), the lock's name for a linked host, and two parallel
 writers.
 
 ## PY-TED-2: Implement scoped enable and disable

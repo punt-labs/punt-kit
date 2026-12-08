@@ -340,11 +340,13 @@ class ClaudeMdImport:
         exist yet falls back to the non-strict result, which a new file is
         written to.
 
-        A dangling chain with a ``..`` component is refused: past a missing
-        directory (``missing/../AGENTS.md``) non-strict resolution collapses
-        ``..`` lexically, so it names a file the link never reaches, and
-        writing there would replace an existing file or leave the link
-        dangling.
+        Past a missing directory (``missing/../AGENTS.md``), non-strict
+        resolution collapses ``..`` lexically and names a file the link never
+        reaches. So a dangling target is refused when that named file exists,
+        whatever link on the path climbed to it, because writing there would
+        replace its contents; and when any link text in the host's own chain
+        has a ``..`` component, because where it leads past a missing
+        directory cannot be known.
 
         Raises:
             ValueError: The link, or a directory on its path, loops; the path
@@ -368,9 +370,15 @@ class ClaudeMdImport:
             raise ValueError(msg) from exc
         if target.is_symlink():
             raise ValueError(loop)
+        if target.exists():
+            msg = (
+                f"{host.name} links through a missing directory onto "
+                f"{str(target)!r}; refusing to write through it"
+            )
+            raise ValueError(msg)
         if ClaudeMdImport._climbs(host):
             msg = (
-                f"{host.name} climbs with '..' past a missing directory; "
+                f"{host.name} is a dangling link whose chain contains '..'; "
                 "refusing to write through it"
             )
             raise ValueError(msg)
