@@ -94,9 +94,8 @@ certification is needed. `make model-check` is never part of `make check`.
 ## Worker/evaluator table
 
 The table lives in [CLAUDE.md](../CLAUDE.md) under "Ethos & Delegation",
-beside the two rules that bind the same dispatch (standards diffs are
-cross-repo breaking changes; the fleet reality check), and is not repeated
-here.
+beside the fleet reality check that binds the same dispatch, and is not
+repeated here.
 
 The mission-dispatchable workers for punt-kit are the handles in that table.
 `gstack-qa` is the QA workflow for the verification above, supplied by the
@@ -154,8 +153,7 @@ implementation mission, and the operator ratifies the design:
 - A new `punt` subcommand, or a change to a subcommand's arguments or
   output format.
 - A new standard under `standards/`, or a change that removes or shifts a
-  documented rule in one (a cross-repo breaking change; `CLAUDE.md`,
-  "Ethos & Delegation").
+  documented rule in one.
 - A change to the plugin's layout: what `plugin/` contains, how a command
   resolves `${CLAUDE_PLUGIN_ROOT}`, or the dev/prod command pairing.
 - A change to the `punt release run` phase sequence or its `--resume-from`
@@ -195,7 +193,7 @@ The sort is the standard's. What each rank means here:
    contradicts what the fleet runs (see the fleet reality check in
    `CLAUDE.md`).
 3. **Active epic continuity.** A standards rewrite in flight across sibling
-   repos keeps its claim until every affected repo has acknowledged it.
+   repos keeps its claim until every affected repo has adopted it.
 4. **Debt that blocks throughput.** Release phases without a failure
    harness; standards text that duplicates another standard; plugin
    commands, skills, or hooks that reach outside `plugin/` at runtime.
