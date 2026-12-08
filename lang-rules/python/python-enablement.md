@@ -20,14 +20,19 @@ tests.
 
 Read and write host files as bytes (or with `newline=""`) so no line ending
 is translated. Hold `fcntl.flock(fd, LOCK_EX)` on the sibling
-`.<host>.punt-import.lock` for the whole read-modify-write. Resolve the
-target with `os.path.realpath`, write a
+`.<host>.punt-import.lock` for the whole read-modify-write, named from the
+host path as written. Resolve the target with `os.path.realpath`; unless
+`Path(target).is_relative_to(Path(host).parent.resolve())`, refuse before any
+file changes with an error naming `repr(target)`, so control characters are
+escaped. Then write a
 `tempfile.NamedTemporaryFile(dir=<resolved target's dir>, delete=False)`, and
 `os.replace` it over the resolved target with the original mode from
 `os.stat` (`0o644` for a new file). Port fence classification from
 `ClaudeMdImport` in `punt-labs/biff`; its `register()` appends, so implement
 TED-13's sorted insertion rather than copying that method. Test LF, CRLF and lone-CR hosts, a
-dangling fence, a symlinked host and two parallel writers.
+dangling fence, a host linked into its own directory (written through, link
+kept), a host linked outside it (refused, target unchanged), the lock's name
+for a linked host, and two parallel writers.
 
 ## PY-TED-2: Implement scoped enable and disable
 

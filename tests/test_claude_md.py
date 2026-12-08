@@ -212,6 +212,20 @@ class TestLockPath:
         ClaudeMdImport(host, _LINE).register()
         assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
 
+    def test_linked_host_locks_by_the_host_name_not_the_target(
+        self, tmp_path: Path
+    ) -> None:
+        # Two tools must contend for one lock however each reaches the file;
+        # naming it from the resolved target would split them.
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs" / "AGENTS.md").write_text("base\n")
+        (tmp_path / "CLAUDE.md").symlink_to("docs/AGENTS.md")
+
+        ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
+        assert not (tmp_path / "docs" / ".AGENTS.md.punt-import.lock").exists()
+
 
 class TestFenceMarkerMatching:
     """A fenced block only closes on a same-marker, equal-or-longer delimiter.
@@ -271,7 +285,10 @@ class TestFenceMarkerMatching:
 
 
 class TestSymlink:
-    """A symlinked host is followed to its real file; the link is preserved."""
+    """A host linked within its own directory is written through, link kept.
+
+    A host linked anywhere else is refused before any file changes.
+    """
 
     def test_writes_through_symlink(self, tmp_path: Path) -> None:
         real = tmp_path / "real-CLAUDE.md"

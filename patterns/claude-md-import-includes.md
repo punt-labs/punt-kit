@@ -55,7 +55,7 @@ bare `@`-import line to the host `CLAUDE.md`:
   the import; nothing is written to any user-scope file.
 - The line is bare — no heading, no comment, no marker — appended at end of
   file, matched exactly, removed exactly. The write is locked, atomic,
-  symlink-resolving, and byte-preserving
+  link-contained, and byte-preserving
   ([tool-enable-disable.md § 2.4](../standards/tool-enable-disable.md#24-import-line-rules)).
 - `enable` deposits the guide and overwrites its own `.punt-labs/<tool>/`
   subtree wholesale; re-running `enable` is the upgrade path — the guide is the
@@ -83,8 +83,9 @@ bare `@`-import line to the host `CLAUDE.md`:
 ## Known Uses
 
 - **biff** — reference implementation. `ClaudeMdImport`
-  (`src/biff/claude_md.py`) is the atomic, symlink-safe, byte-preserving,
-  fence-aware writer whose correctness each tool ports. The `@`-import load is
+  (`src/biff/plugins/claude_code/claude_md.py`) is the atomic, byte-preserving, fence-aware writer
+  whose correctness each tool ports; port the link-contained check from
+  punt-kit's `ClaudeMdImport.write_target` (`src/punt_kit/claude_md.py`). The `@`-import load is
   empirically verified against Claude Code.
 - **vox** — deposits its guide and the `@`-import line via `vox enable`;
   `vox disable` reverses them.

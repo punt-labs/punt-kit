@@ -214,6 +214,18 @@ def test_migration_replaces_atomically(tmp_path: Path) -> None:
     )
 
 
+def test_migration_locks_by_the_host_name_not_the_target(tmp_path: Path) -> None:
+    """The lock is the one every import writer takes for this host path."""
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "AGENTS.md").write_text("User prose.\n")
+    (tmp_path / "CLAUDE.md").symlink_to("docs/AGENTS.md")
+
+    ClaudeMarkers(TextFile(tmp_path / "CLAUDE.md")).update("## Standards References")
+
+    assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
+    assert not (tmp_path / "docs" / ".AGENTS.md.punt-import.lock").exists()
+
+
 def test_init_refuses_a_host_linked_outside_the_project(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -260,6 +260,21 @@ class TestHardening:
         assert (repo / ".punt-labs" / "punt" / "enabled").exists()
         assert IMPORT_LINE in outside.read_text()
 
+    def test_local_disable_refuses_host_linked_outside_before_any_change(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.local.md").symlink_to(victim)
+
+        report = PuntEnablement(repo, Scope.LOCAL).disable()
+
+        assert "links outside its directory" in report.error
+        assert victim.read_text() == "keep me\n"
+        assert sorted(p.name for p in repo.iterdir()) == ["CLAUDE.local.md"]
+
     def test_refuses_symlinked_subtree(self, tmp_path: Path) -> None:
         outside = tmp_path / "outside"
         outside.mkdir()

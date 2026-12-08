@@ -1,6 +1,6 @@
 # Tool Enable/Disable Standard
 
-**Introduced:** 2026-07-19 · **Updated:** 2026-11-28
+**Introduced:** 2026-07-19 · **Updated:** 2026-12-08
 
 How a tool turns its CLAUDE.md guidance composition on and off in a repo: one
 bare `@`-import line in the repo's `CLAUDE.md` (or, for one person,
@@ -343,15 +343,25 @@ leaves `git status --porcelain` empty.
     appends uses the **host file's existing EOL convention** (append `\r\n` on a
     CRLF file, `\n` on an LF file), so the tool's own line matches the surrounding
     endings and stays terminator-insensitively matchable on re-run.
-  - **Symlink-resolving.** If the target is a symlink (dotfile managers do this),
-    write the real target and preserve the link.
+  - **Link-contained.** If the host file is a symlink, write the file it
+    resolves to and keep the link, but only when that file lies in the host
+    file's own directory or below it (`CLAUDE.md -> AGENTS.md`,
+    `CLAUDE.md -> docs/AGENTS.md`). A host whose link resolves anywhere else is
+    refused before the tool changes any file, with an error that names the
+    resolved target with control characters escaped. No legitimate host needs
+    such a link: git stores a tracked `CLAUDE.md` link as the link itself, so a
+    target outside the repository is broken in every other clone, and TED-8
+    already refuses a personal-scope link that resolves outside the ignored
+    paths. Following one would let a checkout make the tool rewrite any file
+    the user can write, such as `~/.bashrc`. The sibling lock above is named
+    from the host path as written, never from the resolved target.
   - **Mode-preserving.** Keep an existing file's mode; a new file gets `0644`.
-- **Canonical reference implementation.** `ClaudeMdImport` in the **biff repo**
-  (`punt-labs/biff`, `src/biff/claude_md.py`) implements this full
-  contract for the bare-line model — balanced-pair fence semantics, the shared
-  sibling lock, and the atomic / symlink-resolving / byte-preserving /
-  mode-preserving write; vox's `ClaudeMdImport` (`punt-labs/vox`,
-  `src/punt_vox/claude_md.py`) is the same contract in a second tool. An
+- **Canonical reference implementations.** Port each property from the
+  writer named for it. Balanced-pair fence semantics, the shared sibling lock,
+  and the atomic / byte-preserving / mode-preserving write: `ClaudeMdImport`
+  in the **biff repo** (`punt-labs/biff`, `src/biff/plugins/claude_code/claude_md.py`). The
+  link-contained check: `ClaudeMdImport.write_target` in punt-kit
+  (`src/punt_kit/claude_md.py`). An
   implementation carries no managed-section markers (§ 2.1). Port the
   correctness per tool (copy-not-symlink of the logic, each CLI in its own
   language) — this is distinct from a rejected shared-runtime writer: shared

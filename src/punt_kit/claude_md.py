@@ -307,7 +307,9 @@ class ClaudeMdImport:
 
         Writing to the link's target keeps the link. The target must stay in
         the host's own directory tree: a checkout cannot make punt rewrite a
-        file outside it by linking ``CLAUDE.md`` there.
+        file outside it by linking ``CLAUDE.md`` there. Only *host* itself is
+        checked, so the caller passes a host in a directory it has resolved;
+        a linked parent directory is not caught here.
 
         Raises:
             ValueError: *host* is a link whose target leaves its directory.
