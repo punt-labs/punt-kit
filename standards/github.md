@@ -130,7 +130,8 @@ Add project-specific overrides in `.markdownlint-cli2.jsonc` when certain direct
 Qodo is the only default remote reviewer. Its sequencing, round cap, and merge conditions are owned by the [PR and Review standard](pr-review.md); this section covers only the repository configuration it needs.
 
 - **Qodo** reads `.pr_agent.toml` from the default branch. Start from the punt-kit template (`src/punt_kit/templates/pr_agent.toml`), fill its `{{PLACEHOLDER}}` values, and merge it to `main` before the first PR that should use it. In the Qodo portal, set "Review every push" to Disable (the portal default is Enable); the config reviews once, on open.
-Qodo leaves COMMENT reviews (not APPROVE), so they do not count toward approval requirements. With required approvals set to 0, they serve as an advisory quality check alongside CI; Qodo's High findings post as threads that block merge through the conversation-resolution rule in section 1. When a project grows to 3+ developers, revisit the approval requirement — set it to 1 and require human approval.
+
+Qodo leaves COMMENT reviews (not APPROVE), so its reviews do not count toward approval requirements. With required approvals set to 0, they serve as an advisory quality check alongside CI; Qodo's High findings post as threads that block merge through the conversation-resolution rule in section 1. When a project grows to 3+ developers, revisit the approval requirement — set it to 1 and require human approval.
 
 ### GitHub Copilot Code Review
 

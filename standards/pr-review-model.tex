@@ -22,11 +22,12 @@
 %  A1 Time is abstract. Every "30 minutes have passed" is an event the
 %     checker may fire at any point, including earlier than 30 minutes. This
 %     only adds behaviours, so safety results carry over.
-%  A2 Copilot, CI, and demo_ok are not modelled. copilot_in is a conjunct of
-%     pending, so leaving it out lets the delta review and round 2 start
-%     earlier than the prose allows: more behaviours, not fewer. CI and the
-%     demo gate are conjuncts of merge_gate only; a CI failure or a failed
-%     demo is a finding (FindingArrives) answered by a fix push.
+%  A2 Copilot, CI, and verified_ok are not modelled. copilot_in is a
+%     conjunct of pending, so leaving it out lets the delta review and round
+%     2 start earlier than the prose allows: more behaviours, not fewer. CI
+%     and verified_ok are conjuncts of merge_gate only; a CI failure or a
+%     failed verification is a finding (FindingArrives) answered by a fix
+%     push.
 %  A3 Findings from any source (Copilot, a human, Qodo, a late bot
 %     comment, a failed demo) arrive through FindingArrives at any time
 %     before merge. Only the delta review's own findings are tied to its
@@ -60,6 +61,10 @@
 %     modelled. The prose is only stricter: FixBlocked returns unruled
 %     findings to the pool, and the prose adds an open escalation that
 %     blocks Merge and holds the diff's findings until the ruling.
+%  A10 Review threads are not modelled. merge_gate's "zero unresolved review
+%     threads" has no conjunct here: the model treats an answered finding as
+%     done. The prose is only stricter, since it also needs each answered
+%     finding's thread resolved, so the safety results carry over.
 %
 \documentclass{article}
 \usepackage{fuzz}
@@ -81,14 +86,15 @@ local review or push.
 Every non-merged state can still move, so the only waits are on the operator,
 the author, or a bot.
 
-The named assumptions A1--A9 in the file header bound what the result covers.
+The named assumptions A1--A10 in the file header bound what the result covers.
 
 \section{Deadlock freedom}
 
-ProB finds no deadlock in this model. Each model event is enabled in the real
-state too, implies another model event that is, or is held only by an A2
-conjunct, whose own event (a Copilot review or its 30 minutes, CI completing,
-the demo) then moves. Besides the A2 conjuncts, three model guards are weaker
+ProB finds no deadlock in this model, so in every non-merged state some model
+event is enabled. Each such event is enabled in the real state too, implies
+another model event that is, or is held only by an A2 conjunct, whose own
+event (a Copilot review or its 30 minutes, CI completing, the verification)
+then moves. Besides the A2 conjuncts, three model guards are weaker
 than the real ones:
 \begin{itemize}
 \item $EscalateFinding$ takes any unanswered finding, not only a new High.

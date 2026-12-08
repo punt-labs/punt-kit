@@ -2141,7 +2141,7 @@ the forms it does not see.
 ## DES-032: Local Review First; Qodo and Bugbot Once; Copilot on Request
 
 **Date:** 2026-10-26
-**Status:** SETTLED — Bugbot removed by DES-048
+**Status:** SETTLED — Bugbot removed by DES-049
 **Topic:** Which reviewers gate a PR, and how many remote rounds it pays
 **Supersedes:** DES-005 point 2 ("blocking CI and Copilot review") and its
 "skip Copilot review for small changes" rejection
@@ -2194,7 +2194,7 @@ bot findings. Figures: `punt-labs/.docs/review-strategy/SUMMARY.md`.
 ## DES-033: The Review State Machine Is Model-Checked, as Two Machines
 
 **Date:** 2026-10-27
-**Status:** SETTLED — machine B and the split removed by DES-048
+**Status:** SETTLED — machine B and the split removed by DES-049
 **Topic:** How `pr-review.md`'s review terms, `poll_tick`, and `merge_gate`
 are kept correct
 
