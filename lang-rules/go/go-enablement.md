@@ -24,9 +24,10 @@ host path as written. Resolve the target with `filepath.EvalSymlinks` when it
 exists. When the host is a link whose target is missing, follow the chain:
 read each link with `os.Readlink`, join a relative result to that link's
 directory, and repeat until the path is not a link, refusing a chain longer
-than 40 links as a loop. The final path does not exist, so resolve its parent
-directory with `filepath.EvalSymlinks` (a linked directory on the way is
-followed, a loop refused) and join the name; check that path, so a dangling
+than 40 links as a loop. The final path does not exist, so resolve its deepest
+existing ancestor with `filepath.EvalSymlinks` (a linked directory on the way
+is followed, a loop refused) and join the missing components, which the write
+creates; check that path, so a dangling
 link outside, directly, through an inside link or under a linked directory, is
 refused rather than replaced by a regular file. When the host itself is
 missing, resolve its parent directory and join the name.

@@ -392,6 +392,28 @@ class TestSymlink:
         with pytest.raises(ValueError, match="loop"):
             ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
 
+    def test_refuses_a_link_through_a_missing_directory_onto_a_file(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "AGENTS.md").write_text("keep me\n")
+        (tmp_path / "CLAUDE.md").symlink_to("missing/../AGENTS.md")
+
+        with pytest.raises(ValueError, match="missing directory"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / "AGENTS.md").read_text() == "keep me\n"
+
+    def test_names_an_unresolvable_link_without_calling_it_a_loop(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "notes").write_text("a file, not a directory\n")
+        (tmp_path / "CLAUDE.md").symlink_to("notes/AGENTS.md")
+
+        with pytest.raises(ValueError, match="cannot be resolved") as raised:
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert "loop" not in str(raised.value)
+
     def test_refuses_an_outside_link_before_taking_the_lock(
         self, tmp_path: Path
     ) -> None:

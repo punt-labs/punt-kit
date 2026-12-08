@@ -7,6 +7,7 @@ read time (tool-enable-disable.md §2.4).
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import os
 import re
@@ -336,18 +337,39 @@ class ClaudeMdImport:
         exist yet falls back to the non-strict result, which a new file is
         written to.
 
+        A missing target whose non-strict result names a file that exists was
+        reached through a missing directory (``missing/../AGENTS.md``): the
+        host cannot be read there, so writing it would replace that file's
+        contents, and it is refused.
+
         Raises:
-            ValueError: The link, or a directory on its path, loops.
+            ValueError: The link, or a directory on its path, loops; the path
+                cannot be resolved; or it passes through a missing directory
+                onto an existing file.
         """
         loop = f"{host.name} is a symlink loop; refusing to write through it"
         try:
             return host.resolve(strict=True)
         except FileNotFoundError:
             target = host.resolve()
-        except (OSError, RuntimeError) as exc:
+        except RuntimeError as exc:
             raise ValueError(loop) from exc
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(loop) from exc
+            msg = (
+                f"{host.name} links to a path that cannot be resolved "
+                f"({exc.strerror}); refusing to write through it"
+            )
+            raise ValueError(msg) from exc
         if target.is_symlink():
             raise ValueError(loop)
+        if target.exists():
+            msg = (
+                f"{host.name} links through a missing directory onto "
+                f"{str(target)!r}; refusing to write through it"
+            )
+            raise ValueError(msg)
         return target
 
     @classmethod
