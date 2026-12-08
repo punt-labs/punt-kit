@@ -135,12 +135,6 @@ scripts:
   after both success and failure paths.
 - **Marketplace refresh** — run `claude plugin marketplace update` before
   `claude plugin install` so existing users pick up `source.ref` pins (DES-003).
-- **Delegation** — the plugin steps (SSH fallback, marketplace refresh,
-  uninstall before install) may live in the CLI's own `install` command
-  instead of the script. The script then runs `"$BINARY" install`, and that
-  command carries every plugin-step requirement in this list. `punt audit`
-  accepts a line running `"$BINARY" install` (or the binary by name) in place
-  of the `marketplace update` and `insteadOf` text.
 - **Uninstall before install** — call
   `claude plugin uninstall <name>@<marketplace> < /dev/null 2>/dev/null || true`
   immediately before `claude plugin install`. The observed behavior on a
@@ -180,6 +174,15 @@ scripts:
 - **Stdin protection** — every `claude` command must have `< /dev/null` and
   every `ssh` command must use `-n`. Without this, `curl | sh` execution
   silently stops when a child process consumes pipe bytes (DES-006).
+- **Delegation** — the five plugin steps above (SSH fallback, marketplace
+  refresh, uninstall before install, detect uninstall failure, stdin
+  protection) may live in the CLI's own `install` command instead of the
+  script. The script then runs `"$BINARY" install`, and that command carries
+  each of those five requirements. `punt repo audit` accepts a line running
+  `"$BINARY" install` (or `${BINARY}`, after an optional directory, or the CLI
+  by name), other than `--help`, `-h` or `--dry-run`, in place of the
+  `marketplace update` and `insteadOf` text. Another tool's `install`
+  (`$SUDO install`, `"$PIPX" install`) is not the CLI's.
 - **VERSION pin (mandatory)** — every `install.sh` MUST declare `VERSION="X.Y.Z"`
   near the top and use `uv tool install --force "$PACKAGE==$VERSION"`. The `punt release run`
   CLI bumps this pin automatically during Phase 2. Without a VERSION pin, install is

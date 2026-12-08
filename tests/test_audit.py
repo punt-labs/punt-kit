@@ -709,6 +709,8 @@ def _plugin_rule_statuses(tmp_path: Path, line: str) -> dict[str, str]:
         '"$BINARY" install || plugin_rc=$?',
         '  if "$BINARY" install; then',
         "  test-cli install",
+        '"$INSTALL_DIR/$BINARY" install --no-plugin',
+        '"${BINARY}" install',
     ],
 )
 def test_audit_accepts_plugin_setup_delegated_to_the_cli(
@@ -731,6 +733,13 @@ def test_audit_accepts_plugin_setup_delegated_to_the_cli(
         '"$BINARY" install-hooks',
         '"$BINARY" installer',
         "  uv tool install test-cli",
+        '$SUDO install -m 0755 "$tmp" "$INSTALL_DIR/$BINARY"',
+        "${SUDO} install -m 755 a b",
+        '"$PIPX" install punt-x',
+        "$NPM install -g x",
+        '"$BINARY" install --help',
+        "test-cli install -h",
+        '"$BINARY" install --dry-run',
     ],
 )
 def test_audit_rejects_a_line_that_is_not_the_clis_install(

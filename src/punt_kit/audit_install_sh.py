@@ -50,7 +50,7 @@ class InstallScriptAudit:
 
     def _rules(self, content: str) -> dict[str, tuple[bool, str, str]]:
         """Map each rule's label to (satisfied, detail when met, detail when not)."""
-        delegates = self._runs("install", content)
+        delegates = self._delegates(content)
         refreshes = "marketplace update" in content or "marketplace_update" in content
         fallback = "insteadOf" in content
         binaries = ", ".join(self._info.cli_commands)
@@ -77,6 +77,23 @@ class InstallScriptAudit:
                 f" doctor or one of: {binaries}",
             ),
         }
+
+    def _delegates(self, content: str) -> bool:
+        """Return whether a line runs the CLI's own ``install`` command.
+
+        Only ``"$BINARY"`` (or ``${BINARY}``, after an optional directory such
+        as ``"$INSTALL_DIR/"``) or one of the project's CLI names counts as the
+        CLI: ``install`` is also a subcommand of coreutils, pipx and npm, so
+        ``$SUDO install`` or ``"$PIPX" install`` does not count. A run that
+        only asks for help or a dry run does not count either.
+        """
+        names = "|".join(map(re.escape, self._info.cli_commands)) or "(?!)"
+        cli = rf'"?(?:[\w./${{}}-]*/)?(?:\$BINARY|\$\{{BINARY\}}|{names})"?'
+        pattern = (
+            rf"^[ \t]*(?:if[ \t]+)?{cli}[ \t]+install(?=[ \t;|&)]|$)"
+            r"(?![ \t]+(?:--help|-h|--dry-run)\b)"
+        )
+        return re.search(pattern, content, re.MULTILINE) is not None
 
     def _runs(self, subcommand: str, content: str) -> bool:
         """Return whether a line of ``content`` runs the CLI's ``subcommand``.
