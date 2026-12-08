@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `make model-check` type-checks every `standards/*.tex` Z model with fuzz
+  and runs each probcli check its header declares
+  (`% model-check: timeout=N expect=pass|goal|invariant ARGS...`).
+  `expect=pass` needs every state visited and no error in probcli's error
+  summary, so a goal probcli could not parse fails instead of passing.
+  `expect=goal` and `expect=invariant` (the `*_buggy.tex` fidelity controls)
+  need exactly one error: `goal_found` or `invariant_violation`. Any failure,
+  timeout, missing model or missing binary fails the target. Tests require
+  every main-model goal and invariant set to have a control that reaches it.
+  New controls cover SessionEnd's resource release in the MCP caller-identity
+  lifecycle model and the "every finding answered" merge guard in the PR
+  review model. `make model-check` is not part of `make check`: no `make
+  check` recipe names probcli, fuzz or the runner, and the test suite puts
+  failing stand-ins for probcli and fuzz first on `PATH`.
+
 ### Fixed
 
 - `punt release run` no longer fails a pull request whose required check

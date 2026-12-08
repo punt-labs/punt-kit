@@ -243,7 +243,7 @@ Durable state belongs to the session; live-client resources belong to the
    ending an ended record changes nothing. A late SessionEnd from a run that a
    resume has replaced ends nothing (model controls `_nopin_buggy`,
    `_noguard_buggy`). Ending releases live-client resources and keeps durable
-   state.
+   state (model control `_endkeep_buggy`).
 8. **Resume after an end.** Get-or-create revives an ended record with its
    handle and durable state but no live-client resources: the new run's
    clients register their callbacks and subscriptions. Nothing is restored.

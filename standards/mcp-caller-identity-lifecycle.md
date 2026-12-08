@@ -6,7 +6,7 @@ engine-session lifecycle in [mcp-caller-identity.md](mcp-caller-identity.md)
 resources belong to a run; handle collisions resolved by `session_id`.
 
 Run every check below with `make model-check`. It type-checks the model and
-the six fidelity controls with `fuzz -t` and runs the probcli commands each
+the seven fidelity controls with `fuzz -t` and runs the probcli commands each
 file's header declares (`% model-check:` lines); a control passes only when
 ProB reaches its violation goal. The commands in this report are the ones
 those lines run.
@@ -63,7 +63,7 @@ handle); a collision shows as an overwritten record, which I3 reports.
 fuzz standards/mcp-caller-identity-lifecycle.tex
 ```
 
-No output, exit 0. All six `_buggy` files are likewise clean (probcli runs
+No output, exit 0. All seven `_buggy` files are likewise clean (probcli runs
 fuzz on each before exploring).
 
 ## Model-check: the correct model
@@ -170,6 +170,16 @@ I3:  CallTool(hc,pb,sb)-->hc ; CallTool(hc,pc,sa)-->hc
      sa's call overwrites sb's record under hc; sb's durable state is lost
 ```
 
+### (f) `_endkeep_buggy`: SessionEnd keeps the record's resources
+
+`EndMatch` leaves `resown` unchanged. Goal I4.
+
+```text
+I4:  OpenSess(pc,sb)-->hc ; OpenSess(pa,sa)-->ha ; Register(sb) ;
+     SessionEnd(pc,sb)-->hc
+     sb's record is ended and still holds run pc's resources
+```
+
 ## What § 4.2 must say
 
 The correct model passes only because it encodes the rules below. Rules 1-3
@@ -186,6 +196,7 @@ and 5-7 are absent or wrong in the current prose.
    session but is not current) is refused and never repins (`PidOk`).
 4. **SessionEnd ends the record only if its `main_agent_id` equals the record's
    current main pid** (control c); any state, idempotent on an ended record.
+   Ending releases the record's resources (control f).
 5. **Resources belong to the run that registered them.** An Open or call whose
    `main_agent_id` differs from the record's current main pid is a new run: the
    previous run's callbacks, subscriptions and pending deliveries are released
