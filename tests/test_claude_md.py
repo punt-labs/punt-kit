@@ -371,6 +371,38 @@ class TestSymlink:
 
         assert real.read_text() == f"base\n{_LINE}\n"
 
+    def test_refuses_a_dangling_link_outside_its_directory(self, tmp_path: Path) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        missing = tmp_path / "missing.md"
+        (repo / "CLAUDE.md").symlink_to(missing)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert not missing.exists()
+        assert (repo / "CLAUDE.md").is_symlink()
+
+    def test_creates_the_missing_target_of_a_dangling_inside_link(
+        self, tmp_path: Path
+    ) -> None:
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("AGENTS.md")
+
+        assert ClaudeMdImport(link, _LINE).register() is True
+
+        assert link.is_symlink()
+        assert (tmp_path / "AGENTS.md").read_text() == f"{_LINE}\n"
+
+    def test_refuses_a_link_that_points_to_itself(self, tmp_path: Path) -> None:
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("CLAUDE.md")
+
+        with pytest.raises(ValueError, match="loop"):
+            ClaudeMdImport(link, _LINE).register()
+
+        assert link.is_symlink()
+
 
 class TestPrune:
     """``disable``/``uninstall`` removes every matching top-level line."""

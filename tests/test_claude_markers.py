@@ -224,6 +224,23 @@ def test_migration_locks_by_the_host_name_not_the_target(tmp_path: Path) -> None
 
     assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
     assert not (tmp_path / "docs" / ".AGENTS.md.punt-import.lock").exists()
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert "## Standards References" in (tmp_path / "docs" / "AGENTS.md").read_text()
+
+
+def test_init_writes_through_a_host_linked_inside_the_project(tmp_path: Path) -> None:
+    """A CLAUDE.md linked to a file in the project is updated and stays a link."""
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "AGENTS.md").write_text("User prose.\n")
+    (project / "CLAUDE.md").symlink_to("AGENTS.md")
+
+    run_init(str(project))
+
+    assert (project / "CLAUDE.md").is_symlink()
+    agents = (project / "AGENTS.md").read_text()
+    assert agents.startswith("User prose.\n")
+    assert "# Agent Instructions" in agents
 
 
 def test_init_refuses_a_host_linked_outside_the_project(

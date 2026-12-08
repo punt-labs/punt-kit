@@ -312,11 +312,19 @@ class ClaudeMdImport:
         a linked parent directory is not caught here.
 
         Raises:
-            ValueError: *host* is a link whose target leaves its directory.
+            ValueError: *host* is a link whose target leaves its directory, or
+                a link loop that resolves to no file.
         """
         if not host.is_symlink():
             return host
-        target = host.resolve()
+        try:
+            target = host.resolve()
+        except (OSError, RuntimeError) as exc:
+            msg = f"{host.name} is a symlink loop; refusing to write through it"
+            raise ValueError(msg) from exc
+        if target.is_symlink():
+            msg = f"{host.name} is a symlink loop; refusing to write through it"
+            raise ValueError(msg)
         if not target.is_relative_to(host.parent.resolve()):
             raise ValueError(
                 f"{host.name} links outside its directory to {str(target)!r}; "

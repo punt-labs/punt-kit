@@ -46,7 +46,7 @@ dev standards and not the tool repo's own developer `CLAUDE.md`.
 
 | Path | Owner | Lifecycle |
 |------|-------|-----------|
-| `<repo>/CLAUDE.md` | The user | `enable` adds one import line, `disable` removes it; every other byte is untouched. `~/.claude/CLAUDE.md` is user-owned and no tool ever writes it |
+| `<repo>/CLAUDE.md` | The user | `enable` adds one import line, `disable` removes it; every other byte is untouched. `~/.claude/CLAUDE.md` is user-owned: no tool adds to it, and the one write any tool makes there is TED-19's strip of a legacy import line |
 | `<repo>/.punt-labs/<tool>/` | Zoned ([punt-labs-dir.md PLD-7](punt-labs-dir.md#pld-7-tool-deployment-respects-ownership-zones)): tool (vendored + `enabled` marker), repo (config, including any file a daemon rewrites), user (local-convention) | Deposited on `enable` when absent, vendored zone overwritten wholesale only on `enable --refresh` (config and local-convention zones untouched), left dormant on `disable` |
 | `~/.punt-labs/<tool>/` | Zoned: tool (machine config/state), user (local-convention) | Holds machine-scoped config and state written by `install`; carries no imported guide and no import line |
 
@@ -343,9 +343,10 @@ leaves `git status --porcelain` empty.
     appends uses the **host file's existing EOL convention** (append `\r\n` on a
     CRLF file, `\n` on an LF file), so the tool's own line matches the surrounding
     endings and stays terminator-insensitively matchable on re-run.
-  - **Link-contained.** If the host file is a symlink, write the file it
-    resolves to and keep the link, but only when that file lies in the host
-    file's own directory or below it (`CLAUDE.md -> AGENTS.md`,
+  - **Link-contained.** If a repository host file (`<repo>/CLAUDE.md`,
+    `<repo>/CLAUDE.local.md`) is a symlink, write the file it resolves to and
+    keep the link, but only when that file lies in the host file's own
+    directory or below it (`CLAUDE.md -> AGENTS.md`,
     `CLAUDE.md -> docs/AGENTS.md`). A host whose link resolves anywhere else is
     refused before the tool changes any file, with an error that names the
     resolved target with control characters escaped. No legitimate host needs
@@ -354,7 +355,13 @@ leaves `git status --porcelain` empty.
     already refuses a personal-scope link that resolves outside the ignored
     paths. Following one would let a checkout make the tool rewrite any file
     the user can write, such as `~/.bashrc`. The sibling lock above is named
-    from the host path as written, never from the resolved target.
+    from the host path as written, never from the resolved target. A link
+    whose target does not exist is resolved by reading the link, so a dangling
+    link outside the directory is refused too, never replaced by a regular
+    file. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
+    writes, follows its link wherever it resolves: it is the user's own file,
+    not a checkout's, and a dotfiles manager commonly links it outside
+    `~/.claude`.
   - **Mode-preserving.** Keep an existing file's mode; a new file gets `0644`.
 - **Canonical reference implementations.** Port each property from the
   writer named for it. Balanced-pair fence semantics, the shared sibling lock,
@@ -443,7 +450,9 @@ global import.
 remove there. A `@~/.punt-labs/<tool>/CLAUDE.md` line found in that file is
 stripped **opportunistically** — on
 the next `enable` or `uninstall` run for that tool — under the **same write
-contract as § 2.4** (exclusive lock, exact-match, atomic, byte-preserving). The
+contract as § 2.4** (exclusive lock, exact-match, atomic, byte-preserving),
+except that the file follows its link wherever it resolves rather than being
+link-contained (TED-15). The
 strip is a migration convenience, not an enforced invariant: the repo-scoped
 audit (§ 2.11) does not scan `~/.claude/CLAUDE.md`, so a user who never re-runs
 either verb keeps the stale line until they do. No tool writes that file, so no

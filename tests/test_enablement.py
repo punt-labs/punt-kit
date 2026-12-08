@@ -481,3 +481,43 @@ def test_project_opt_out_commands_refuse_nonfile_marker(tmp_path: Path) -> None:
     assert "opt-out is not a regular file" in project.disable(opt_out=True).error
     assert (marker.parent / "enabled").is_file()
     assert PUNT_RULES["allow"][0] in _settings(tmp_path)["permissions"]["allow"]
+
+
+def test_project_enable_and_disable_write_through_an_inside_link(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "AGENTS.md").write_text("# Agents\n")
+    (tmp_path / "CLAUDE.md").symlink_to("AGENTS.md")
+
+    enabled = runner.invoke(app, ["enable", str(tmp_path), "--scope", "project"])
+
+    assert enabled.exit_code == 0, enabled.output
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert IMPORT_LINE in (tmp_path / "AGENTS.md").read_text()
+
+    disabled = runner.invoke(app, ["disable", str(tmp_path), "--scope", "project"])
+
+    assert disabled.exit_code == 0, disabled.output
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert (tmp_path / "AGENTS.md").read_text() == "# Agents\n"
+
+
+def test_local_enable_and_disable_write_through_an_inside_link(
+    tmp_path: Path,
+) -> None:
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "CLAUDE.local.md").symlink_to("AGENTS.local.md")
+    (tmp_path / ".git" / "info" / "exclude").write_text("AGENTS.local.md\n")
+    local_line = Scope.LOCAL.import_line
+
+    enabled = runner.invoke(app, ["enable", str(tmp_path)])
+
+    assert enabled.exit_code == 0, enabled.output
+    assert (tmp_path / "CLAUDE.local.md").is_symlink()
+    assert (tmp_path / "AGENTS.local.md").read_text() == f"{local_line}\n"
+
+    disabled = runner.invoke(app, ["disable", str(tmp_path)])
+
+    assert disabled.exit_code == 0, disabled.output
+    assert (tmp_path / "CLAUDE.local.md").is_symlink()
+    assert local_line not in (tmp_path / "AGENTS.local.md").read_text()

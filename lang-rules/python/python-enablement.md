@@ -31,8 +31,9 @@ escaped. Then write a
 `ClaudeMdImport` in `punt-labs/biff`; its `register()` appends, so implement
 TED-13's sorted insertion rather than copying that method. Test LF, CRLF and lone-CR hosts, a
 dangling fence, a host linked into its own directory (written through, link
-kept), a host linked outside it (refused, target unchanged), the lock's name
-for a linked host, and two parallel writers.
+kept), a host linked outside it (refused, target unchanged), a dangling link
+outside it (refused, no file created), the lock's name for a linked host, and
+two parallel writers.
 
 ## PY-TED-2: Implement scoped enable and disable
 
