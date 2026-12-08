@@ -40,7 +40,7 @@ every file better than you found it.
 - `make check-oo` — score touched files against the committed baseline
 - `make update-oo` — rewrite the baseline after the code passes
 - `uv run oo-ratchet oo show <file>` — direct scoring, before and after a change
-- `uv run oo-ratchet oo show <directory>` — per-file breakdown
+- `uv run oo-ratchet oo show --per-file <directory>` — per-file breakdown
 
 ## PL-OA-2: The punt-oo-ratchet Package Is Required
 
@@ -77,7 +77,7 @@ check-oo:
 update-oo:
 	uv run oo-ratchet oo update $(SRC) $(OO_BASE)
 report:
-	uv run oo-ratchet oo show $(SRC)
+	uv run oo-ratchet oo show --per-file $(SRC)
 check-coupling:
 	uv run oo-ratchet coupling check $(SRC) $(COUPLING_BASE)
 update-coupling:

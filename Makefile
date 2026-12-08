@@ -91,7 +91,7 @@ update-oo: ## Update touched OO baseline entries
 	uv run oo-ratchet oo update $(SRC) $(OO_BASE)
 
 report: ## Report per-file OO metrics and thresholds
-	-uv run oo-ratchet oo show $(SRC)
+	-uv run oo-ratchet oo show --per-file $(SRC)
 	-uv run oo-ratchet design list "$(SRC)"
 
 check-coupling: ## Coupling/cohesion regression gate

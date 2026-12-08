@@ -56,7 +56,7 @@ baseline measurement before refactoring and for end-of-session summaries.
 
 **Required report sections** (each prints a labeled header):
 
-1. OO Score (`uv run oo-ratchet oo show $(SRC)`)
+1. OO Score (`uv run oo-ratchet oo show --per-file $(SRC)`)
 2. Type Safety (mypy --strict)
 3. Formatting (ruff format --check)
 4. Lint (ruff with OO-relevant rules)

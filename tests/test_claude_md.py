@@ -385,6 +385,21 @@ class TestSymlink:
         assert not missing.exists()
         assert (repo / "CLAUDE.md").is_symlink()
 
+    def test_refuses_an_inside_link_to_a_dangling_link_outside(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        missing = tmp_path / "missing.md"
+        (repo / "inner.md").symlink_to(missing)
+        (repo / "CLAUDE.md").symlink_to("inner.md")
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert not missing.exists()
+        assert (repo / "inner.md").is_symlink()
+
     def test_creates_the_missing_target_of_a_dangling_inside_link(
         self, tmp_path: Path
     ) -> None:

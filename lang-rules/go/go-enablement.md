@@ -21,11 +21,13 @@ Read host files with `os.ReadFile` and never translate line endings. Hold
 `syscall.Flock(fd, syscall.LOCK_EX)` on the sibling
 `.<host>.punt-import.lock` for the whole read-modify-write, named from the
 host path as written. Resolve the target with `filepath.EvalSymlinks` when it
-exists. When the host is a link whose target is missing, read it with
-`os.Readlink`, join a relative result to the host's directory and check that
-path, so a dangling link outside is refused rather than replaced by a regular
-file; when the host itself is missing, resolve its parent directory and join
-the name.
+exists. When the host is a link whose target is missing, follow the chain:
+read each link with `os.Readlink`, join a relative result to that link's
+directory, and repeat until the path is not a link, refusing a chain longer
+than 40 links as a loop. Check the final path, so a dangling link outside,
+directly or through an inside link, is refused rather than replaced by a
+regular file; when the host itself is missing, resolve its parent directory
+and join the name.
 If `filepath.Rel` from the host's resolved directory to the target fails, is
 `..`, or starts with `..` followed by `filepath.Separator`, refuse before any
 file changes with an error naming the target with `%q`, so control characters
@@ -36,8 +38,9 @@ resolved target's directory, so the rename never crosses a filesystem,
 the resolved target. Test LF, CRLF and lone-CR
 hosts, a dangling fence, a host linked into its own directory (written
 through, link kept), a host linked outside it (refused, target unchanged), a
-dangling link outside it (refused, no file created), the lock's name for a
-linked host, and two parallel writers.
+dangling link outside it (refused, no file created), an inside link to a
+dangling link outside (refused, no file created), a link loop (refused), the
+lock's name for a linked host, and two parallel writers.
 
 ## GO-TED-2: Implement scoped enable and disable
 

@@ -356,9 +356,10 @@ leaves `git status --porcelain` empty.
     paths. Following one would let a checkout make the tool rewrite any file
     the user can write, such as `~/.bashrc`. The sibling lock above is named
     from the host path as written, never from the resolved target. A link
-    whose target does not exist is resolved by reading the link, so a dangling
-    link outside the directory is refused too, never replaced by a regular
-    file. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
+    whose target does not exist is resolved by following the link chain to
+    its end, so a dangling link outside the directory, reached directly or
+    through an inside link, is refused too, never replaced by a regular
+    file, and a link loop is refused. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
     writes, follows its link wherever it resolves: it is the user's own file,
     not a checkout's, and a dotfiles manager commonly links it outside
     `~/.claude`.

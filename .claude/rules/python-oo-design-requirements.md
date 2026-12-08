@@ -5,7 +5,7 @@ paths:
 
 # Object-Oriented Design Requirements
 
-**Updated:** 2026-11-18
+**Updated:** 2026-12-08
 
 These rules close the gap between "code that passes style checks" and "code
 that is actually object-oriented." They prevent procedural codebases that
@@ -264,7 +264,7 @@ class WireContext:
 
 **Tooling**:
 
-- Primary numeric: `uv run oo-ratchet oo <src> --threshold` (or `--json`) —
+- Primary numeric: `uv run oo-ratchet oo show --per-file <src>` (or `--json`) —
   `method_ratio >= 0.8` and
   `class_to_func_ratio >= 0.5` per file.
 - AST recipe: in any module where `count(ClassDef) >= 1`, list every

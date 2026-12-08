@@ -264,7 +264,7 @@ class WireContext:
 
 **Tooling**:
 
-- Primary numeric: `uv run oo-ratchet oo show <src>` (or `--json`) —
+- Primary numeric: `uv run oo-ratchet oo show --per-file <src>` (or `--json`) —
   `method_ratio >= 0.8` and
   `class_to_func_ratio >= 0.5` per file.
 - AST recipe: in any module where `count(ClassDef) >= 1`, list every

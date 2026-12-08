@@ -27,6 +27,7 @@ def test_full_report_includes_non_gating_design_scan() -> None:
         .split("\nformat:", 1)[0]
     )
     assert '\t-uv run oo-ratchet design list "$(SRC)"\n' in report
+    assert "\t-uv run oo-ratchet oo show --per-file $(SRC)\n" in report
 
 
 @pytest.mark.parametrize(
