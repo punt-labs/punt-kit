@@ -5,8 +5,6 @@ from __future__ import annotations
 import importlib.resources
 import logging
 import re
-import shutil
-import subprocess
 from functools import partial
 from itertools import filterfalse
 from pathlib import Path
@@ -17,6 +15,8 @@ from rich.markup import escape
 
 from punt_kit.audit_github import GithubSettingsAudit
 from punt_kit.audit_install_sh import InstallScriptAudit
+from punt_kit.audit_markdown_lint import MarkdownLintAudit
+from punt_kit.audit_readme_pins import ReadmePinAudit
 from punt_kit.audit_repo_config import RepoConfigAudit
 from punt_kit.audit_report import (
     FAIL,
@@ -29,8 +29,6 @@ from punt_kit.audit_report import (
 )
 from punt_kit.detect import ProjectInfo, detect
 from punt_kit.errors import CommandFailure, ReleaseError
-from punt_kit.git_checkout import GitCheckout
-from punt_kit.phases.shared.install_urls import InstallUrl, InstallUrlRecognizer
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
 
@@ -50,7 +48,8 @@ def run_audit(path: str, *, options: AuditOptions = _DEFAULTS) -> tuple[int, int
 
     Args:
         path: Project directory to audit.
-        options: Whether to create missing files or suppress routine output.
+        options: Whether to create missing files, suppress routine output,
+            or run the repository's own Markdown lint configuration.
 
     Raises:
         SystemExit: With status 1 when ``path`` is not a directory, its
@@ -83,7 +82,7 @@ def run_audit(path: str, *, options: AuditOptions = _DEFAULTS) -> tuple[int, int
         partial(_check_ci, info),
         partial(_check_tool_config, info),
         partial(_check_markdownlint, info, fix=options.fix),
-        partial(_check_markdownlint_content, info),
+        MarkdownLintAudit(info, run=options.lint_markdown).findings,
         partial(_check_py_typed, info, fix=options.fix),
         partial(_check_changelog, info, fix=options.fix),
         partial(_check_claude_md, info),
@@ -91,7 +90,7 @@ def run_audit(path: str, *, options: AuditOptions = _DEFAULTS) -> tuple[int, int
         partial(_check_makefile, info),
         partial(_check_plugin_dev_isolation, info),
         InstallScriptAudit(info).findings,
-        partial(_check_readme_sha_pins, info),
+        ReadmePinAudit(info).findings,
         partial(_check_plugin_version_sync, info),
         GithubSettingsAudit(info.root).findings,
     )
@@ -222,64 +221,6 @@ def _check_markdownlint(info: ProjectInfo, *, fix: bool) -> list[tuple[str, str,
             )
 
     return results
-
-
-def _check_markdownlint_content(info: ProjectInfo) -> list[tuple[str, str, str]]:
-    """Run markdownlint-cli2 on tracked markdown files to catch content errors."""
-    npx = shutil.which("npx")
-    if npx is None:
-        return [(INFO, "Markdown lint (npx not available)", "Install Node.js to run")]
-
-    # Only lint git-tracked files to avoid scratch file noise
-    tracked_md = _get_tracked_markdown(info.root)
-    if not tracked_md:
-        return [(INFO, "Markdown lint (no tracked .md files)", "")]
-
-    try:
-        result = subprocess.run(
-            [npx, "--yes", "markdownlint-cli2", *tracked_md],
-            cwd=str(info.root),
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if result.returncode == 0:
-            return [
-                (PASS, "Markdown lint passes", f"{len(tracked_md)} file(s) checked")
-            ]
-        error_lines = [
-            line
-            for line in result.stdout.splitlines()
-            if " error " in line or "MD0" in line
-        ]
-        return [
-            (
-                FAIL,
-                "Markdown lint passes",
-                f"{len(error_lines)} error(s) — run: npx markdownlint-cli2 '**/*.md'",
-            )
-        ]
-    except subprocess.TimeoutExpired:
-        return [(INFO, "Markdown lint (timed out)", "")]
-    except OSError:
-        return [(INFO, "Markdown lint (could not run)", "")]
-
-
-def _get_tracked_markdown(root: Path) -> list[str]:
-    """Get list of git-tracked markdown files relative to root."""
-    try:
-        result = subprocess.run(
-            ["git", "ls-files", "--cached", "*.md", "**/*.md"],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode != 0:
-            return []
-        return [f for f in result.stdout.strip().splitlines() if f.endswith(".md")]
-    except (subprocess.TimeoutExpired, OSError):
-        return []
 
 
 def _check_py_typed(info: ProjectInfo, *, fix: bool) -> list[tuple[str, str, str]]:
@@ -513,53 +454,6 @@ def _check_plugin_dev_suffix(info: ProjectInfo) -> list[tuple[str, str, str]]:
             f"'{plugin_name}' — should be '{plugin_name}-dev'",
         )
     ]
-
-
-def _check_readme_sha_pins(info: ProjectInfo) -> list[tuple[str, str, str]]:
-    """Check that README's install URLs for this repository are SHA pins.
-
-    Pins are recognized by ``InstallUrlRecognizer`` under the project's own
-    ``owner/repo`` (from its origin remote), the same definition the release
-    writes and verifies with: another tool's install one-liner is not this
-    project's pin, and a URL naming this repository on a different host is
-    reported rather than ignored.
-    """
-    readme = info.root / "README.md"
-    if not readme.exists():
-        return []
-
-    content = TextFile(readme).read()
-    # The recognizer ignores case, so the cheap pre-filter must too.
-    lowered = content.lower()
-    if "install.sh" not in lowered and "raw.githubusercontent.com" not in lowered:
-        return []
-    try:
-        slug = GitCheckout(info.root).github_slug()
-    except ValueError as exc:
-        return [(INFO, "README install URL pins (not checked)", str(exc))]
-
-    refs = InstallUrlRecognizer.for_slug(slug).scan(content)
-    if not refs:
-        return []
-    label = "README raw GitHub URLs use SHA pins"
-    problems = _readme_pin_problems(refs, slug)
-    if problems:
-        return [(FAIL, label, "; ".join(problems))]
-    return [(PASS, label, f"{len(refs)} URL(s) checked")]
-
-
-def _readme_pin_problems(refs: list[InstallUrl], slug: str) -> list[str]:
-    """Describe what is wrong with ``refs``, one phrase per kind of problem."""
-    problems: list[str] = []
-    branches = sorted({r.segment for r in refs if r.is_trusted and not r.is_sha_pin})
-    if branches:
-        problems.append(f"Branch or tag refs found: {', '.join(branches)}")
-    untrusted = sorted({r.url for r in refs if not r.is_trusted})
-    if untrusted:
-        problems.append(
-            f"Not on raw.githubusercontent.com/{slug}: {', '.join(untrusted)}"
-        )
-    return problems
 
 
 def _check_plugin_version_sync(info: ProjectInfo) -> list[tuple[str, str, str]]:

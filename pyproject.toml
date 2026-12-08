@@ -111,6 +111,8 @@ adapters = [
     "punt_kit.audit_github",
     "punt_kit.audit_guide",
     "punt_kit.audit_install_sh",
+    "punt_kit.audit_markdown_lint",
+    "punt_kit.audit_readme_pins",
     "punt_kit.audit_repo_config",
     "punt_kit.audit_report",
     "punt_kit.claude_markers",
@@ -227,11 +229,11 @@ allow = 86
 
 [tool.oo-ratchet.goal.design]
 mode = "advise"
-allow = 76
+allow = 71
 
 [tool.oo-ratchet.goal.oo]
 mode = "advise"
-allow = 46
+allow = 45
 
 [tool.oo-ratchet.goal.coupling]
 mode = "advise"

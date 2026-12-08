@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -13,9 +15,11 @@ from punt_kit import audit
 from punt_kit.audit import run_audit
 from punt_kit.audit_guide import GuideAudit
 from punt_kit.audit_install_sh import InstallScriptAudit
+from punt_kit.audit_readme_pins import ReadmePinAudit
 from punt_kit.audit_report import AuditOptions
 from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.detect import detect
+from punt_kit.errors import CommandFailure
 from punt_kit.init import build_standard_deny_rules, build_standard_permissions
 from tests.helpers import (
     deposit_punt_guide as _deposit_punt_guide,
@@ -937,11 +941,7 @@ def _readme_pin_findings(
             ["git", "remote", "add", "origin", origin], cwd=tmp_path, check=True
         )
     (tmp_path / "README.md").write_text(readme)
-    check = cast(
-        "Callable[[ProjectInfo], list[tuple[str, str, str]]]",
-        vars(audit)["_check_readme_sha_pins"],
-    )
-    return check(detect(tmp_path))
+    return ReadmePinAudit(detect(tmp_path)).findings()
 
 
 def _statuses(findings: list[tuple[str, str, str]]) -> list[str]:
@@ -1402,3 +1402,48 @@ def test_audit_readme_sha_pins_flag_an_uppercase_host_and_file_on_a_branch(
     findings = _readme_pin_findings(tmp_path, f"curl -fsSL {url}\n")
 
     assert _statuses(findings) == [FAIL]
+
+
+def _markdown_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Build a git repo whose tracked Markdown the lint would check.
+
+    A fake ``npx`` first on ``PATH`` appends its arguments to the returned
+    marker file, standing in for markdownlint-cli2 loading the repo's own
+    ``.markdownlint-cli2.cjs``: if the marker exists, the audit ran repo code.
+    """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _make_compliant_python(repo)
+    (repo / "notes.md").write_text("# Notes\n")
+    (repo / ".markdownlint-cli2.cjs").write_text("module.exports = {};\n")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    marker = tmp_path / "npx-ran"
+    _write_executable(tmp_path / "bin" / "npx", f'#!/bin/sh\necho "$@" >> "{marker}"\n')
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    return marker
+
+
+def test_audit_does_not_run_repo_markdown_lint_code_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path / "repo"))
+
+    assert not marker.exists()
+    assert "--lint-markdown" in capsys.readouterr().out
+
+
+def test_audit_runs_a_pinned_markdown_lint_when_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path / "repo"), options=AuditOptions(lint_markdown=True))
+
+    args = marker.read_text().split()
+    assert "markdownlint-cli2@0.24.2" in args
+    assert "notes.md" in args

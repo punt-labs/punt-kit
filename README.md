@@ -87,6 +87,7 @@ Each command that takes `[path]` runs on the current directory when the path is 
 | `punt repo init [path]` | Set up a Punt Labs project: CI workflows, linter config, `CLAUDE.md`, and Claude Code permissions. `--language` overrides the detected language |
 | `punt repo audit [path]` | Check the project against the standards. Read-only unless you pass `--fix` |
 | `punt repo audit --fix [path]` | Also create missing files that need no judgment: markdownlint config, `py.typed`, and `CHANGELOG.md` |
+| `punt repo audit --lint-markdown [path]` | Also run `markdownlint-cli2@0.24.2` on the tracked Markdown files. Off by default: it loads the repository's own markdownlint config, which can run the repository's JavaScript, so use it only on a checkout you trust |
 | `punt enable [path]` | Enable punt for this checkout; pass `--scope project` to enable it for the team. Use `--refresh` to update the pinned guide |
 | `punt disable [path]` | Disable punt for this checkout; pass `--scope project` to remove shared activation. The deposited guide stays on disk |
 | `punt repo seed <target> [path]` | Write or update the punt-managed sections of a project file. Targets: `makefile` (Python projects only) and `settings` (`.claude/settings.json`). `--dry-run` shows the changes without writing them |

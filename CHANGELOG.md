@@ -250,6 +250,15 @@ All notable changes to this project will be documented in this file.
   agent files under `.claude/agents/` stay: `docs/WORKFLOW.md` names
   `gstack-qa` as the verification step of the merge gate.
 
+### Security
+
+- `punt repo audit` no longer runs the audited repository's Markdown lint by
+  default. That lint loads the repository's own markdownlint config and custom
+  rules, which can be JavaScript, so auditing an untrusted checkout ran its
+  code. The default audit now prints an informational line instead; pass
+  `--lint-markdown` to run the lint. When it runs, it uses
+  `markdownlint-cli2@0.24.2` rather than whatever version npx fetches that day.
+
 ## [0.20.0] - 2026-11-25
 
 ### Fixed

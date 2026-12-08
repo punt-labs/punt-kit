@@ -21,10 +21,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class AuditOptions:
-    """Control file repair and routine report output."""
+    """Control file repair, routine report output, and the Markdown lint run."""
 
     fix: bool = False
     quiet: bool = False
+    lint_markdown: bool = False
 
 
 class AuditReport:

@@ -40,10 +40,10 @@
   },
   "src/punt_kit/audit.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.33,
+    "avg_params": 1.35,
     "max_complexity": 13.0,
-    "avg_complexity": 5.71,
-    "module_size": 472.0,
+    "avg_complexity": 5.35,
+    "module_size": 390.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -97,6 +97,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_kit/audit_markdown_lint.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 10.0,
+    "avg_complexity": 5.33,
+    "module_size": 76.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_kit/audit_permissions.py": {
     "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
@@ -106,6 +116,16 @@
     "module_size": 165.0,
     "classes_per_module": 1.0,
     "class_to_func_ratio": 1.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_kit/audit_readme_pins.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.0,
+    "max_complexity": 8.0,
+    "avg_complexity": 5.33,
+    "module_size": 51.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -124,14 +144,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/audit_report.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
     "avg_params": 1.67,
     "max_complexity": 7.0,
     "avg_complexity": 4.33,
-    "module_size": 56.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "module_size": 57.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -254,14 +271,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/cli_repo.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.29,
+    "avg_params": 2.43,
     "max_complexity": 3.0,
     "avg_complexity": 1.57,
-    "module_size": 103.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "module_size": 114.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
