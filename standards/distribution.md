@@ -174,6 +174,15 @@ scripts:
 - **Stdin protection** — every `claude` command must have `< /dev/null` and
   every `ssh` command must use `-n`. Without this, `curl | sh` execution
   silently stops when a child process consumes pipe bytes (DES-006).
+- **Delegation** — the five plugin steps above (SSH fallback, marketplace
+  refresh, uninstall before install, detect uninstall failure, stdin
+  protection) may live in the CLI's own `install` command instead of the
+  script. The script then runs `"$BINARY" install`, and that command carries
+  each of those five requirements. `punt repo audit` accepts a line running
+  `"$BINARY" install` (or `${BINARY}`, after an optional directory, or the CLI
+  by name) in place of the `marketplace update` and `insteadOf` text, unless
+  the line has `--help`, `-h`, `--dry-run` or `--no-plugin` anywhere on it. Another tool's `install`
+  (`$SUDO install`, `"$PIPX" install`) is not the CLI's.
 - **VERSION pin (mandatory)** — every `install.sh` MUST declare `VERSION="X.Y.Z"`
   near the top and use `uv tool install --force "$PACKAGE==$VERSION"`. The `punt release run`
   CLI bumps this pin automatically during Phase 2. Without a VERSION pin, install is

@@ -20,6 +20,17 @@ All notable changes to this project will be documented in this file.
   step runs every gate before failing, so one failure no longer hides the
   others' verdicts.
 
+- `punt repo audit` accepts an `install.sh` that hands the plugin steps to the
+  CLI's own `install` command. A line running `"$BINARY" install` (or
+  `${BINARY}`, after an optional directory, or the CLI by name) satisfies
+  "refreshes marketplace" and "SSH fallback", reported as "delegated to the
+  CLI's install command". `echo install`, a comment, a printf,
+  `install-hooks`, `uv tool install`, another tool's install (`$SUDO install`,
+  `"$PIPX" install`) and a line with `--help`, `-h`, `--dry-run` or
+  `--no-plugin` anywhere on it do not count.
+  `standards/distribution.md` says the delegated command carries all five
+  plugin steps: SSH fallback, marketplace refresh, uninstall before install,
+  detect uninstall failure and stdin protection.
 - `make model-check` type-checks every `standards/*.tex` Z model with fuzz
   and runs each probcli check its header declares
   (`% model-check: timeout=N expect=pass|goal|invariant ARGS...`).

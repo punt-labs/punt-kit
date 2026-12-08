@@ -110,6 +110,7 @@ entry = [
 adapters = [
     "punt_kit.audit_github",
     "punt_kit.audit_guide",
+    "punt_kit.audit_install_sh",
     "punt_kit.audit_repo_config",
     "punt_kit.audit_report",
     "punt_kit.claude_markers",
@@ -226,7 +227,7 @@ allow = 86
 
 [tool.oo-ratchet.goal.design]
 mode = "advise"
-allow = 79
+allow = 76
 
 [tool.oo-ratchet.goal.oo]
 mode = "advise"
@@ -241,7 +242,7 @@ mode = "advise"
 allow = 0
 
 [tool.oo-ratchet.goal.design-advisory]
-allow = 78
+allow = 77
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers -m 'not quarantine'"
