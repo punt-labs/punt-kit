@@ -74,6 +74,7 @@ description names:
 | Workflow | Pre-PR certification | Named run |
 |---|---|---|
 | `docs.yml`, `lint.yml`, `test.yml` (trigger: `pull_request`, and `push` to `main`) | The job's commands run locally | The run on the PR head |
+| `ratchet.yml` (trigger: `pull_request`, and `push` to `main`) | Each `make check-*` gate run locally, and the PR and push step scripts run by `tests/test_ratchet_workflow.py` against a stub `make` and `git` | The run on the PR head for the PR steps; the first push run on `main` after merge for the push step, which the leader checks |
 | `release.yml` (trigger: tag push `v*` or `workflow_dispatch`; publishes to PyPI on any run) | `make smoke-candidate`: the build job's `uv build` and `uvx twine check dist/*`, then `scripts/smoke-release.sh candidate` on the wheel; the PR's `candidate-smoke` job runs the same target | The next tagged release (its `candidate-smoke` gates PyPI, its `published-smoke` checks the PyPI wheel is byte-identical and runs the same operations); the leader checks it after merge |
 | `nightly.yml` (trigger: `schedule` and `workflow_dispatch`; both jobs run only on upstream `main`) | `make test-nightly` locally, and the `notify` job's `biff wall` command line printed with its variables substituted — never executed | Its first `workflow_dispatch` on `main` after merge (`gh workflow run nightly.yml --ref main`); the alert path is drilled on a throwaway branch with the `main` gate removed and a forced failure, never merged |
 | `biff-notify.yml` (rendered by `biff enable` from biff's template; trigger: `workflow_run` on completed Docs, Lint, Nightly, Ratchet, Release, Test; its one job runs only when the upstream run failed on a `push`) | The `if:` filter evaluated by hand against a failing and a passing upstream event, and the `biff wall` command line it would run printed with its variables substituted and compared to the expected text — never executed: a wall reaches every teammate's session, whatever its message or duration | Its first `workflow_run` whose upstream failed on a `push`; until one occurs the post-merge run has not happened, and the leader records that |
@@ -115,7 +116,11 @@ the goal target in `pyproject.toml` (the layers goal is enforced).
 `make report` shows per-file OO metrics.
 After passing, use `make update-oo`, `make update-coupling`,
 `make update-suppressions`, and `make update-layers`; stage the changed
-baselines and audit logs under `.punt-labs/oo-ratchet/` with the source. The [adoption rule](../lang-rules/python/python-oo-adoption.md)
+baselines and audit logs under `.punt-labs/oo-ratchet/` with the source.
+A change that removes a layer crossing runs `make update-layers` before
+`make check`, because `check-layers` fails on a baseline entry the code no
+longer has, and lowers the layers `allow` in `pyproject.toml` to the new count
+in the same commit. The [adoption rule](../lang-rules/python/python-oo-adoption.md)
 defines seeding and the PR merge-base / main post-merge CI wiring.
 The standing block reads:
 
