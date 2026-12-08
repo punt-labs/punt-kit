@@ -24,10 +24,13 @@ host path as written. Resolve the target with `filepath.EvalSymlinks` when it
 exists. When the host is a link whose target is missing, follow the chain:
 read each link with `os.Readlink`, join a relative result to that link's
 directory, and repeat until the path is not a link, refusing a chain longer
-than 40 links as a loop. The final path does not exist, so resolve its deepest
-existing ancestor with `filepath.EvalSymlinks` (a linked directory on the way
-is followed, a loop refused) and join the missing components, which the write
-creates; check that path, so a dangling
+than 40 links as a loop. If that final path exists, the link passed through a
+missing directory (`filepath.Join` cleans `missing/../AGENTS.md` to an
+existing `AGENTS.md`, which the host cannot be read through): refuse it before
+any file changes, or the write replaces that file's contents. Otherwise
+resolve its deepest existing ancestor with `filepath.EvalSymlinks` (a linked
+directory on the way is followed, a loop refused) and join the missing
+components, which the write creates; check that path, so a dangling
 link outside, directly, through an inside link or under a linked directory, is
 refused rather than replaced by a regular file. When the host itself is
 missing, resolve its parent directory and join the name.
@@ -42,7 +45,9 @@ the resolved target. Test LF, CRLF and lone-CR
 hosts, a dangling fence, a host linked into its own directory (written
 through, link kept), a host linked outside it (refused, target unchanged), a
 dangling link outside it (refused, no file created), an inside link to a
-dangling link outside (refused, no file created), a link loop (refused), the
+dangling link outside (refused, no file created), a link through a missing
+directory onto an existing file (refused, file unchanged), a link loop
+(refused), the
 lock's name for a linked host, and two parallel writers.
 
 ## GO-TED-2: Implement scoped enable and disable
