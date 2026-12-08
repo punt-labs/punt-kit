@@ -22,9 +22,11 @@ Read host files with `os.ReadFile` and never translate line endings. Hold
 `.<host>.punt-import.lock` for the whole read-modify-write, named from the
 host path as written. Resolve the target with `filepath.EvalSymlinks` when it
 exists, or resolve its parent directory and join the name when it does not.
-Unless `filepath.Rel` from the host's resolved directory to the target yields
-a path that does not start with `..`, refuse before any file changes with an
-error naming the target with `%q`, so control characters are escaped. Write `os.CreateTemp` in the
+If `filepath.Rel` from the host's resolved directory to the target fails, is
+`..`, or starts with `..` followed by `filepath.Separator`, refuse before any
+file changes with an error naming the target with `%q`, so control characters
+are escaped. A name such as `..notes` is inside the directory. Write
+`os.CreateTemp` in the
 resolved target's directory, so the rename never crosses a filesystem,
 `Chmod` it to the original mode (`0644` for a new file) and `os.Rename` it over
 the resolved target. Test LF, CRLF and lone-CR
