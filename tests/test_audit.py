@@ -708,6 +708,7 @@ def _plugin_rule_statuses(tmp_path: Path, line: str) -> dict[str, str]:
         '"$BINARY" install',
         '"$BINARY" install || plugin_rc=$?',
         '  if "$BINARY" install; then',
+        '  if ! "$BINARY" install; then',
         "  test-cli install",
         '"$INSTALL_DIR/$BINARY" install',
         '"${BINARY}" install --scope user',

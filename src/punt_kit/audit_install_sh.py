@@ -91,7 +91,7 @@ class InstallScriptAudit:
         names = "|".join(map(re.escape, self._info.cli_commands)) or "(?!)"
         cli = rf'"?(?:[\w./${{}}-]*/)?(?:\$BINARY|\$\{{BINARY\}}|{names})"?'
         pattern = (
-            rf"^[ \t]*(?:if[ \t]+)?{cli}[ \t]+install(?=[ \t;|&)]|$)"
+            rf"^[ \t]*(?:if[ \t]+)?(?:![ \t]+)?{cli}[ \t]+install(?=[ \t;|&)]|$)"
             r"(?![^\n]*[ \t](?:--help|-h|--dry-run|--no-plugin)(?=[ \t;|&)=]|$))"
         )
         return re.search(pattern, content, re.MULTILINE) is not None
