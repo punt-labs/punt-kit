@@ -385,6 +385,29 @@ class TestSymlink:
         assert not missing.exists()
         assert (repo / "CLAUDE.md").is_symlink()
 
+    def test_refuses_a_loop_in_a_directory_of_the_target(self, tmp_path: Path) -> None:
+        (tmp_path / "d").symlink_to("d")
+        (tmp_path / "CLAUDE.md").symlink_to("d/AGENTS.md")
+
+        with pytest.raises(ValueError, match="loop"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+    def test_refuses_an_outside_link_before_taking_the_lock(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text(f"{_LINE}\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", "@other.md").prune()
+
+        assert not (repo / ".CLAUDE.md.punt-import.lock").exists()
+
     def test_refuses_an_inside_link_to_a_dangling_link_outside(
         self, tmp_path: Path
     ) -> None:

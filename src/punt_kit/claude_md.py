@@ -79,6 +79,7 @@ class ClaudeMdImport:
                 target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
+        self.write_target(self._host)
         with self.locked():
             text = self._read()
             if self._present(text):
@@ -99,6 +100,7 @@ class ClaudeMdImport:
             ValueError: The host is a link whose target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
+        self.write_target(self._host)
         if not self._host.is_file():
             return False
         with self.locked():
@@ -317,19 +319,35 @@ class ClaudeMdImport:
         """
         if not host.is_symlink():
             return host
-        try:
-            target = host.resolve()
-        except (OSError, RuntimeError) as exc:
-            msg = f"{host.name} is a symlink loop; refusing to write through it"
-            raise ValueError(msg) from exc
-        if target.is_symlink():
-            msg = f"{host.name} is a symlink loop; refusing to write through it"
-            raise ValueError(msg)
+        target = ClaudeMdImport._resolved(host)
         if not target.is_relative_to(host.parent.resolve()):
             raise ValueError(
                 f"{host.name} links outside its directory to {str(target)!r}; "
                 "refusing to write through it"
             )
+        return target
+
+    @staticmethod
+    def _resolved(host: Path) -> Path:
+        """Return the file the link *host* ends at, refusing a loop anywhere on the way.
+
+        Strict resolution raises on a loop in any component, the link's own
+        chain or a directory it passes through. Only a target that does not
+        exist yet falls back to the non-strict result, which a new file is
+        written to.
+
+        Raises:
+            ValueError: The link, or a directory on its path, loops.
+        """
+        loop = f"{host.name} is a symlink loop; refusing to write through it"
+        try:
+            return host.resolve(strict=True)
+        except FileNotFoundError:
+            target = host.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(loop) from exc
+        if target.is_symlink():
+            raise ValueError(loop)
         return target
 
     @classmethod

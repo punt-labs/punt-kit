@@ -112,3 +112,4 @@
 {"ts":"2026-12-08T10:12:58Z","commit":"41d33b1","source":null,"files_scored":111,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/audit_install_sh.py":{"avg_complexity":[4.0,3.6],"module_size":[63.0,71.0]}},"removed":[]}
 {"ts":"2026-12-08T10:19:49Z","commit":"ac4efaa","source":null,"files_scored":111,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-08T22:37:40Z","commit":"81cd4df","source":null,"files_scored":111,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/claude_md.py":{"avg_complexity":[3.41,3.5],"module_size":[231.0,238.0]}},"removed":[]}
+{"ts":"2026-12-08T23:15:19Z","commit":"c4a9b32","source":null,"files_scored":111,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/claude_md.py":{"avg_params":[0.82,0.83],"avg_complexity":[3.5,3.43],"module_size":[238.0,245.0]}},"removed":[]}

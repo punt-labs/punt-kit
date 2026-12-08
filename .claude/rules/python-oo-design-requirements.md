@@ -264,9 +264,9 @@ class WireContext:
 
 **Tooling**:
 
-- Primary numeric: `uv run oo-ratchet oo show --per-file <src>` (or `--json`) —
-  `method_ratio >= 0.8` and
-  `class_to_func_ratio >= 0.5` per file.
+- Primary numeric: `uv run oo-ratchet --json oo show --per-file <src>` —
+  each `per_file` row carries `method_ratio` (>= 0.8) and
+  `class_to_func_ratio` (>= 0.5). The text table omits both.
 - AST recipe: in any module where `count(ClassDef) >= 1`, list every
   `FunctionDef` at module scope; for each, check whether its parameter or
   return types reference any class defined in the same module. Each hit is a
