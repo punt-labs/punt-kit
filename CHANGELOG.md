@@ -168,6 +168,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- punt-kit pins `punt-oo-ratchet==0.11.1`, whose CLI is noun-verb
+  (`oo-ratchet oo check`, not `oo-ratchet oo <src> --check`). The Makefile's
+  ratchet targets call the new verbs, and PL-OA-2 names 0.11.1 as the reviewed
+  release with the Makefile wiring, seed commands (`rebaseline` now needs
+  `--reason`) and scoring commands written for it. The other Python
+  lang-rules show the same commands.
 - `make design-shadow` is renamed `make check-design`, the name python-oo-ratchet
   uses; its `DESIGN_BASE` ref and verdicts are unchanged. The Ratchet workflow's
   step is now "Design ratchet".

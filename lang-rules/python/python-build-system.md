@@ -6,7 +6,7 @@ paths:
 
 # Build System Standards
 
-**Updated:** 2026-12-01
+**Updated:** 2026-12-08
 
 ## PY-BS-1: All Checks Must Be in the Makefile
 
@@ -56,7 +56,7 @@ baseline measurement before refactoring and for end-of-session summaries.
 
 **Required report sections** (each prints a labeled header):
 
-1. OO Score (`uv run oo-ratchet oo $(SRC) --threshold`)
+1. OO Score (`uv run oo-ratchet oo show $(SRC)`)
 2. Type Safety (mypy --strict)
 3. Formatting (ruff format --check)
 4. Lint (ruff with OO-relevant rules)

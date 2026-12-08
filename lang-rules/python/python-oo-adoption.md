@@ -5,7 +5,7 @@ paths:
 
 # OO Standards Adoption
 
-**Updated:** 2026-11-18
+**Updated:** 2026-12-08
 
 ## PL-OA-1: Ratchet — Every Commit Improves OO Quality
 
@@ -17,7 +17,7 @@ When you touch a file:
 
 1. Record the baseline: `make check-oo` scores touched files against the
    committed `.punt-labs/oo-ratchet/oo-baseline.json`;
-   `uv run oo-ratchet oo <file>` runs the same scoring directly
+   `uv run oo-ratchet oo show <file>` runs the same scoring directly
 2. Make your change
 3. Re-run the scoring — no metric may worsen
 4. If you can improve a metric while making your change, do so
@@ -39,8 +39,8 @@ every file better than you found it.
 
 - `make check-oo` — score touched files against the committed baseline
 - `make update-oo` — rewrite the baseline after the code passes
-- `uv run oo-ratchet oo <file>` — direct scoring, before and after a change
-- `uv run oo-ratchet oo <directory> --threshold` — per-file breakdown
+- `uv run oo-ratchet oo show <file>` — direct scoring, before and after a change
+- `uv run oo-ratchet oo show <directory>` — per-file breakdown
 
 ## PL-OA-2: The punt-oo-ratchet Package Is Required
 
@@ -54,7 +54,7 @@ and audit filenames are compatible with the extracted package.
 Install the PyPI release (source: [`python-oo-ratchet`](https://github.com/punt-labs/python-oo-ratchet)):
 
 ```bash
-uv add --dev "punt-oo-ratchet==0.10.0"   # exact reviewed release
+uv add --dev "punt-oo-ratchet==0.11.1"   # exact reviewed release
 ```
 
 Commit `pyproject.toml` and `uv.lock`; CI installs with `uv sync --frozen`.
@@ -73,19 +73,19 @@ SUPPRESSION_BASE ?=
 check: lint type test check-oo check-coupling check-suppressions
 
 check-oo:
-	uv run oo-ratchet oo $(SRC) --check $(OO_BASE)
+	uv run oo-ratchet oo check $(SRC) $(OO_BASE)
 update-oo:
-	uv run oo-ratchet oo $(SRC) --update $(OO_BASE)
+	uv run oo-ratchet oo update $(SRC) $(OO_BASE)
 report:
-	uv run oo-ratchet oo $(SRC) --threshold
+	uv run oo-ratchet oo show $(SRC)
 check-coupling:
-	uv run oo-ratchet coupling $(SRC) --check $(COUPLING_BASE)
+	uv run oo-ratchet coupling check $(SRC) $(COUPLING_BASE)
 update-coupling:
-	uv run oo-ratchet coupling $(SRC) --update $(COUPLING_BASE)
+	uv run oo-ratchet coupling update $(SRC) $(COUPLING_BASE)
 check-suppressions:
-	uv run oo-ratchet suppressions $(SRC) --check $(SUPPRESSION_BASE)
+	uv run oo-ratchet suppressions check $(SRC) $(SUPPRESSION_BASE)
 update-suppressions:
-	uv run oo-ratchet suppressions $(SRC) --update
+	uv run oo-ratchet suppressions update $(SRC)
 ```
 
 ### Initial baselines
@@ -93,9 +93,9 @@ update-suppressions:
 Only for a repo without baselines, seed from its current source:
 
 ```bash
-uv run oo-ratchet oo src/pkg/ --rebaseline
-uv run oo-ratchet coupling src/pkg/ --rebaseline
-uv run oo-ratchet suppressions src/pkg/ --update
+uv run oo-ratchet oo rebaseline src/pkg/ --reason "initial baseline"
+uv run oo-ratchet coupling rebaseline src/pkg/ --reason "initial baseline"
+uv run oo-ratchet suppressions update src/pkg/
 ```
 
 Commit the six state files in `.punt-labs/oo-ratchet/` together:
@@ -109,7 +109,7 @@ step: the first 0.9.0 run moves each one into `.punt-labs/oo-ratchet/`,
 unchanged, and warns; commit the move.
 OO and coupling baselines map repo-relative paths to metric dictionaries;
 suppression baselines contain total, category, and per-file counts. Audits
-are JSON Lines. Normal changes use the update targets, not `--rebaseline`.
+are JSON Lines. Normal changes use the update targets, not `rebaseline`.
 Never hand-edit a baseline to bypass a regression. Suppression checks rescan
 source at the comparison base; the count snapshot supports updates and audit.
 

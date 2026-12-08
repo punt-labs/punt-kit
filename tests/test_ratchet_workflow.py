@@ -26,7 +26,7 @@ def test_full_report_includes_non_gating_design_scan() -> None:
         .split("\nreport:", 1)[1]
         .split("\nformat:", 1)[0]
     )
-    assert '\t-uv run oo-ratchet design "$(SRC)"\n' in report
+    assert '\t-uv run oo-ratchet design list "$(SRC)"\n' in report
 
 
 @pytest.mark.parametrize(
@@ -359,7 +359,7 @@ def test_check_gates_design_verdicts(
     )
     assert (result.returncode == 0) == passes, result.stdout + result.stderr
     assert (tmp_path / "argv.txt").read_text().strip() == (
-        "design src/punt_kit/ --base-ref origin/main --enforce"
+        "design check src/punt_kit/ --base-ref origin/main"
     )
 
 
@@ -415,7 +415,7 @@ def test_shadow_publishes_reports_and_gates_verdicts(
         result.stdout + result.stderr
     )
     assert (tmp_path / "argv.txt").read_text().strip() == (
-        f"design src/punt_kit/ --base-ref {base} --enforce"
+        f"design check src/punt_kit/ --base-ref {base}"
     )
     report = summary.read_text()
     assert report.startswith(f"Earlier step\n### {STEP}")

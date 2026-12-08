@@ -371,7 +371,9 @@ class TestSymlink:
 
         assert real.read_text() == f"base\n{_LINE}\n"
 
-    def test_refuses_a_dangling_link_outside_its_directory(self, tmp_path: Path) -> None:
+    def test_refuses_a_dangling_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
         repo = tmp_path / "repo"
         repo.mkdir()
         missing = tmp_path / "missing.md"

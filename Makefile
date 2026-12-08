@@ -85,35 +85,35 @@ model-check: ## Type-check (fuzz) and model-check (ProB) every standards/*.tex m
 	uv run python tools/model_check.py
 
 check-oo: ## OO must-improve ratchet
-	uv run oo-ratchet oo $(SRC) --check $(OO_BASE)
+	uv run oo-ratchet oo check $(SRC) $(OO_BASE)
 
 update-oo: ## Update touched OO baseline entries
-	uv run oo-ratchet oo $(SRC) --update $(OO_BASE)
+	uv run oo-ratchet oo update $(SRC) $(OO_BASE)
 
 report: ## Report per-file OO metrics and thresholds
-	-uv run oo-ratchet oo $(SRC) --threshold
-	-uv run oo-ratchet design "$(SRC)"
+	-uv run oo-ratchet oo show $(SRC)
+	-uv run oo-ratchet design list "$(SRC)"
 
 check-coupling: ## Coupling/cohesion regression gate
-	uv run oo-ratchet coupling $(SRC) --check $(COUPLING_BASE)
+	uv run oo-ratchet coupling check $(SRC) $(COUPLING_BASE)
 
 update-coupling: ## Update touched coupling baseline entries
-	uv run oo-ratchet coupling $(SRC) --update $(COUPLING_BASE)
+	uv run oo-ratchet coupling update $(SRC) $(COUPLING_BASE)
 
 check-suppressions: ## Suppression-count regression gate
-	uv run oo-ratchet suppressions $(SRC) --check $(SUPPRESSION_BASE)
+	uv run oo-ratchet suppressions check $(SRC) $(SUPPRESSION_BASE)
 
 update-suppressions: ## Update suppression baseline
-	uv run oo-ratchet suppressions $(SRC) --update
+	uv run oo-ratchet suppressions update $(SRC)
 
 check-layers: ## Layer-import ratchet (the four rings in pyproject.toml)
-	uv run oo-ratchet layers $(SRC) --check $(LAYERS_BASE)
+	uv run oo-ratchet layers check $(SRC) $(LAYERS_BASE)
 
 update-layers: ## Drop retired layer edges from the baseline (extra flags: LAYERS_UPDATE)
-	uv run oo-ratchet layers $(SRC) --update $(LAYERS_UPDATE)
+	uv run oo-ratchet layers update $(SRC) $(LAYERS_UPDATE)
 
 check-design: ## Design gate: no added gate-capable finding against DESIGN_BASE
-	uv run oo-ratchet design "$(SRC)" --base-ref "$${DESIGN_BASE}" --enforce
+	uv run oo-ratchet design check "$(SRC)" --base-ref "$${DESIGN_BASE}"
 
 check-goal: ## Goal target in pyproject.toml; an unmet enforce goal exits 1
 	uv run oo-ratchet goal show $(SRC) $(GOAL_BASE)
