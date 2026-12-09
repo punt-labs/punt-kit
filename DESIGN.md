@@ -2892,3 +2892,44 @@ fails `make check` on 86 existing crossings. Clearing them is a package
 restructuring that needs its own ratified design. *Leave the layers goal
 advisory.* Then only the baseline gate would catch a new crossing, and the
 goal would never fail CI.
+
+## DES-052: A Tool Is One Daemon Reached by Thin Clients
+
+**Date:** 2026-12-09
+**Status:** SETTLED (directed by Jim, 2026-12-09). Three call rules and the
+schema format in the design are marked there as not yet decided.
+
+**Decision.** Every Punt Labs tool follows
+[docs/designs/tool-architecture.md](docs/designs/tool-architecture.md). In
+brief:
+
+1. One daemon holds all logic and all state, per user and per client. The
+   command line, the library, hooks and AI tools are thin clients that keep
+   only a read cache. A local daemon is always an option; a remote one is a
+   choice.
+2. Every daemon serves REST for every command and every hook, serves MCP, and
+   pushes notices on a WebSocket the client opens.
+3. Mutual TLS on every connection, local included. Daemons are multi-user.
+   Secrets are held by the daemon.
+4. Claude Code reaches a daemon through `mcp-proxy`. Session identity is what
+   the AI tool declares; nothing reads the process tree.
+5. Python code is a workspace of distributions (wire, client, command line,
+   daemon, and a no-code `punt-<tool>`), each with fixed subpackages and a
+   four-ring oo-ratchet table with every goal at zero. The command line may be
+   Go or Rust. Wire types are generated from one schema.
+6. A small tool may run without a daemon, written so that a later move to one
+   changes nothing for its users.
+
+The standards in `standards/` are rewritten one at a time to state these
+rules. Until a standard is rewritten, this decision governs where the two
+disagree.
+
+**Alternatives.** *A REST interface only where a tool needs one.* Rejected:
+commands and hooks then travel different paths in different tools, and one
+`mcp-proxy` cannot serve them all. *Client-side state for speed.* Rejected in
+favour of a read cache that the daemon's replies fill, so a client is never an
+authority. *A weaker, token-based path for local connections.* Rejected: a
+local daemon and a remote one are the same daemon. *One distribution with
+optional extras.* Rejected: a client could still import the daemon's code, and
+nothing but review stopped it. *Identity inferred from the process tree.*
+Rejected: ethos measured it resolving six concurrent sessions to one key.
