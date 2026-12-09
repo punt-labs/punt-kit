@@ -15,6 +15,7 @@ fail the audit and name their cause.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from typing import TYPE_CHECKING, Self, final
@@ -28,6 +29,8 @@ if TYPE_CHECKING:
 
 MARKDOWNLINT_CLI2 = "markdownlint-cli2@0.24.2"
 LINT_TIMEOUT_SECONDS = 60
+# markdownlint-cli2's default formatter: "file.md:3[:col] error MD013/line-length ...".
+DIAGNOSTIC = re.compile(r"^\S.*?:\d+(?::\d+)? error MD\d+/")
 RAN = "Markdown lint ran"
 SKIPPED = (
     INFO,
@@ -64,6 +67,21 @@ class MarkdownLintAudit:
             tracked = self._tracked_markdown()
         except ValueError as exc:
             return [(FAIL, RAN, str(exc))]
+        # Node takes argv as UTF-8 strings, so a name holding undecodable bytes
+        # would reach the linter altered. Refuse it rather than lint another file.
+        unsendable = [path for path in tracked if _has_surrogates(path)]
+        if unsendable:
+            return [
+                (
+                    FAIL,
+                    RAN,
+                    f"cannot pass {ascii(unsendable[0])} to markdownlint-cli2: "
+                    "its name is not valid UTF-8",
+                )
+            ]
+        # A sparse checkout or an unstaged deletion keeps the path in the index;
+        # markdownlint-cli2 aborts on a missing literal, so lint only what is present.
+        tracked = [path for path in tracked if (self._info.root / path).is_file()]
         if not tracked:
             return [(INFO, "Markdown lint (no tracked .md files)", "")]
         return self._lint(npx, tracked)
@@ -109,7 +127,9 @@ class MarkdownLintAudit:
         """
         if result.returncode == 0:
             return [(PASS, "Markdown lint passes", f"{checked} file(s) checked")]
-        errors = [line for line in result.stderr.splitlines() if " error " in line]
+        errors = [
+            line for line in result.stderr.splitlines() if DIAGNOSTIC.match(line)
+        ]
         if result.returncode == 1 and errors:
             return [
                 (
@@ -118,7 +138,8 @@ class MarkdownLintAudit:
                     f"{len(errors)} error(s) — run: npx {MARKDOWNLINT_CLI2} '**/*.md'",
                 )
             ]
-        first = next(iter(result.stderr.strip().splitlines()), "no output")
+        output = result.stderr.strip() or result.stdout.strip()
+        first = next(iter(output.splitlines()), "no output")
         return [(FAIL, RAN, f"markdownlint-cli2 exited {result.returncode}: {first}")]
 
     def _tracked_markdown(self) -> list[str]:
@@ -157,3 +178,6 @@ class MarkdownLintAudit:
         if result.returncode != 0:
             raise ValueError(f"git ls-files failed: {result.stderr.strip()}")
         return [f for f in result.stdout.split("\0") if f.endswith(".md")]
+
+        return [f for f in result.stdout.split("\0") if f.endswith(".md")]
+    return [f for f in result.stdout.split("\0") if f.endswith(".md")]
