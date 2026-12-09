@@ -152,8 +152,8 @@ def _check_tool_config(info: ProjectInfo) -> list[tuple[str, str, str]]:
     results.append(
         (
             PASS if ruff else FAIL,
-            r"Linting configured (\[tool.ruff])",
-            r"in pyproject.toml" if ruff else r"Missing \[tool.ruff] in pyproject.toml",
+            "Linting configured ([tool.ruff])",
+            "in pyproject.toml" if ruff else "Missing [tool.ruff] in pyproject.toml",
         )
     )
 
@@ -161,8 +161,8 @@ def _check_tool_config(info: ProjectInfo) -> list[tuple[str, str, str]]:
     results.append(
         (
             PASS if mypy else FAIL,
-            r"Type checking configured (\[tool.mypy])",
-            r"in pyproject.toml" if mypy else r"Missing \[tool.mypy] in pyproject.toml",
+            "Type checking configured ([tool.mypy])",
+            "in pyproject.toml" if mypy else "Missing [tool.mypy] in pyproject.toml",
         )
     )
 
@@ -170,10 +170,10 @@ def _check_tool_config(info: ProjectInfo) -> list[tuple[str, str, str]]:
     results.append(
         (
             PASS if pyright else FAIL,
-            r"Type checking configured (\[tool.pyright])",
-            r"in pyproject.toml"
+            "Type checking configured ([tool.pyright])",
+            "in pyproject.toml"
             if pyright
-            else r"Missing \[tool.pyright] in pyproject.toml",
+            else "Missing [tool.pyright] in pyproject.toml",
         )
     )
 
@@ -186,10 +186,8 @@ def _check_tool_config(info: ProjectInfo) -> list[tuple[str, str, str]]:
     results.append(
         (
             PASS if pytest_cfg else FAIL,
-            r"Test config exists (\[tool.pytest.ini_options])",
-            r"in pyproject.toml"
-            if pytest_cfg
-            else r"Missing \[tool.pytest.ini_options]",
+            "Test config exists ([tool.pytest.ini_options])",
+            "in pyproject.toml" if pytest_cfg else "Missing [tool.pytest.ini_options]",
         )
     )
 

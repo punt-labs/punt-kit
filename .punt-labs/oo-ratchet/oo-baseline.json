@@ -43,7 +43,7 @@
     "avg_params": 1.35,
     "max_complexity": 13.0,
     "avg_complexity": 5.35,
-    "module_size": 390.0,
+    "module_size": 388.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -121,8 +121,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 0.83,
     "max_complexity": 5.0,
-    "avg_complexity": 3.33,
-    "module_size": 58.0,
+    "avg_complexity": 3.17,
+    "module_size": 55.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -885,14 +885,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/install_urls.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.17,
+    "avg_params": 1.15,
     "max_complexity": 9.0,
-    "avg_complexity": 3.33,
-    "module_size": 137.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "avg_complexity": 3.15,
+    "module_size": 143.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

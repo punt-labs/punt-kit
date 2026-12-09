@@ -61,11 +61,7 @@ class ReadmePinAudit:
         if not readme.exists():
             return ""
         content = TextFile(readme).read()
-        # The recognizer ignores case, so the cheap pre-filter must too.
-        lowered = content.lower()
-        if "install.sh" in lowered or "raw.githubusercontent.com" in lowered:
-            return content
-        return ""
+        return content if InstallUrlRecognizer.mentions(content) else ""
 
     @staticmethod
     def _branch_refs(refs: list[InstallUrl]) -> list[str]:

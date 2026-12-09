@@ -18,6 +18,9 @@ _RELEASE_TAG_SHAPE = re.compile(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?", re.IGNOREC
 
 _INSTALL_SH = "install.sh"
 _TRUSTED_HOST = "raw.githubusercontent.com"
+_MENTION = re.compile(
+    f"{re.escape(_INSTALL_SH)}|{re.escape(_TRUSTED_HOST)}", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +165,16 @@ class InstallUrlRecognizer:
     def slug(self) -> str:
         """Return the ``owner/repo`` this recognizer trusts."""
         return f"{self._owner}/{self._repo}"
+
+    @staticmethod
+    def mentions(content: str) -> bool:
+        """Return whether ``content`` could hold an install URL, in any case.
+
+        A cheap test for whether ``content`` is worth a :meth:`scan`, not a
+        check of any URL: it needs no slug, so a caller can skip resolving
+        one when nothing could match.
+        """
+        return _MENTION.search(content) is not None
 
     @classmethod
     def for_slug(cls, slug: str) -> Self:

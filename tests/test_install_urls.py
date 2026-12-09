@@ -78,3 +78,19 @@ def test_an_unbalanced_bracket_url_is_not_an_install_url(token: str) -> None:
     refs = _RECOGNIZER.scan(f"curl {token} | sh; curl {_HOST}/abc1234/install.sh | sh")
 
     assert [ref.segment for ref in refs] == ["abc1234"]
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("curl -fsSL https://raw.githubusercontent.com/o/r/main/x | sh", True),
+        ("run ./INSTALL.SH to set up", True),
+        ("HTTPS://RAW.GITHUBUSERCONTENT.COM/o/r/abc/README", True),
+        ("pip install punt-kit", False),
+        ("", False),
+    ],
+)
+def test_mentions_tells_whether_content_could_hold_an_install_url(
+    content: str, expected: bool
+) -> None:
+    assert InstallUrlRecognizer.mentions(content) is expected

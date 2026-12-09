@@ -1663,3 +1663,16 @@ def test_lint_passes_a_non_utf8_tracked_name_byte_for_byte(
 
     assert findings[0][1] != "Markdown lint ran"
     assert b":caf\xe9.md" in marker.read_bytes().split()
+
+
+def test_audit_prints_config_table_names_without_escapes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _make_compliant_python(tmp_path)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path))
+
+    out = capsys.readouterr().out
+    assert "✓ Linting configured ([tool.ruff])" in out
+    assert "\\[" not in out
