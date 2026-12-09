@@ -31,6 +31,8 @@ MARKDOWNLINT_CLI2 = "markdownlint-cli2@0.24.2"
 LINT_TIMEOUT_SECONDS = 60
 # markdownlint-cli2's default formatter: "file.md:3[:col] error MD013/line-length ...".
 DIAGNOSTIC = re.compile(r"^\S.*?:\d+(?::\d+)? error MD\d+/")
+# The characters markdownlint-cli2's glob matcher gives meaning to.
+_GLOB_SPECIAL = re.compile(r"([\\*?\[\]{}()!+@#])")
 RAN = "Markdown lint ran"
 SKIPPED = (
     INFO,
@@ -74,13 +76,14 @@ class MarkdownLintAudit:
     def _lint(self, npx: str, tracked: list[str]) -> list[Finding]:
         """Run the pinned linter over ``tracked`` and report its verdict.
 
-        Each path carries markdownlint-cli2's ``:`` prefix, which makes it a
-        literal path rather than a glob, so a name holding ``[``, ``*`` or a
-        leading ``!`` is linted as itself.
+        Each path is passed as a glob with its glob characters escaped, so a
+        name holding ``[``, ``*`` or a leading ``!`` matches only itself, and
+        the repository's own ``ignores`` still apply. A literal ``:`` path
+        would bypass those ignores and lint files the repository excludes.
         """
         try:
             result = subprocess.run(
-                [npx, "--yes", MARKDOWNLINT_CLI2, *(f":{path}" for path in tracked)],
+                [npx, "--yes", MARKDOWNLINT_CLI2, *map(self._glob_escaped, tracked)],
                 cwd=str(self._info.root),
                 capture_output=True,
                 text=True,
@@ -111,7 +114,13 @@ class MarkdownLintAudit:
         when stderr names some.
         """
         if result.returncode == 0:
-            return [(PASS, "Markdown lint passes", f"{checked} file(s) checked")]
+            return [
+                (
+                    PASS,
+                    "Markdown lint passes",
+                    f"{checked} tracked file(s), less the repo's ignores",
+                )
+            ]
         errors = MarkdownLintAudit._diagnostics(result.stderr)
         if result.returncode == 1 and errors:
             return [
@@ -123,6 +132,11 @@ class MarkdownLintAudit:
             ]
         first = MarkdownLintAudit._first_line(result)
         return [(FAIL, RAN, f"markdownlint-cli2 exited {result.returncode}: {first}")]
+
+    @staticmethod
+    def _glob_escaped(path: str) -> str:
+        """Return *path* as a glob that matches only itself."""
+        return _GLOB_SPECIAL.sub(r"\\\1", path)
 
     @staticmethod
     def _diagnostics(stderr: str) -> int:

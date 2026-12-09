@@ -1447,7 +1447,7 @@ def test_audit_runs_a_pinned_markdown_lint_when_asked(
 
     args = marker.read_text().split()
     assert "markdownlint-cli2@0.24.2" in args
-    assert ":notes.md" in args
+    assert "notes.md" in args
 
 
 def _requested_lint(
@@ -1572,7 +1572,7 @@ def test_requested_lint_fails_when_git_cannot_list_files(
     assert findings[0][2].startswith("git ls-files failed")
 
 
-def test_lint_passes_tracked_paths_as_literal_paths(
+def test_lint_passes_tracked_paths_as_escaped_globs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     marker = _markdown_repo(tmp_path, monkeypatch)
@@ -1583,8 +1583,8 @@ def test_lint_passes_tracked_paths_as_literal_paths(
     MarkdownLintAudit(detect(repo), run=True).findings()
 
     args = marker.read_text().split()
-    assert ":[draft].md" in args
-    assert ":notes.md" in args
+    assert "\\[draft\\].md" in args
+    assert "notes.md" in args
 
 
 def test_audit_does_not_run_a_command_named_in_the_repo_git_config(
@@ -1623,7 +1623,7 @@ def test_lint_passes_non_ascii_tracked_paths_unquoted(
 
     MarkdownLintAudit(detect(repo), run=True).findings()
 
-    assert ":café.md" in marker.read_text().split()
+    assert "café.md" in marker.read_text().split()
 
 
 def test_lint_reports_an_npx_failure_that_names_no_lint_error(
@@ -1712,8 +1712,8 @@ def test_lint_skips_a_tracked_file_deleted_from_disk(
     MarkdownLintAudit(detect(repo), run=True).findings()
 
     args = marker.read_text().split()
-    assert ":notes.md" in args
-    assert ":gone.md" not in args
+    assert "notes.md" in args
+    assert "gone.md" not in args
 
 
 def test_lint_names_a_crash_reported_only_on_stdout(
