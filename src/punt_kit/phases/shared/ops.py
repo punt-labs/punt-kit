@@ -49,17 +49,26 @@ class ReleaseOps(Protocol):
         ...
 
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
-        """Return the release metadata reader for the project info describes."""
+        """Return the release metadata reader for the project ``info`` describes.
+
+        Raises:
+            ValueError: The entry point named no metadata reader.
+        """
         ...
 
     def json(self, path: Path) -> JsonDocument:
-        """Return the JSON document at ``path``."""
+        """Return the JSON document at ``path``.
+
+        Raises:
+            ValueError: The entry point named no JSON format.
+        """
         ...
 
     def json_text(self, raw: JsonText) -> dict[str, object]:
         """Parse ``raw`` as a JSON object.
 
         Raises:
+            ValueError: The entry point named no JSON format.
             ReleaseError: The text is not valid JSON or is not an object.
         """
         ...

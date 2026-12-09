@@ -39,6 +39,8 @@ class ReleaseMetadata(Protocol):
         Raises:
             ReleaseError: Version metadata is missing or cannot be read.
             subprocess.CalledProcessError: Git could not list Go tags.
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
         """
         ...
 
@@ -47,6 +49,8 @@ class ReleaseMetadata(Protocol):
 
         Raises:
             subprocess.CalledProcessError: Git could not list tags.
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
         """
         ...
 
@@ -83,22 +87,32 @@ class ReleaseMetadata(Protocol):
 
         Raises:
             ReleaseError: No commit touched install.sh.
+            subprocess.CalledProcessError: Git could not read install.sh history.
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
         """
         ...
 
     def rewrite_template_pins(self, target: PinTarget) -> list[Path]:
         """Rewrite own-package pins in bundled templates; return the paths.
 
+        In a dry run the paths are the ones that would change.
+
         Raises:
             ReleaseError: Package metadata or a template cannot be read.
+            OSError: A template cannot be written.
         """
         ...
 
     def rewrite_deployed_workflow_pins(self, target: PinTarget) -> list[Path]:
         """Rewrite own-package pins in deployed workflows; return the paths.
 
+        Call only once ``target.version`` is published to PyPI: a deployed
+        workflow pinned to an unpublished version fails on its next run.
+
         Raises:
             ReleaseError: Package metadata or a workflow cannot be read.
+            OSError: A workflow cannot be written.
         """
         ...
 
@@ -142,6 +156,15 @@ class ReaderSlot:
         """Build release metadata with ``reader`` from now on."""
         self._reader = reader
 
+    def ready(self) -> None:
+        """Return only when an entry point has named a reader.
+
+        Raises:
+            ValueError: No entry point has named a reader.
+        """
+        if self._reader is None:
+            raise ValueError("no release metadata reader: call metadata_reader.use")
+
     def project(self, info: ProjectInfo, *, ops: ReleaseOps) -> ReleaseMetadata:
         """Return the named reader's metadata for ``info``.
 
@@ -167,13 +190,26 @@ class PortsFromSlots:
     __slots__ = ()
 
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
-        """Return the named reader's metadata for ``info``, with this object as ops."""
+        """Return the named reader's metadata for ``info``, with this object as ops.
+
+        Raises:
+            ValueError: No entry point has named a reader.
+        """
         return metadata_reader.project(info, ops=cast("ReleaseOps", self))
 
     def json(self, path: Path) -> JsonDocument:
-        """Return the JSON document at ``path``."""
+        """Return the JSON document at ``path``.
+
+        Raises:
+            ValueError: No entry point has named a JSON format.
+        """
         return json_format.format()(path)
 
     def json_text(self, raw: JsonText) -> dict[str, object]:
-        """Parse ``raw`` as a JSON object."""
+        """Parse ``raw`` as a JSON object.
+
+        Raises:
+            ValueError: No entry point has named a JSON format.
+            ReleaseError: The text is not valid JSON or is not an object.
+        """
         return json_format.format().parse_text(raw)

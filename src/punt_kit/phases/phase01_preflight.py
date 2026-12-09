@@ -208,8 +208,30 @@ class Phase1Preflight:
         elif dry_run:
             ops.dry("Would run quality gates")
 
+    def _check_adapters(self) -> None:
+        """Refuse a run whose entry point did not name the release adapters.
+
+        ``punt release run`` names them. A Python caller of ``run_release``
+        calls ``metadata_reader.use(ReleaseProject)`` and
+        ``json_format.use(JsonFile)`` first. Building one of each through the
+        port has no side effect and raises while a slot is empty.
+        """
+        try:
+            self._ops.project(self._info)
+            self._ops.json(self._info.root / "pyproject.toml")
+        except ValueError as exc:
+            self._ops.fail(f"{exc} before run_release; punt release run does both")
+
     def check_dependencies(self) -> None:
-        """Reject dependencies PyPI cannot accept before release side effects."""
+        """Reject what would stop the release partway, before any side effect.
+
+        That is a run whose entry point named no release adapters, and a
+        dependency PyPI cannot accept.
+
+        Raises:
+            ReleaseError: An adapter is unnamed or a dependency is unpublishable.
+        """
+        self._check_adapters()
         project = cast(
             "dict[str, object]", (self._info.pyproject or {}).get("project", {})
         )

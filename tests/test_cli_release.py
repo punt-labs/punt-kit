@@ -14,6 +14,9 @@ from punt_kit.__main__ import app
 from punt_kit.errors import ReleaseError
 from punt_kit.phases.phase11_checks import VerificationCheck
 from punt_kit.phases.phase11_verify import Phase11Verify
+from punt_kit.phases.shared.json_document import json_format
+from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.release_metadata import metadata_reader
 from tests.helpers import fake_which, make_release_project
 
 if TYPE_CHECKING:
@@ -146,3 +149,30 @@ def test_release_json_can_use_a_flag_as_an_attached_option_value(
     assert result.exit_code == 1
     assert "--json is not a directory" in json.loads(result.stdout)["error"]
     assert "--json is not a directory" in result.stderr
+
+
+def test_the_release_command_names_its_adapters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """punt release run fills both adapter slots itself, from empty."""
+    monkeypatch.setattr(metadata_reader, "_reader", None)
+    monkeypatch.setattr(json_format, "_format", None)
+    project = make_release_project(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "release",
+            "run",
+            "--json",
+            "--dry-run",
+            "--path",
+            str(project),
+            "--resume-from",
+            "verify",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["version"] == "0.1.0"
+    metadata_reader.ready()
+    assert json_format.format() is JsonFile

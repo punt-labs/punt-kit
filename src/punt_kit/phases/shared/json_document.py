@@ -70,7 +70,10 @@ class JsonSlot:
     """Hold the ``JsonFormat`` an entry point names.
 
     Application code may not import the adapter that reads files, so the
-    entry point puts it here and ``ReleaseOps`` reads JSON through it.
+    entry point puts it here and ``ReleaseOps`` reads JSON through it. It
+    covers the JSON the release phases read; adapters such as
+    ``ReleaseProject``, ``PluginSwap`` and ``detect`` read through
+    ``JsonFile`` directly.
     """
 
     __slots__ = ("_format",)

@@ -11,7 +11,9 @@ from punt_kit import release
 from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase01_preflight import Phase1Preflight
 from punt_kit.phases.shared.errors import ReleaseError
+from punt_kit.phases.shared.json_document import json_format
 from punt_kit.phases.shared.phase_order import PhaseOrder
+from punt_kit.phases.shared.release_metadata import metadata_reader
 from tests.helpers import flat
 
 if TYPE_CHECKING:
@@ -160,6 +162,42 @@ def test_all_resume_points_reject_direct_references_before_any_phase(
     assert "publish sample to PyPI and pin a version before releasing" in output
     if optional:
         assert "[project.optional-dependencies].docs" in output
+    commands.assert_not_called()
+    for phase in phases:
+        phase.assert_not_called()
+
+
+@pytest.mark.parametrize("empty", ["reader", "json"])
+@pytest.mark.parametrize("resume_from", [None, *PhaseOrder.ORDER[1:]])
+def test_a_release_without_named_adapters_stops_before_any_phase(
+    tmp_path: Path,
+    empty: str,
+    resume_from: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A Python caller that skipped the adapter setup is refused up front."""
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "example"\nversion = "1.0.0"\n'
+    )
+    if empty == "reader":
+        monkeypatch.setattr(metadata_reader, "_reader", None)
+    else:
+        monkeypatch.setattr(json_format, "_format", None)
+    commands = MagicMock(side_effect=AssertionError("No subprocess may run"))
+    monkeypatch.setattr(release, "_run", commands)
+    phases: list[MagicMock] = []
+    for name in dir(release):
+        if name.startswith("_phase"):
+            phase = MagicMock()
+            monkeypatch.setattr(release, name, phase)
+            phases.append(phase)
+    with pytest.raises(SystemExit) as exc_info:
+        release.run_release(str(tmp_path), version="1.0.0", resume_from=resume_from)
+    assert exc_info.value.code == 1
+    output = flat(capsys.readouterr().out)
+    named = "metadata_reader.use" if empty == "reader" else "json_format.use"
+    assert f"{named} before run_release" in output
     commands.assert_not_called()
     for phase in phases:
         phase.assert_not_called()

@@ -204,7 +204,12 @@ All notable changes to this project will be documented in this file.
   release CLI names the implementations (`ReleaseProject`, `JsonFile`).
   `ProjectInfo` moves from `punt_kit.detect` to the domain module
   `punt_kit.detected_project`, and `punt status` passes the detector in.
-  Layer violations drop from 86 to 48; behavior is unchanged.
+  Layer violations drop from 86 to 48; the CLI's behavior is unchanged.
+  Two Python entry points change: `run_status(detector, path)` takes the
+  detector (pass `punt_kit.detect.detect`), and a Python caller of
+  `run_release` names the adapters first (`metadata_reader.use(ReleaseProject)`,
+  `json_format.use(JsonFile)`); without them the release stops in preflight,
+  before any phase runs.
 - punt-kit pins `punt-oo-ratchet==0.11.1`, whose CLI is noun-verb
   (`oo-ratchet oo check`, not `oo-ratchet oo <src> --check`). The Makefile's
   ratchet targets call the new verbs, and PL-OA-2 names 0.11.1 as the reviewed
