@@ -11,6 +11,8 @@ from punt_kit.phases.shared.text_file import TextFile
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from punt_kit.phases.shared.json_document import JsonText
+
 
 @final
 class JsonFile:
@@ -62,6 +64,15 @@ class JsonFile:
             msg = f"{source} must hold a JSON object, found {type(data).__name__}"
             raise ReleaseError(msg)
         return cast("dict[str, object]", data)
+
+    @classmethod
+    def parse_text(cls, raw: JsonText) -> dict[str, object]:
+        """Parse ``raw``, which must hold a JSON object.
+
+        Raises:
+            ReleaseError: The text is not valid JSON or is not an object.
+        """
+        return cls.parse_object(raw.text, source=raw.source)
 
     def load(self) -> object:
         """Parse the file and remember its newline conventions.

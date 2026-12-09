@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase03_build import Phase3Build
 from punt_kit.phases.shared import timeouts
 from punt_kit.phases.shared.command_runner import CommandRunner

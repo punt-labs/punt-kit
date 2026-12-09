@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
+
+import pytest
 
 from punt_kit import release
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.shared.errors import ReleaseError
+from punt_kit.phases.shared.json_document import JsonSlot, JsonText, json_format
 from punt_kit.phases.shared.ops import ReleaseOps
-
-if TYPE_CHECKING:
-    import pytest
+from punt_kit.phases.shared.project_info import ReleaseProject
+from punt_kit.phases.shared.release_metadata import ReaderSlot, metadata_reader
 
 
 def test_release_ops_adapter_satisfies_protocol() -> None:
@@ -87,3 +90,104 @@ def test_release_ops_fail_reaches_monkeypatched_fail(
         assert str(exc) == "patched: boom"
     else:
         raise AssertionError("expected ReleaseError")
+
+
+def test_reader_slot_without_reader_raises() -> None:
+    """A release that never named a metadata reader fails loudly, not silently."""
+    slot = ReaderSlot()
+
+    with pytest.raises(ValueError, match="metadata_reader.use"):
+        slot.project(ProjectInfo(Path("/nonexistent")), ops=release._ops)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_reader_slot_builds_from_named_reader() -> None:
+    """The slot hands the info and the ops to the reader the entry point named."""
+    slot = ReaderSlot()
+    slot.use(ReleaseProject)
+    info = ProjectInfo(Path("/nonexistent"))
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    built = slot.project(info, ops=ops)
+
+    assert isinstance(built, ReleaseProject)
+    assert built._info is info  # pyright: ignore[reportPrivateUsage]
+    assert built._ops is ops  # pyright: ignore[reportPrivateUsage]
+
+
+def test_release_ops_project_builds_through_the_slot() -> None:
+    """release._ops.project reaches the reader the CLI names, with itself as ops."""
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+    info = ProjectInfo(Path("/nonexistent"))
+
+    built = ops.project(info)
+
+    assert isinstance(built, ReleaseProject)
+    assert built._ops is ops  # pyright: ignore[reportPrivateUsage]
+
+
+def test_json_slot_without_format_raises() -> None:
+    """A release that never named a JSON format fails loudly, not silently."""
+    with pytest.raises(ValueError, match="json_format.use"):
+        JsonSlot().format()
+
+
+def test_adapters_ready_does_not_open_or_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The readiness check reads registrations only; it builds and opens nothing."""
+    calls: list[str] = []
+
+    def reader(info: ProjectInfo, *, ops: ReleaseOps) -> ReleaseProject:
+        calls.append("reader")
+        return ReleaseProject(info, ops=ops)
+
+    class _Format:
+        def __call__(self, path: Path) -> object:
+            calls.append("format")
+            raise AssertionError("readiness must not open a document")
+
+        def parse_text(self, raw: JsonText) -> dict[str, object]:
+            calls.append("parse")
+            return {}
+
+    monkeypatch.setattr(metadata_reader, "_reader", reader)
+    monkeypatch.setattr(json_format, "_format", _Format())
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    ops.adapters_ready()
+
+    assert calls == []
+
+
+def test_adapters_ready_names_the_missing_adapter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing registration is reported with the call that fixes it."""
+    monkeypatch.setattr(metadata_reader, "_reader", None)
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    with pytest.raises(ValueError, match="metadata_reader.use"):
+        ops.adapters_ready()
+
+
+def test_release_ops_json_opens_through_the_slot(tmp_path: Path) -> None:
+    """release._ops.json reads and writes a file with the format the CLI names."""
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+    path = tmp_path / "plugin.json"
+    path.write_text('{"version": "1.0.0"}\r\n', encoding="utf-8")
+
+    document = ops.json(path)
+    data = document.load_object()
+    data["version"] = "1.1.0"
+    document.save(data)
+
+    assert path.read_bytes() == b'{\r\n  "version": "1.1.0"\r\n}\r\n'
+
+
+def test_release_ops_json_text_parses_through_the_slot() -> None:
+    """release._ops.json_text parses text and names its source on failure."""
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    assert ops.json_text(JsonText('{"a": 1}', source="v1:plugin.json")) == {"a": 1}
+    with pytest.raises(ReleaseError, match="v1:plugin.json"):
+        ops.json_text(JsonText("[1]", source="v1:plugin.json"))

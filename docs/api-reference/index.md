@@ -69,6 +69,22 @@ Other Python modules house CLI implementation details.
 
 ## Release and PII checks
 
+`run_release` reads release metadata and JSON through adapters its caller
+names. `punt release run` names them itself. A Python caller names them before
+the call:
+
+```python
+from punt_kit.phases.shared.json_document import json_format
+from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.project_info import ReleaseProject
+from punt_kit.phases.shared.release_metadata import metadata_reader
+
+metadata_reader.use(ReleaseProject)
+json_format.use(JsonFile)
+```
+
+Without them the release stops in preflight, before any phase runs.
+
 ::: punt_kit.release.run_release
 
 ::: punt_kit.pii_checkout.run_pii

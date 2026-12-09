@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING, Self, final
 from punt_kit.audit_guide import GuideAudit
 from punt_kit.audit_layout import LayoutAudit
 from punt_kit.audit_permissions import PermissionsAudit
+from punt_kit.phases.shared.json_file import JsonFile
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
     Finding = tuple[str, str, str]
 
@@ -38,6 +39,6 @@ class RepoConfigAudit:
         """Return each audit separately so one unreadable file fails only its own."""
         return (
             GuideAudit(self._info).findings,
-            PermissionsAudit(self._info).findings,
+            PermissionsAudit(self._info, documents=JsonFile).findings,
             LayoutAudit(self._info).findings,
         )

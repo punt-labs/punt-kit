@@ -13,6 +13,7 @@ import pytest
 from punt_kit import init as init_mod
 from punt_kit.detect import detect
 from punt_kit.init import SUPPORTED_LANGUAGES, run_init
+from punt_kit.phases.shared.json_file import JsonFile
 from tests.helpers import (
     flat,
 )
@@ -23,7 +24,7 @@ from tests.helpers import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
 _LOCK_LINE = "*.punt-import.lock\n"
 
@@ -416,7 +417,12 @@ def test_init_then_tool_enable_then_disable_round_trips(tmp_path: Path) -> None:
     allow: list[str] = data["permissions"]["allow"]
     allow.extend(v for v in vox_enable_set if v not in allow)
     settings.write_text(json.dumps(data, indent=2) + "\n")
-    statuses = {s for s, _l, _d in PermissionsAudit(detect(tmp_path)).findings()}
+    statuses = {
+        s
+        for s, _l, _d in PermissionsAudit(
+            detect(tmp_path), documents=JsonFile
+        ).findings()
+    }
     assert statuses == {PASS}, "the enabled tool's entries are allowed"
 
     # vox disable: remove exactly that set by value.
@@ -426,7 +432,12 @@ def test_init_then_tool_enable_then_disable_round_trips(tmp_path: Path) -> None:
     ]
     settings.write_text(json.dumps(data, indent=2) + "\n")
 
-    statuses = {s for s, _l, _d in PermissionsAudit(detect(tmp_path)).findings()}
+    statuses = {
+        s
+        for s, _l, _d in PermissionsAudit(
+            detect(tmp_path), documents=JsonFile
+        ).findings()
+    }
     assert statuses == {PASS}
     assert settings.read_text() == scaffolded
 
@@ -1121,7 +1132,7 @@ def test_seeder_never_grants_an_unrestricted_shell() -> None:
     the deny rules — `bash -c "curl ..."` satisfies the allow list while
     Bash(curl:*) is denied.
     """
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))
@@ -1131,7 +1142,7 @@ def test_seeder_never_grants_an_unrestricted_shell() -> None:
 
 def test_seeder_keeps_the_development_tools() -> None:
     """git and gh are dev tools; this scaffolds a dev environment."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))
@@ -1143,7 +1154,7 @@ def test_seeder_keeps_the_development_tools() -> None:
 def test_the_only_mcp_wildcard_is_github(language: str | None) -> None:
     """github ships with Claude Code and no enable owns it; every plugin
     wildcard is granted by that plugin's enable and never seeded here."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(
@@ -1164,7 +1175,7 @@ def test_every_supported_language_has_a_tool_set() -> None:
 
 def test_build_standard_permissions_raises_on_an_unknown_language() -> None:
     """A language outside the table is a bug, not a project with no tools."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     with pytest.raises(KeyError):
@@ -1175,7 +1186,7 @@ def test_build_standard_permissions_raises_on_an_unknown_language() -> None:
 
 def test_baseline_bash_rules_are_present_for_every_project() -> None:
     """punt has no enable, so it stays baseline; bd is not a baseline tool."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))

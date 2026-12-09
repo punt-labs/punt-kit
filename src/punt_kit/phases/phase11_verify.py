@@ -16,10 +16,8 @@ from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.formula_version import FormulaVersion
 from punt_kit.phases.shared.github_repo import GithubRepo
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
 from punt_kit.phases.shared.pin_rules import ShaPin
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.siblings import TAP_SIBLING, SiblingRepo
 from punt_kit.phases.shared.skips import GITHUB_ABSENT_SKIP
 from punt_kit.phases.shared.text_file import TextFile
@@ -29,7 +27,7 @@ from punt_kit.phases.shared.version_assignment import VersionAssignment
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.repo_slug import RepoSlug
     from punt_kit.phases.shared.skips import SkipRecorder
@@ -209,7 +207,7 @@ class Phase11Verify:
 
     def _entry_matcher(self, repo: RepoSlug) -> EntryMatcher:
         """Return a matcher for the plugin's short name or its repo."""
-        marketplace_name = ReleaseProject(self._info, ops=self._ops).marketplace_name()
+        marketplace_name = self._ops.project(self._info).marketplace_name()
         return EntryMatcher.for_marketplace(repo, marketplace_name)
 
     def _install_all_checks(self, repo: RepoSlug) -> list[VerificationCheck]:
@@ -276,7 +274,7 @@ class Phase11Verify:
         # necessary, not sufficient: a Go project has no VERSION pin, so an
         # older install.sh commit on the tag's history would pass both.
         currency = PinCurrency(
-            ReleaseProject(self._info, ops=ops).install_sh_sha(),
+            ops.project(self._info).install_sh_sha(),
             cwd=self._info.root,
             ops=ops,
         ).verdict(sha)
@@ -309,7 +307,7 @@ class Phase11Verify:
             return [
                 VerificationCheck("marketplace", False, "marketplace.json not found")
             ]
-        data = cast("dict[str, object]", JsonFile(marketplace).load())
+        data = cast("dict[str, object]", self._ops.json(marketplace).load())
         plugins = cast("list[dict[str, object]]", data.get("plugins", []))
         entry = next((p for p in plugins if matcher.claims_plugin(p)), None)
         if entry is None:
@@ -394,7 +392,7 @@ class Phase11Verify:
         self, repo: RepoSlug, profile_sha: str, install_all: str
     ) -> VerificationCheck:
         """Check that the pinned install-all.sh carries the current install SHA."""
-        install_sha = ReleaseProject(self._info, ops=self._ops).install_sh_sha()
+        install_sha = self._ops.project(self._info).install_sh_sha()
         currency = PinCurrency(install_sha, cwd=self._info.root, ops=self._ops)
         pins = self._distinct(ShaPin.install_all_entry(repo.name).all_shas(install_all))
         stale = [pin for pin in pins if not currency.is_current(pin)]
@@ -464,7 +462,7 @@ class Phase11Verify:
         projects = sibling.path / "src" / "data" / "projects.json"
         if not projects.exists():
             return []
-        entries = cast("list[dict[str, object]]", JsonFile(projects).load())
+        entries = cast("list[dict[str, object]]", self._ops.json(projects).load())
         matcher = EntryMatcher.for_website(repo)
         entry = next((e for e in entries if matcher.claims_website(e)), None)
         if entry is None:
@@ -567,7 +565,7 @@ class Phase11Verify:
         info = self._info
         if info.language != "python":
             return []
-        package_name = ReleaseProject(info, ops=self._ops).package_name()
+        package_name = self._ops.project(info).package_name()
         result = self._ops.run(
             [
                 "uv",
@@ -610,7 +608,7 @@ class Phase11Verify:
         )
         checks: list[VerificationCheck] = []
         if trusted_pins:
-            install_sha = ReleaseProject(self._info, ops=self._ops).install_sh_sha()
+            install_sha = self._ops.project(self._info).install_sh_sha()
             currency = PinCurrency(install_sha, cwd=self._info.root, ops=self._ops)
             # A release tag is still a pin: the bump rewrites it to the install
             # SHA, so currency calls one left behind stale.

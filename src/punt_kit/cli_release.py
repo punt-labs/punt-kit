@@ -62,8 +62,14 @@ class ReleaseCli:
         ] = "",
     ) -> None:
         """Perform the release workflow or preview it without making changes."""
+        from punt_kit.phases.shared.json_document import json_format
+        from punt_kit.phases.shared.json_file import JsonFile
+        from punt_kit.phases.shared.project_info import ReleaseProject
+        from punt_kit.phases.shared.release_metadata import metadata_reader
         from punt_kit.release import run_release
 
+        metadata_reader.use(ReleaseProject)
+        json_format.use(JsonFile)
         output = self._output.from_context(ctx)
         with output.engine_output():
             result = run_release(

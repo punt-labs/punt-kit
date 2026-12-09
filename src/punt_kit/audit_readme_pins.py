@@ -10,7 +10,7 @@ from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
 from punt_kit.phases.shared.text_file import TextFile
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.install_urls import InstallUrl
 
     Finding = tuple[str, str, str]

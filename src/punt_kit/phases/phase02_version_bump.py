@@ -9,14 +9,13 @@ from rich.console import Console
 
 from punt_kit.phases.shared.changelog import Changelog
 from punt_kit.phases.shared.git import GitWorkspace
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.module_version import (
     ComputedVersion,
     LiteralVersion,
     ModuleVersion,
     UnpinnableVersionError,
 )
-from punt_kit.phases.shared.project_info import ReleaseProject
+from punt_kit.phases.shared.release_metadata import PinTarget
 from punt_kit.phases.shared.release_versions import ReleaseVersions
 from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.phases.shared.timeouts import UV
@@ -24,7 +23,7 @@ from punt_kit.phases.shared.timeouts import UV
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 _console = Console()
@@ -111,7 +110,7 @@ class Phase2VersionBump:
         _console.print(f"\n[bold]Phase 2: Version bump → {version}[/bold]")
 
         root = info.root
-        project = ReleaseProject(info, ops=ops)
+        project = ops.project(info)
         versions = ReleaseVersions(version, dry_run=dry_run, ops=ops, file=TextFile)
         workspace = self._prepare_branch()
 
@@ -130,7 +129,7 @@ class Phase2VersionBump:
         # Non-plugin projects have no manifest; only existing files are staged.
         plugin_json = info.plugin_manifest if info.is_plugin else None
         if plugin_json is not None:
-            manifest = JsonFile(plugin_json)
+            manifest = ops.json(plugin_json)
             data = cast("dict[str, object]", manifest.load())
             data["version"] = version
             if dry_run:
@@ -149,7 +148,9 @@ class Phase2VersionBump:
                 version, datetime.date.today().isoformat(), dry_run=dry_run
             )
 
-        template_pins = project.rewrite_template_pins(version, dry_run=dry_run)
+        template_pins = project.rewrite_template_pins(
+            PinTarget(version, dry_run=dry_run)
+        )
 
         if dry_run:
             ops.dry("uv lock (refresh lock file)")

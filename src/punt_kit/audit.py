@@ -27,13 +27,15 @@ from punt_kit.audit_report import (
     AuditReport,
     Findings,
 )
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
 from punt_kit.errors import CommandFailure, ReleaseError
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from punt_kit.detected_project import ProjectInfo
 
 # No emoji codes: a finding that cites ``.gitignore:100:`` must print as written.
 console = Console(emoji=False)
@@ -525,15 +527,13 @@ def _find_package_dir(info: ProjectInfo) -> Path | None:
 
 def _get_project_name(info: ProjectInfo) -> str:
     """Extract human-readable project name from metadata."""
-    if info.pyproject is not None:
-        project_raw = info.pyproject.get("project")
-        if isinstance(project_raw, dict):
-            project = cast("dict[str, object]", project_raw)
-            name = project.get("name")
-            if isinstance(name, str):
-                return name
-
-    return info.root.name
+    project = (info.pyproject or {}).get("project")
+    name = (
+        cast("dict[str, object]", project).get("name")
+        if isinstance(project, dict)
+        else None
+    )
+    return name if isinstance(name, str) else info.root.name
 
 
 def _relpath(path: Path, root: Path) -> str:

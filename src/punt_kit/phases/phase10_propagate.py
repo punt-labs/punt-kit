@@ -8,11 +8,9 @@ from typing import TYPE_CHECKING, Self, cast, final
 from rich.console import Console
 
 from punt_kit.phases.shared.entry_matcher import EntryMatcher
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
 from punt_kit.phases.shared.pin_rules import ShaPin
 from punt_kit.phases.shared.pipeline import ThreadedStep
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.project_remote import ProjectRemote
 from punt_kit.phases.shared.siblings import SiblingRepo
 from punt_kit.phases.shared.skips import GITHUB_ABSENT_SKIP
@@ -24,7 +22,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Future
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.skips import SkipRecorder
 
@@ -101,7 +99,7 @@ class InstallAllPropagator:
             ops.fail("install-all.sh not found in .github — required for propagation")
 
         tag = f"v{version}"
-        install_sha = ReleaseProject(info, ops=ops).install_sh_sha()
+        install_sha = ops.project(info).install_sh_sha()
 
         content = TextFile(install_all).read()
         currency = PinCurrency(install_sha, cwd=info.root, ops=ops)
@@ -308,7 +306,7 @@ class MarketplacePropagator:
 
         claude_plugins_sibling.validate()
 
-        marketplace_file = JsonFile(marketplace_path)
+        marketplace_file = ops.json(marketplace_path)
         data = cast("dict[str, object]", marketplace_file.load())
         plugins = cast("list[dict[str, object]]", data.get("plugins", []))
 
@@ -317,7 +315,7 @@ class MarketplacePropagator:
         # repository name from the origin slug (e.g. "punt-kit") — never the
         # PyPI distribution name. An entry's source.url (keyless HTTPS,
         # git-subdir) must name the same owner/repo.
-        marketplace_name = ReleaseProject(info, ops=ops).marketplace_name()
+        marketplace_name = ops.project(info).marketplace_name()
         matcher = EntryMatcher.for_marketplace(slug, marketplace_name)
 
         found = False

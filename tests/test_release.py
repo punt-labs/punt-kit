@@ -19,7 +19,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_kit import release
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase02_version_bump import Phase2VersionBump
 from punt_kit.phases.phase03_build import Phase3Build
 from punt_kit.phases.phase04_release_pr import Phase4ReleasePr
@@ -51,6 +52,7 @@ from punt_kit.phases.shared.pr_merge import PrMerger
 from punt_kit.phases.shared.pr_threads import PrThreadResolver
 from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.readme_sha import ReadmeShaPin
+from punt_kit.phases.shared.release_metadata import PinTarget
 from punt_kit.phases.shared.repo_slug import RepoSlug
 from punt_kit.phases.shared.siblings import SiblingRepo
 from punt_kit.phases.shared.skips import (
@@ -998,7 +1000,9 @@ def _rewrite_pins(info: ProjectInfo, version: str, *, dry_run: bool) -> list[_Pa
     """Run the live ``ReleaseProject.rewrite_template_pins`` Phase 2 calls."""
 
     ops = _fault_ops()
-    return ReleaseProject(info, ops=ops).rewrite_template_pins(version, dry_run=dry_run)
+    return ReleaseProject(info, ops=ops).rewrite_template_pins(
+        PinTarget(version, dry_run=dry_run)
+    )
 
 
 # The pin pattern matches Punt Labs package names.

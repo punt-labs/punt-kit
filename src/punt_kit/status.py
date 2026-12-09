@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from punt_kit import __version__
 from punt_kit.enablement_paths import ActivationState, activation_state
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_kit.detected_project import ProjectInfo
 
 
 @dataclass(frozen=True)
@@ -21,16 +27,20 @@ class StatusInfo:
     enablement: ActivationState
 
 
-def run_status(path: str = ".") -> StatusInfo:
+def run_status(detector: Callable[[Path], ProjectInfo], path: str = ".") -> StatusInfo:
     """Gather project status information.
+
+    Args:
+        detector: Scans a resolved directory; the CLI passes
+            ``punt_kit.detect.detect``.
+        path: The directory as the caller named it; enablement resolves its
+            root from this spelling.
 
     Raises:
         ReleaseError: A project file detection reads is unreadable.
     """
-    from punt_kit.detect import detect
-
     directory = Path(path).resolve()
-    info = detect(directory)
+    info = detector(directory)
 
     return StatusInfo(
         punt_kit_version=__version__,

@@ -6,16 +6,14 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_kit.phases.shared.entry_matcher import EntryMatcher
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.project_remote import ProjectRemote
 from punt_kit.phases.shared.siblings import SiblingRepo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.skips import SkipRecorder
 
@@ -91,7 +89,7 @@ class WebsitePropagator:
 
         website_sibling.validate()
 
-        projects_file = JsonFile(projects_json)
+        projects_file = ops.json(projects_json)
         data = cast("list[dict[str, object]]", projects_file.load())
         matcher = EntryMatcher.for_website(slug)
 
@@ -105,7 +103,7 @@ class WebsitePropagator:
                 # install.sh to pin; its version still goes out (the website
                 # verifier skips the pin on the same condition).
                 if install_cmd and (info.root / "install.sh").exists():
-                    install_sha = ReleaseProject(info, ops=ops).install_sh_sha()
+                    install_sha = ops.project(info).install_sh_sha()
                     currency = PinCurrency(install_sha, cwd=info.root, ops=ops)
                     project["installCommand"] = InstallUrlRecognizer(
                         slug.owner, project_name

@@ -11,7 +11,7 @@ from rich.console import Console
 from punt_kit.phases.phase10_homebrew import has_brew_formula_target
 from punt_kit.phases.shared.changelog import Changelog
 from punt_kit.phases.shared.errors import ReleaseError
-from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.json_document import JsonText
 from punt_kit.phases.shared.siblings import (
     PROPAGATION_SIBLINGS,
     TAP_SIBLING,
@@ -20,7 +20,7 @@ from punt_kit.phases.shared.siblings import (
 from punt_kit.phases.shared.timeouts import GIT_HOOK, QUALITY_GATE
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 _console = Console()
@@ -208,8 +208,29 @@ class Phase1Preflight:
         elif dry_run:
             ops.dry("Would run quality gates")
 
+    def _check_adapters(self) -> None:
+        """Refuse a run whose entry point did not name the release adapters.
+
+        ``punt release run`` names them. A Python caller of ``run_release``
+        calls ``metadata_reader.use(ReleaseProject)`` and
+        ``json_format.use(JsonFile)`` first. The readiness check only reads
+        the registrations; it builds nothing and opens no file.
+        """
+        try:
+            self._ops.adapters_ready()
+        except ValueError as exc:
+            self._ops.fail(f"{exc} before run_release; punt release run does both")
+
     def check_dependencies(self) -> None:
-        """Reject dependencies PyPI cannot accept before release side effects."""
+        """Reject what would stop the release partway, before any side effect.
+
+        That is a run whose entry point named no release adapters, and a
+        dependency PyPI cannot accept.
+
+        Raises:
+            ReleaseError: An adapter is unnamed or a dependency is unpublishable.
+        """
+        self._check_adapters()
         project = cast(
             "dict[str, object]", (self._info.pyproject or {}).get("project", {})
         )
@@ -327,7 +348,7 @@ class Phase1Preflight:
         if show.returncode != 0:
             return
         try:
-            data = JsonFile.parse_object(show.stdout, source=f"{tag}:{manifest_rel}")
+            data = ops.json_text(JsonText(show.stdout, source=f"{tag}:{manifest_rel}"))
         except ReleaseError as exc:
             ops.warn(f"Prior tag {tag}'s manifest could not be checked: {exc}")
             return

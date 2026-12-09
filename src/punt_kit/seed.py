@@ -11,20 +11,20 @@ import functools
 import importlib.resources
 import re
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import jinja2
 from rich.console import Console
 from rich.markup import escape
 
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
 from punt_kit.errors import CommandFailure, ReleaseError
-from punt_kit.init import (
-    build_standard_deny_rules,
-    build_standard_permissions,
-)
+from punt_kit.init import build_standard_deny_rules, build_standard_permissions
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
+
+if TYPE_CHECKING:
+    from punt_kit.detected_project import ProjectInfo
 
 console = Console()
 

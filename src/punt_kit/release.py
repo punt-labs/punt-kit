@@ -8,11 +8,11 @@ import sys
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import NoReturn, final
+from typing import TYPE_CHECKING, NoReturn, final
 
 from rich.console import Console
 
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
 from punt_kit.errors import CommandFailure, ReleaseError
 from punt_kit.phases.phase01_preflight import Phase1Preflight
 from punt_kit.phases.phase02_version_bump import Phase2VersionBump
@@ -41,11 +41,14 @@ from punt_kit.phases.shared.phase_order import PhaseOrder
 from punt_kit.phases.shared.pipeline import PhaseStep, ReleasePipeline, ThreadedStep
 from punt_kit.phases.shared.pr_merge import PrMerger
 from punt_kit.phases.shared.pr_threads import PrThreadResolver
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.readme_sha import ReadmeShaPin
+from punt_kit.phases.shared.release_metadata import PortsFromSlots
 from punt_kit.phases.shared.reporter import reporter
 from punt_kit.phases.shared.siblings import SiblingRegistry, SiblingRepo
 from punt_kit.phases.shared.skips import RESUMED_PAST_BUILD_SKIP, SkipRecorder
+
+if TYPE_CHECKING:
+    from punt_kit.detected_project import ProjectInfo
 
 console = Console()
 
@@ -87,7 +90,7 @@ _warn = reporter.warn
 
 
 @final
-class _ReleaseOpsAdapter:
+class _ReleaseOpsAdapter(PortsFromSlots):
     """Implements ``ReleaseOps`` by forwarding into this module's own globals.
 
     Every ``phases/*`` class receives this adapter at construction and calls
@@ -161,14 +164,7 @@ def skip_recorder() -> SkipRecorder:
 
 def _get_project_version(info: ProjectInfo) -> str:
     """Extract current version from pyproject.toml, plugin.json, or git tags (Go)."""
-    if info.language == "go":
-        return _get_latest_tag_version(info.root)
-    return ReleaseProject(info, ops=_ops).version()
-
-
-def _get_latest_tag_version(root: Path) -> str:
-    """Get the latest semantic version from git tags."""
-    return ReleaseProject(ProjectInfo(root), ops=_ops).latest_tag_version()
+    return _ops.project(info).version()
 
 
 def _get_github_repo(root: Path) -> str | None:
@@ -717,7 +713,7 @@ def run_release(
                 info,
                 version,
                 dry_run=dry_run,
-                project=ReleaseProject(info, ops=_ops),
+                project=_ops.project(info),
                 skips=_skips,
             )
             return version

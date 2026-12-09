@@ -5,21 +5,23 @@ from __future__ import annotations
 import importlib.resources
 import logging
 import sys
-from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import jinja2
 from rich.console import Console
 from rich.markup import escape
 
 from punt_kit.claude_markers import ClaudeMarkers
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
 from punt_kit.errors import CommandFailure, ReleaseError
 from punt_kit.permission_rules import RuleSet, Tier
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.tool_config import ToolConfigPatch
+
+if TYPE_CHECKING:
+    from punt_kit.detected_project import ProjectInfo
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -88,11 +90,11 @@ def _init_project(path: str, *, language: str | None) -> list[str]:
                 f"unsupported language '{language}'"
                 f" — choose from: {', '.join(SUPPORTED_LANGUAGES)}"
             )
-        info = _with_language(info, language)
+        info = info.with_language(language)
     elif info.language is None and language is None:
         prompted = _prompt_language()
         if prompted is not None:
-            info = _with_language(info, prompted)
+            info = info.with_language(prompted)
 
     console.print(
         f"\n[bold]punt repo init[/bold] — {escape(root.name)}\n"
@@ -183,32 +185,6 @@ def _prompt_language() -> str | None:
     except (ValueError, KeyError):
         prompt.print(f"[red]Invalid choice:[/red] '{escape(choice)}'")
         return None
-
-
-def _with_language(info: ProjectInfo, language: str) -> ProjectInfo:
-    """Return a new ProjectInfo with the language and project_type set."""
-    project_type = info.project_type
-    if project_type is None:
-        if language in ("python", "node", "go"):
-            project_type = "package"
-        elif language == "swift":
-            project_type = "app"
-
-    standards_refs = list(info.standards_refs)
-    if language not in standards_refs:
-        standards_refs.append(language)
-    if language in {"python", "go"} and "cli" not in standards_refs:
-        standards_refs.append("cli")
-
-    # replace(), not a field-by-field rebuild: this function overrides three
-    # fields and must carry every other field through untouched, including
-    # any field ProjectInfo gains.
-    return replace(
-        info,
-        language=language,
-        project_type=project_type,
-        standards_refs=standards_refs,
-    )
 
 
 def _workflow_targets(

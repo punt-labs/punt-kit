@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from punt_kit.detect import ProjectInfo
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase07_github_release import Phase7GithubRelease
 from punt_kit.phases.shared.branch_governance import BranchGovernance
 from punt_kit.phases.shared.ci_run import CiRunWatch, TagRunSelector

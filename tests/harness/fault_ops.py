@@ -20,12 +20,17 @@ from dataclasses import InitVar, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, TypedDict, cast, final
 
+from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.reporter import reporter
 from punt_kit.phases.shared.timeouts import DEFAULT_RUN
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Final, NoReturn, Self
+
+    from punt_kit.detected_project import ProjectInfo
+    from punt_kit.phases.shared.json_document import JsonText
 
 _DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "gh"
 
@@ -338,6 +343,18 @@ class FaultInjectingOps:
         # binary name, so sanctioning one invocation shape can't sanction
         # every other invocation of the same binary.
         return any(_matches_argv_prefix(cmd, prefix) for prefix in self._passthrough)
+
+    def adapters_ready(self) -> None:
+        return None
+
+    def project(self, info: ProjectInfo) -> ReleaseProject:
+        return ReleaseProject(info, ops=self)
+
+    def json(self, path: Path) -> JsonFile:
+        return JsonFile(path)
+
+    def json_text(self, raw: JsonText) -> dict[str, object]:
+        return JsonFile.parse_text(raw)
 
     def ok(self, msg: str) -> None:
         reporter.ok(msg)

@@ -197,6 +197,19 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The release engine and the permissions audit no longer import the
+  adapters they read through. Phases get release metadata and JSON
+  documents through the `ReleaseOps` port they already receive
+  (`ops.project(info)`, `ops.json(path)`, `ops.json_text(...)`), and the
+  release CLI names the implementations (`ReleaseProject`, `JsonFile`).
+  `ProjectInfo` moves from `punt_kit.detect` to the domain module
+  `punt_kit.detected_project`, and `punt status` passes the detector in.
+  Layer violations drop from 86 to 48; the CLI's behavior is unchanged.
+- **Breaking:** two Python entry points change. `run_status(detector, path)`
+  takes the detector first (pass `punt_kit.detect.detect`). A Python caller
+  of `run_release` names the adapters before the call
+  (`metadata_reader.use(ReleaseProject)`, `json_format.use(JsonFile)`);
+  without them the release stops in preflight, before any phase runs.
 - punt-kit pins `punt-oo-ratchet==0.11.1`, whose CLI is noun-verb
   (`oo-ratchet oo check`, not `oo-ratchet oo <src> --check`). The Makefile's
   ratchet targets call the new verbs, and PL-OA-2 names 0.11.1 as the reviewed

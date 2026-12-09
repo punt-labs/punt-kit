@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Prefer the subdirectory that the marketplace can install independently;
 # sibling repositories can also declare their plugin at the root.
@@ -32,64 +34,6 @@ def plugin_manifests(root: Path) -> list[Path]:
         for parts in PLUGIN_MANIFEST_CANDIDATES
         if (candidate := root.joinpath(*parts)).is_file()
     ]
-
-
-@dataclass(frozen=True)
-class ProjectInfo:
-    """Detected project characteristics."""
-
-    root: Path
-    language: str | None = None  # "python", "node", "go", "swift", or None
-    project_type: str | None = None  # "package", "plugin", "mcp-server", "docs", etc.
-    has_ci: bool = False
-    has_claude_md: bool = False
-    is_mcp_server: bool = False
-    is_plugin: bool = False
-    pyproject: dict[str, object] | None = None
-    package_json: dict[str, object] | None = None
-    workflow_files: list[str] = field(default_factory=list[str])
-    standards_refs: list[str] = field(default_factory=list[str])
-    cli_commands: list[str] = field(default_factory=list[str])
-    plugin_mcp_servers: list[str] = field(default_factory=list[str])
-    # Every manifest found, in precedence order. Empty for a non-plugin
-    # project — absence is the contract there, not a failed lookup.
-    plugin_manifests: list[Path] = field(default_factory=list[Path])
-
-    @property
-    def is_hybrid(self) -> bool:
-        """True when the project has both a CLI binary and a plugin shell."""
-        return self.is_plugin and len(self.cli_commands) > 0
-
-    @property
-    def plugin_manifest(self) -> Path:
-        """The manifest that governs the plugin.
-
-        Guard with ``is_plugin``: a caller that reaches for the manifest of a
-        non-plugin project has a bug, and a ``None`` here would push that bug
-        downstream into a path join.
-
-        Raises:
-            ValueError: The project has no plugin manifest.
-        """
-        if not self.plugin_manifests:
-            raise ValueError(f"no plugin manifest under {self.root}")
-        return self.plugin_manifests[0]
-
-    @property
-    def plugin_root(self) -> Path:
-        """The directory Claude Code treats as ``CLAUDE_PLUGIN_ROOT``.
-
-        This is the manifest's grandparent under a ``.claude-plugin/`` layout
-        and its parent under the bare ``plugin.json`` shape; it is not the repo
-        root under the ``plugin/`` layout.
-
-        Raises:
-            ValueError: The project has no plugin manifest.
-        """
-        manifest = self.plugin_manifest
-        if manifest.parent.name == ".claude-plugin":
-            return manifest.parent.parent
-        return manifest.parent
 
 
 def detect(root: Path) -> ProjectInfo:
@@ -153,13 +97,8 @@ def detect(root: Path) -> ProjectInfo:
         if project_type is None:
             project_type = "mcp-server"
 
-    workflows_dir = root / ".github" / "workflows"
-    workflow_files: list[str] = []
-    has_ci = False
-    if workflows_dir.is_dir():
-        workflow_files = [f.name for f in workflows_dir.glob("*.yml")]
-        workflow_files.extend(f.name for f in workflows_dir.glob("*.yaml"))
-        has_ci = len(workflow_files) > 0
+    workflow_files = _workflow_files(root)
+    has_ci = bool(workflow_files)
 
     has_claude_md = (root / "CLAUDE.md").exists()
 
@@ -168,30 +107,8 @@ def detect(root: Path) -> ProjectInfo:
         if md_files:
             project_type = "docs"
 
-    cli_commands: list[str] = []
-    # Python CLIs are the keys of the project scripts table.
-    if pyproject_data is not None:
-        project_raw = pyproject_data.get("project")
-        if isinstance(project_raw, dict):
-            project_dict = cast("dict[str, object]", project_raw)
-            scripts = project_dict.get("scripts")
-            if isinstance(scripts, dict):
-                cli_commands = list(cast("dict[str, object]", scripts).keys())
-    # Go: cmd/<name>/ directories → each subdirectory is a CLI command
-    if language == "go" and not cli_commands:
-        cmd_dir = root / "cmd"
-        if cmd_dir.is_dir():
-            cli_commands = [
-                d.name
-                for d in sorted(cmd_dir.iterdir())
-                if d.is_dir() and (d / "main.go").is_file()
-            ]
-
-    plugin_mcp_servers: list[str] = []
-    if manifests:
-        servers = JsonFile(manifests[0]).load_object().get("mcpServers")
-        if isinstance(servers, dict):
-            plugin_mcp_servers = list(cast("dict[str, object]", servers).keys())
+    cli_commands = _cli_commands(root, language, pyproject_data)
+    plugin_mcp_servers = _plugin_mcp_servers(manifests)
 
     standards_refs.append("github")
     standards_refs.append("workflow")
@@ -214,6 +131,58 @@ def detect(root: Path) -> ProjectInfo:
         plugin_mcp_servers=plugin_mcp_servers,
         plugin_manifests=manifests,
     )
+
+
+def _workflow_files(root: Path) -> list[str]:
+    """Name the GitHub Actions workflows under root; empty without any."""
+    workflows_dir = root / ".github" / "workflows"
+    if not workflows_dir.is_dir():
+        return []
+    workflow_files = [f.name for f in workflows_dir.glob("*.yml")]
+    workflow_files.extend(f.name for f in workflows_dir.glob("*.yaml"))
+    return workflow_files
+
+
+def _cli_commands(
+    root: Path,
+    language: str | None,
+    pyproject_data: dict[str, object] | None,  # None: the project has no pyproject.toml
+) -> list[str]:
+    """Name the project's CLI commands.
+
+    Python CLIs are the keys of the project scripts table; a Go project with
+    none there names each cmd/<name>/ directory holding a main.go.
+    """
+    cli_commands: list[str] = []
+    if pyproject_data is not None:
+        project_raw = pyproject_data.get("project")
+        if isinstance(project_raw, dict):
+            project_dict = cast("dict[str, object]", project_raw)
+            scripts = project_dict.get("scripts")
+            if isinstance(scripts, dict):
+                cli_commands = list(cast("dict[str, object]", scripts).keys())
+    cmd_dir = root / "cmd"
+    if language == "go" and not cli_commands and cmd_dir.is_dir():
+        cli_commands = [
+            d.name
+            for d in sorted(cmd_dir.iterdir())
+            if d.is_dir() and (d / "main.go").is_file()
+        ]
+    return cli_commands
+
+
+def _plugin_mcp_servers(manifests: list[Path]) -> list[str]:
+    """Name the MCP servers the governing plugin manifest declares.
+
+    Raises:
+        ReleaseError: The manifest is not a readable JSON object.
+    """
+    if not manifests:
+        return []
+    servers = JsonFile(manifests[0]).load_object().get("mcpServers")
+    if not isinstance(servers, dict):
+        return []
+    return list(cast("dict[str, object]", servers).keys())
 
 
 _PYTHON_MCP_RE = re.compile(r"^(?:from\s+fastmcp|import\s+fastmcp)", re.MULTILINE)

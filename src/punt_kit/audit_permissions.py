@@ -8,10 +8,10 @@ from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.init import build_standard_deny_rules, build_standard_permissions
 from punt_kit.permission_rules import RuleSet, Tier
 from punt_kit.phases.shared.errors import ReleaseError
-from punt_kit.phases.shared.json_file import JsonFile
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
+    from punt_kit.phases.shared.json_document import JsonFormat
 
     Finding = tuple[str, str, str]
 
@@ -20,14 +20,16 @@ if TYPE_CHECKING:
 class PermissionsAudit:
     """Checks a project's ``.claude/settings.json`` and ``settings.local.json``."""
 
-    __slots__ = ("_info",)
+    __slots__ = ("_documents", "_info")
 
     _info: ProjectInfo
+    _documents: JsonFormat
 
-    def __new__(cls, info: ProjectInfo) -> Self:
-        """Create an audit of the project described by ``info``."""
+    def __new__(cls, info: ProjectInfo, *, documents: JsonFormat) -> Self:
+        """Create an audit of ``info``'s project that reads JSON with ``documents``."""
         self = super().__new__(cls)
         self._info = info
+        self._documents = documents
         return self
 
     def findings(self) -> list[Finding]:
@@ -49,7 +51,7 @@ class PermissionsAudit:
         results.append((PASS, ".claude/settings.json exists", ""))
 
         try:
-            typed_data = JsonFile(settings_path).load_object()
+            typed_data = self._documents(settings_path).load_object()
         except ReleaseError as exc:
             results.append((FAIL, "settings.json is valid JSON", str(exc)))
             return results
@@ -172,7 +174,7 @@ class PermissionsAudit:
         if not settings_path.exists():
             return ([], [])
 
-        perms_raw = JsonFile(settings_path).load_object().get("permissions")
+        perms_raw = self._documents(settings_path).load_object().get("permissions")
         if not isinstance(perms_raw, dict):
             return ([], [])
 

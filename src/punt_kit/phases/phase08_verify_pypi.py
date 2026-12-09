@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Self, final
 
 from rich.console import Console
 
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.release_tag_file import (
     CONSTRAINTS_FILENAME,
     OVERRIDES_FILENAME,
@@ -23,7 +22,7 @@ from punt_kit.phases.shared.user_service import ServiceSpec, UserService
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.skips import SkipRecorder
 
@@ -85,7 +84,7 @@ class Phase8VerifyPypi:
 
         _console.print("\n[bold]Phase 8: Verify PyPI install[/bold]")
 
-        package_name = ReleaseProject(info, ops=ops).package_name()
+        package_name = ops.project(info).package_name()
 
         if self._dry_run:
             self._dry_run_plan(package_name)

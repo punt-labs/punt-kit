@@ -15,7 +15,7 @@ from punt_kit.audit_verdict import FAIL, PASS
 from punt_kit.phases.shared.errors import ReleaseError
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
     Finding = tuple[str, str, str]
 

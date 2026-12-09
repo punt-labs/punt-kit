@@ -11,8 +11,9 @@ from punt_kit.phases.shared.text_file import TextFile
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
+    from punt_kit.phases.shared.release_metadata import PinTarget
 
 # Bundled workflows pin their own CLI so deployment never runs an unpinned
 # release in a customer's CI.
@@ -219,7 +220,7 @@ class ReleaseProject:
             self._ops.fail("No commit found that touches install.sh")
         return sha
 
-    def rewrite_template_pins(self, version: str, *, dry_run: bool) -> list[Path]:
+    def rewrite_template_pins(self, target: PinTarget) -> list[Path]:
         """Rewrite own-package pins in bundled templates.
 
         Returns:
@@ -229,14 +230,12 @@ class ReleaseProject:
             ReleaseError: Package metadata or a template cannot be read.
             OSError: A template cannot be written.
         """
-        return self._rewrite_own_pins(_TEMPLATE_PIN_GLOBS, version, dry_run=dry_run)
+        return self._rewrite_own_pins(_TEMPLATE_PIN_GLOBS, target)
 
-    def rewrite_deployed_workflow_pins(
-        self, version: str, *, dry_run: bool
-    ) -> list[Path]:
+    def rewrite_deployed_workflow_pins(self, target: PinTarget) -> list[Path]:
         """Rewrite own-package pins in deployed ``.github/workflows``.
 
-        Call only once ``version`` is published to PyPI.
+        Call only once ``target.version`` is published to PyPI.
 
         Returns:
             Paths changed, or paths that would change in a dry run.
@@ -245,9 +244,7 @@ class ReleaseProject:
             ReleaseError: Package metadata or a workflow cannot be read.
             OSError: A workflow cannot be written.
         """
-        return self._rewrite_own_pins(
-            _DEPLOYED_WORKFLOW_GLOBS, version, dry_run=dry_run
-        )
+        return self._rewrite_own_pins(_DEPLOYED_WORKFLOW_GLOBS, target)
 
     def deployed_workflow_own_pins(self) -> dict[Path, list[str]]:
         """List own-package pin versions by deployed workflow.
@@ -281,7 +278,7 @@ class ReleaseProject:
         return found
 
     def _rewrite_own_pins(
-        self, globs: tuple[str, ...], version: str, *, dry_run: bool
+        self, globs: tuple[str, ...], target: PinTarget
     ) -> list[Path]:
         """Rewrite self-referential ``uvx --from <own-pkg>==X.Y.Z`` pins.
 
@@ -292,6 +289,7 @@ class ReleaseProject:
         that guard for every caller.
         """
         info = self._info
+        version = target.version
         own_pkg = self.self_package_name()
         if own_pkg is None:
             return []
@@ -314,7 +312,7 @@ class ReleaseProject:
                 if new_content == content:
                     continue
                 rel = path.relative_to(info.root)
-                if dry_run:
+                if target.dry_run:
                     self._ops.dry(f"{rel}: uvx --from {own_pkg}=={version}")
                 else:
                     TextFile(path).write(new_content)
