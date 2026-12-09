@@ -818,13 +818,17 @@ dispatch, monitoring, the local review agents (run on each mission's diff
 and on the full diff), the verification, and every git and GitHub operation:
 creating branches, pushing, opening the PR, driving remote review, resolving
 threads, merging, and closing out. The leader does not write production
-code, with one exception: a ratchet session, whose goal is the OO ratchet
-score (an `/oo-ratchet:improve` run, or refactoring under PL-OA-3 as the
-work itself). There the leader writes each change, because the ratchet's
-output after each change decides the next one and that loop does not
-survive a handoff ([PY-RF-1](../lang-rules/python/python-refactoring-protocol.md#py-rf-1-the-refactoring-loop)).
-A worker meeting the must-improve obligation inside its own implementation
-mission is not a ratchet session.
+code, with one exception: a ratchet session, one the oo-ratchet improve
+guide drives (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). There
+the leader writes each change, because the ratchet's output after each
+change decides the next one and that loop does not survive a handoff
+([PY-RF-1](../lang-rules/python/python-refactoring-protocol.md#py-rf-1-the-refactoring-loop)).
+The guide stands in for the evaluator: it keeps a change only when its cause
+clears, no higher-tier count rises and `make check` passes, and reverts it
+otherwise. The branch still goes through local review and PR review. A
+design fix for a ratchet regression made outside such a session is a
+mission with an evaluator, and a worker meeting the must-improve obligation
+inside its own implementation mission is not a ratchet session.
 
 **The worker owns the work.** The thinking and the code inside its mission —
 the design decisions its contract leaves open, the tests, the

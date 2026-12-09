@@ -39,12 +39,13 @@ Every refactoring session follows this loop. No exceptions.
 - Every extraction deletes the old code and wires all callers in the same
   commit. A new class with zero callers is dead code, not a refactoring.
 - In a ratchet session the agent running the session writes every change
-  itself. A ratchet session is one whose goal is the OO ratchet score: an
-  `/oo-ratchet:improve` run, or refactoring under PL-OA-3 as the work itself.
-  Its changes are never handed to a sub-agent, worker or mission: the
-  ratchet's output after each change decides the next change, and that loop
-  does not survive a handoff. A worker meeting the must-improve obligation
-  inside its own implementation mission is not a ratchet session.
+  itself. A ratchet session is one the oo-ratchet improve guide drives
+  (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). Its changes are
+  never handed to a sub-agent, worker or mission: the ratchet's output after
+  each change decides the next change, and that loop does not survive a
+  handoff. The guide's keep-or-revert rules and `make check` stand in for an
+  evaluator. A worker meeting the must-improve obligation inside its own
+  implementation mission is not a ratchet session.
 
 ## PY-RF-2: What "Behavior Preserving" Means
 

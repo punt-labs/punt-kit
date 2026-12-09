@@ -312,10 +312,11 @@ _HAS_MAKE = shutil.which("make") is not None
 
 
 def _make_targets() -> list[str]:
-    """Every target the Makefile's .PHONY line declares."""
-    first = (_ROOT / "Makefile").read_text(encoding="utf-8").splitlines()[0]
-    assert first.startswith(".PHONY:"), first
-    return first.split(":", 1)[1].split()
+    """Every target the Makefile's .PHONY declaration lists, continuations included."""
+    text = (_ROOT / "Makefile").read_text(encoding="utf-8").replace("\\\n", " ")
+    declared = [line for line in text.splitlines() if line.startswith(".PHONY:")]
+    assert declared, "Makefile declares no .PHONY targets"
+    return [t for line in declared for t in line.split(":", 1)[1].split()]
 
 
 def _dry_run(target: str) -> str:
@@ -344,37 +345,48 @@ def test_no_other_target_runs_the_model_checker(target: str) -> None:
     assert not _MODEL_CHECKER.search(dry), dry
 
 
-def test_only_the_runner_names_the_model_checker() -> None:
-    """The code and scripts make targets call never name probcli, fuzz or the runner."""
-    listed = subprocess.run(
-        [
-            "git",
-            "ls-files",
-            "-z",
-            "--",
-            "src",
-            "tools",
-            "scripts",
-            ".githooks",
-            "install.sh",
-        ],
+# Files that name the checker without running it. The Makefile is covered by
+# the dry runs above; gen_spec.py writes z-spec's command names into a design
+# document and runs nothing.
+_NAMES_ONLY = {
+    "Makefile",
+    "tools/model_check.py",
+    ".docs/native-harness-plan/sources/gen_spec.py",
+}
+
+
+def _executables() -> list[str]:
+    """Tracked Python, shell, Makefile and executable-mode files outside tests/."""
+    staged = subprocess.run(
+        ["git", "ls-files", "-s", "-z"],
         cwd=_ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.split("\0")
-    files = [_ROOT / name for name in listed if name]
-    assert files
-    allowed = {_ROOT / "tools" / "model_check.py"}
-    for path in files:
-        if path in allowed or not path.is_file():
+    found: list[str] = []
+    for entry in filter(None, staged):
+        meta, name = entry.split("\t", 1)
+        executable = meta.split()[0] == "100755"
+        kind = name.endswith((".py", ".sh", ".bash", ".mk")) or name.endswith(
+            "Makefile"
+        )
+        if (executable or kind) and not name.startswith("tests/"):
+            found.append(name)
+    return found
+
+
+def test_only_the_runner_names_the_model_checker() -> None:
+    """No script, hook or tool a target or workflow can call names the checker."""
+    names = _executables()
+    assert "scripts/smoke-release.sh" in names
+    assert ".githooks/pre-push" in names
+    for name in names:
+        if name in _NAMES_ONLY:
             continue
-        found = _MODEL_CHECKER.search(
-            path.read_text(encoding="utf-8", errors="replace")
-        )
-        assert found is None, (
-            f"{path.relative_to(_ROOT)} names {found.group(0) if found else ''}"
-        )
+        text = (_ROOT / name).read_text(encoding="utf-8", errors="replace")
+        found = _MODEL_CHECKER.search(text)
+        assert found is None, f"{name} names {found.group(0) if found else ''}"
 
 
 _ON_BLOCK = re.compile(r"^on:[ \t]*(?P<inline>[^\n#]*)", re.MULTILINE)
