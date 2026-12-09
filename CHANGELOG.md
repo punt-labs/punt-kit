@@ -197,7 +197,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- The release engine and the permissions audit no longer import the
+- **Breaking:** The release engine and the permissions audit no longer import the
   adapters they read through. Phases get release metadata and JSON
   documents through the `ReleaseOps` port they already receive
   (`ops.project(info)`, `ops.json(path)`, `ops.json_text(...)`), and the
