@@ -7,13 +7,16 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - The Makefile standard has a `model-check` target and rule 7: fuzz and ProB
-  run only under `make model-check`, never in `make check`, `make test` or
-  CI, because a model check runs too long for the default gate. HOOK-24 in
-  the hooks standard now points at `make model-check`. A test fails when any
-  CI workflow names `probcli`, `fuzz`, `model_check` or `model-check`.
-- The Python refactoring protocol (PY-RF-1) requires the agent running a
-  session to write every ratchet-driven change itself, never handing it to
-  a sub-agent, worker or mission.
+  run only under `make model-check`, never through another target or a
+  script it calls, and CI runs them only from a workflow started by hand.
+  A model check runs too long for the default gate. HOOK-24 in the hooks
+  standard now points at `make model-check`. Tests dry-run every Makefile
+  target, scan the scripts and hooks those targets call, and fail when a
+  workflow that a push, pull request or schedule starts names the checker.
+- The Python refactoring protocol (PY-RF-1) and the workflow standard define
+  a ratchet session, one whose goal is the OO ratchet score, and require the
+  agent running it to write every change itself. A test keeps each deployed
+  `.claude/rules/` file identical to its `lang-rules/` source.
 
 - `make check` runs `check-layers` and `check-goal` alongside the OO,
   coupling, suppression and design gates. `check-layers` fails on any import

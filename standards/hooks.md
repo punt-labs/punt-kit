@@ -597,7 +597,8 @@ make model-check  # fuzz and probcli on every Z spec; never part of make check
 ```
 
 Model checking runs only under its own target, never in `make check`,
-`make test` or CI ([Makefile rule 7](makefile.md#rules)).
+`make test` or a CI run a push or pull request starts
+([Makefile rule 7](makefile.md#rules)).
 
 Reference implementations:
 

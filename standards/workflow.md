@@ -787,7 +787,8 @@ A mission is **not required** for:
   fixes only: a fix that changes a design — new classes, moved
   responsibilities, resolving a quality-ratchet regression — is a mission
   with an evaluator, whatever review raised it. A bare spawn has nothing
-  checking it before its report reaches the leader.
+  checking it before its report reaches the leader. A ratchet session
+  (below) is the one exception: there the leader makes the change itself.
 
 A leader **may** still wrap either case in a mission when the audit surface
 is worth the ceremony (e.g. a T4 change to release mechanics).
@@ -817,7 +818,13 @@ dispatch, monitoring, the local review agents (run on each mission's diff
 and on the full diff), the verification, and every git and GitHub operation:
 creating branches, pushing, opening the PR, driving remote review, resolving
 threads, merging, and closing out. The leader does not write production
-code.
+code, with one exception: a ratchet session, whose goal is the OO ratchet
+score (an `/oo-ratchet:improve` run, or refactoring under PL-OA-3 as the
+work itself). There the leader writes each change, because the ratchet's
+output after each change decides the next one and that loop does not
+survive a handoff ([PY-RF-1](../lang-rules/python/python-refactoring-protocol.md#py-rf-1-the-refactoring-loop)).
+A worker meeting the must-improve obligation inside its own implementation
+mission is not a ratchet session.
 
 **The worker owns the work.** The thinking and the code inside its mission —
 the design decisions its contract leaves open, the tests, the
