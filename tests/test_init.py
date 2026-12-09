@@ -23,7 +23,7 @@ from tests.helpers import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
 _LOCK_LINE = "*.punt-import.lock\n"
 
@@ -1121,7 +1121,7 @@ def test_seeder_never_grants_an_unrestricted_shell() -> None:
     the deny rules — `bash -c "curl ..."` satisfies the allow list while
     Bash(curl:*) is denied.
     """
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))
@@ -1131,7 +1131,7 @@ def test_seeder_never_grants_an_unrestricted_shell() -> None:
 
 def test_seeder_keeps_the_development_tools() -> None:
     """git and gh are dev tools; this scaffolds a dev environment."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))
@@ -1143,7 +1143,7 @@ def test_seeder_keeps_the_development_tools() -> None:
 def test_the_only_mcp_wildcard_is_github(language: str | None) -> None:
     """github ships with Claude Code and no enable owns it; every plugin
     wildcard is granted by that plugin's enable and never seeded here."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(
@@ -1164,7 +1164,7 @@ def test_every_supported_language_has_a_tool_set() -> None:
 
 def test_build_standard_permissions_raises_on_an_unknown_language() -> None:
     """A language outside the table is a bug, not a project with no tools."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     with pytest.raises(KeyError):
@@ -1175,7 +1175,7 @@ def test_build_standard_permissions_raises_on_an_unknown_language() -> None:
 
 def test_baseline_bash_rules_are_present_for_every_project() -> None:
     """punt has no enable, so it stays baseline; bd is not a baseline tool."""
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.init import build_standard_permissions
 
     perms = build_standard_permissions(ProjectInfo(root=Path("/nonexistent")))

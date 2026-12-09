@@ -11,7 +11,7 @@ from punt_kit.phases.shared.text_file import TextFile
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 # Bundled workflows pin their own CLI so deployment never runs an unpinned

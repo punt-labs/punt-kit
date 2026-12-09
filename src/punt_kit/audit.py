@@ -27,13 +27,15 @@ from punt_kit.audit_report import (
     AuditReport,
     Findings,
 )
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
 from punt_kit.errors import CommandFailure, ReleaseError
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.text_file import TextFile
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from punt_kit.detected_project import ProjectInfo
 
 # No emoji codes: a finding that cites ``.gitignore:100:`` must print as written.
 console = Console(emoji=False)

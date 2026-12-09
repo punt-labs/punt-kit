@@ -35,7 +35,7 @@ from tests.helpers import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 

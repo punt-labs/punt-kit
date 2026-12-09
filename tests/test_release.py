@@ -19,7 +19,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_kit import release
-from punt_kit.detect import ProjectInfo, detect
+from punt_kit.detect import detect
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase02_version_bump import Phase2VersionBump
 from punt_kit.phases.phase03_build import Phase3Build
 from punt_kit.phases.phase04_release_pr import Phase4ReleasePr

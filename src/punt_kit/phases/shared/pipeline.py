@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from concurrent.futures import Future
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.project_info import ReleaseProject
     from punt_kit.phases.shared.skips import SkipRecorder

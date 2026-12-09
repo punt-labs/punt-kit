@@ -17,7 +17,7 @@ from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.phases.shared.version_assignment import VersionAssignment
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 

@@ -16,7 +16,7 @@ from punt_kit.errors import ReleaseError
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
     Finding = tuple[str, str, str]
 

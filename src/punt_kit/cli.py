@@ -132,12 +132,13 @@ class PuntCli:
         path: ProjectPath = ".",
     ) -> None:
         """Show detected project type and standards version."""
+        from punt_kit.detect import detect
         from punt_kit.status import run_status
 
         output = self._output.from_context(ctx)
         output.project_path(path)
         try:
-            info = run_status(path)
+            info = run_status(detect, path)
         except ReleaseError as exc:
             output.fail(str(exc))
         view = StatusView(info)

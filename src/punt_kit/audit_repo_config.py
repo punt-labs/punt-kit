@@ -15,7 +15,7 @@ from punt_kit.audit_permissions import PermissionsAudit
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
 
     Finding = tuple[str, str, str]
 

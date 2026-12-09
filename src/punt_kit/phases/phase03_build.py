@@ -11,7 +11,7 @@ from punt_kit.phases.shared.timeouts import UV
 from punt_kit.phases.shared.wheel_version import WheelVersionCheck
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
     from punt_kit.phases.shared.skips import SkipRecorder
 

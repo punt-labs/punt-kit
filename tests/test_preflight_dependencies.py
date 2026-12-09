@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_kit import release
-from punt_kit.detect import ProjectInfo
+from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.phase01_preflight import Phase1Preflight
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.phases.shared.phase_order import PhaseOrder

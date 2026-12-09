@@ -11,7 +11,7 @@ from punt_kit.phases.shared.git import GitWorkspace
 from punt_kit.phases.shared.timeouts import GIT_NETWORK
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 _console = Console()

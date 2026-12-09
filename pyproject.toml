@@ -190,6 +190,7 @@ domain = [
     "punt_kit",
     "punt_kit.adoption_table",
     "punt_kit.audit_verdict",
+    "punt_kit.detected_project",
     "punt_kit.errors",
     "punt_kit.phases.shared.errors",
     "punt_kit.permission_rules",
@@ -225,11 +226,11 @@ domain = [
 # measured count: a commit that retires a crossing lowers it in the same change.
 [tool.oo-ratchet.goal.layers]
 mode = "enforce"
-allow = 86
+allow = 67
 
 [tool.oo-ratchet.goal.design]
 mode = "advise"
-allow = 71
+allow = 70
 
 [tool.oo-ratchet.goal.oo]
 mode = "advise"

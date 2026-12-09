@@ -10,7 +10,7 @@ from rich.console import Console
 from punt_kit.phases.shared.changelog import Changelog
 
 if TYPE_CHECKING:
-    from punt_kit.detect import ProjectInfo
+    from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
 
 _console = Console()
