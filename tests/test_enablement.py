@@ -206,6 +206,75 @@ class TestHardening:
         assert victim.read_text() == "keep me"
         assert not (tmp_path / ".claude").exists()
 
+    def test_refuses_host_linked_outside_the_checkout(self, tmp_path: Path) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        result = runner.invoke(
+            app, ["--json", "enable", str(repo), "--scope", "project"]
+        )
+
+        assert result.exit_code == 1
+        assert "outside" in json.loads(result.stdout)["error"]
+        assert victim.read_text() == "keep me\n"
+        assert not (repo / ".claude").exists()
+        assert not (repo / ".punt-labs").exists()
+
+    def test_outside_link_is_named_before_its_target_is_read(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text("```\nopen fence\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.local.md").symlink_to(victim)
+
+        report = PuntEnablement(repo, Scope.LOCAL).enable()
+
+        assert "links outside its directory" in report.error
+        assert victim.read_text() == "```\nopen fence\n"
+        assert not (repo / ".claude").exists()
+
+    def test_disable_refuses_host_linked_outside_before_any_change(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        assert not PuntEnablement(repo, Scope.PROJECT).enable().error
+        outside = tmp_path / "outside.md"
+        outside.write_bytes((repo / "CLAUDE.md").read_bytes())
+        (repo / "CLAUDE.md").unlink()
+        (repo / "CLAUDE.md").symlink_to(outside)
+        settings = (repo / ".claude" / "settings.json").read_bytes()
+
+        result = runner.invoke(
+            app, ["--json", "disable", str(repo), "--scope", "project"]
+        )
+
+        assert result.exit_code == 1
+        assert "outside" in json.loads(result.stdout)["error"]
+        assert (repo / ".claude" / "settings.json").read_bytes() == settings
+        assert (repo / ".punt-labs" / "punt" / "enabled").exists()
+        assert IMPORT_LINE in outside.read_text()
+
+    def test_local_disable_refuses_host_linked_outside_before_any_change(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.local.md").symlink_to(victim)
+
+        report = PuntEnablement(repo, Scope.LOCAL).disable()
+
+        assert "links outside its directory" in report.error
+        assert victim.read_text() == "keep me\n"
+        assert sorted(p.name for p in repo.iterdir()) == ["CLAUDE.local.md"]
+
     def test_refuses_symlinked_subtree(self, tmp_path: Path) -> None:
         outside = tmp_path / "outside"
         outside.mkdir()
@@ -412,3 +481,43 @@ def test_project_opt_out_commands_refuse_nonfile_marker(tmp_path: Path) -> None:
     assert "opt-out is not a regular file" in project.disable(opt_out=True).error
     assert (marker.parent / "enabled").is_file()
     assert PUNT_RULES["allow"][0] in _settings(tmp_path)["permissions"]["allow"]
+
+
+def test_project_enable_and_disable_write_through_an_inside_link(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "AGENTS.md").write_text("# Agents\n")
+    (tmp_path / "CLAUDE.md").symlink_to("AGENTS.md")
+
+    enabled = runner.invoke(app, ["enable", str(tmp_path), "--scope", "project"])
+
+    assert enabled.exit_code == 0, enabled.output
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert IMPORT_LINE in (tmp_path / "AGENTS.md").read_text()
+
+    disabled = runner.invoke(app, ["disable", str(tmp_path), "--scope", "project"])
+
+    assert disabled.exit_code == 0, disabled.output
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert (tmp_path / "AGENTS.md").read_text() == "# Agents\n"
+
+
+def test_local_enable_and_disable_write_through_an_inside_link(
+    tmp_path: Path,
+) -> None:
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "CLAUDE.local.md").symlink_to("AGENTS.local.md")
+    (tmp_path / ".git" / "info" / "exclude").write_text("AGENTS.local.md\n")
+    local_line = Scope.LOCAL.import_line
+
+    enabled = runner.invoke(app, ["enable", str(tmp_path)])
+
+    assert enabled.exit_code == 0, enabled.output
+    assert (tmp_path / "CLAUDE.local.md").is_symlink()
+    assert (tmp_path / "AGENTS.local.md").read_text() == f"{local_line}\n"
+
+    disabled = runner.invoke(app, ["disable", str(tmp_path)])
+
+    assert disabled.exit_code == 0, disabled.output
+    assert (tmp_path / "CLAUDE.local.md").is_symlink()
+    assert local_line not in (tmp_path / "AGENTS.local.md").read_text()

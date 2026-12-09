@@ -7,6 +7,7 @@ read time (tool-enable-disable.md §2.4).
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import os
 import re
@@ -22,6 +23,9 @@ if TYPE_CHECKING:
 __all__ = ["UNCLOSED_FENCE", "ClaudeMdImport", "write_atomically"]
 
 _NEW_FILE_MODE = 0o644
+# A chain longer than the kernel follows is a loop; strict resolve already
+# refused any real loop before a chain is walked.
+_MAX_LINK_HOPS = 40
 UNCLOSED_FENCE = "CLAUDE.md ends inside an unclosed code fence; close it first"
 _LOCK_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
 TOOL_IMPORT = re.compile(r"@\.punt-labs/(?:local/)?[^/\s]+/CLAUDE\.md")
@@ -75,9 +79,11 @@ class ClaudeMdImport:
 
         Raises:
             ValueError: The file ends inside a fence that never closes, so the
-                appended line would be inert.
+                appended line would be inert; or the host is a link whose
+                target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
+        self.write_target(self._host)
         with self.locked():
             text = self._read()
             if self._present(text):
@@ -95,8 +101,10 @@ class ClaudeMdImport:
         no lock file is created for it.
 
         Raises:
+            ValueError: The host is a link whose target leaves its directory.
             OSError: The host file or its lock file cannot be read or written.
         """
+        self.write_target(self._host)
         if not self._host.is_file():
             return False
         with self.locked():
@@ -294,12 +302,109 @@ class ClaudeMdImport:
     def _write(self, text: str) -> None:
         """Replace the host file's contents with *text* atomically.
 
-        A symlinked path is resolved so the rename updates the real file and
-        preserves the link.
+        Raises:
+            ValueError: The host is a link whose target leaves its directory.
         """
-        write_atomically(
-            self._host.resolve() if self._host.is_symlink() else self._host, text
-        )
+        write_atomically(self.write_target(self._host), text)
+
+    @staticmethod
+    def write_target(host: Path) -> Path:
+        """Return the file a write to *host* replaces: it, or the file it links to.
+
+        Writing to the link's target keeps the link. The target must stay in
+        the host's own directory tree: a checkout cannot make punt rewrite a
+        file outside it by linking ``CLAUDE.md`` there. Only *host* itself is
+        checked, so the caller passes a host in a directory it has resolved;
+        a linked parent directory is not caught here.
+
+        Raises:
+            ValueError: *host* is a link whose target leaves its directory, or
+                a link loop that resolves to no file.
+        """
+        if not host.is_symlink():
+            return host
+        target = ClaudeMdImport._resolved(host)
+        if not target.is_relative_to(host.parent.resolve()):
+            raise ValueError(
+                f"{host.name} links outside its directory to {str(target)!r}; "
+                "refusing to write through it"
+            )
+        return target
+
+    @staticmethod
+    def _resolved(host: Path) -> Path:
+        """Return the file the link *host* ends at, refusing a loop anywhere on the way.
+
+        Strict resolution raises on a loop in any component, the link's own
+        chain or a directory it passes through. Only a target that does not
+        exist yet falls back to the non-strict result, which a new file is
+        written to.
+
+        Past a missing directory (``missing/../AGENTS.md``), non-strict
+        resolution collapses ``..`` lexically and names a file the link never
+        reaches. So a dangling target is refused when that named file exists,
+        whatever link on the path climbed to it, because writing there would
+        replace its contents; and when any link text in the host's own chain
+        has a ``..`` component, because where it leads past a missing
+        directory cannot be known.
+
+        Raises:
+            ValueError: The link, or a directory on its path, loops; the path
+                cannot be resolved; or a dangling chain climbs with ``..``
+                past a missing directory.
+        """
+        loop = f"{host.name} is a symlink loop; refusing to write through it"
+        try:
+            return host.resolve(strict=True)
+        except FileNotFoundError:
+            target = host.resolve()
+        except RuntimeError as exc:
+            raise ValueError(loop) from exc
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(loop) from exc
+            msg = (
+                f"{host.name} links to a path that cannot be resolved "
+                f"({exc.strerror}); refusing to write through it"
+            )
+            raise ValueError(msg) from exc
+        if target.is_symlink():
+            raise ValueError(loop)
+        if target.exists():
+            msg = (
+                f"{host.name} links through a missing directory onto "
+                f"{str(target)!r}; refusing to write through it"
+            )
+            raise ValueError(msg)
+        if ClaudeMdImport._climbs(host):
+            msg = (
+                f"{host.name} is a dangling link whose chain contains '..'; "
+                "refusing to write through it"
+            )
+            raise ValueError(msg)
+        return target
+
+    @staticmethod
+    def _climbs(host: Path) -> bool:
+        """Return whether any link in *host*'s chain has a ``..`` component."""
+        path = host
+        for _ in range(_MAX_LINK_HOPS):
+            if not path.is_symlink():
+                return False
+            text = os.readlink(path)
+            if ".." in Path(text).parts:
+                return True
+            path = path.parent / text
+        return False
+
+    @classmethod
+    def link_refusal(cls, host: Path) -> str:
+        """Return why :meth:`write_target` refuses *host*, or "" when it accepts it."""
+        try:
+            cls.write_target(host)
+        except ValueError as exc:
+            return str(exc)
+        return ""
 
     @staticmethod
     def _validate(import_line: str) -> None:

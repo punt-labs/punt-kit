@@ -8,6 +8,7 @@ import pytest
 
 from punt_kit.claude_markers import ClaudeMarkers
 from punt_kit.claude_md import ClaudeMdImport
+from punt_kit.errors import CommandFailure
 from punt_kit.init import run_init
 from punt_kit.phases.shared.text_file import TextFile
 
@@ -211,6 +212,70 @@ def test_migration_replaces_atomically(tmp_path: Path) -> None:
     assert target.read_bytes() == (
         b"\xef\xbb\xbfUser prose.\r\n\r\n## Standards References\r\n"
     )
+
+
+def test_migration_locks_by_the_host_name_not_the_target(tmp_path: Path) -> None:
+    """The lock is the one every import writer takes for this host path."""
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "AGENTS.md").write_text("User prose.\n")
+    (tmp_path / "CLAUDE.md").symlink_to("docs/AGENTS.md")
+
+    ClaudeMarkers(TextFile(tmp_path / "CLAUDE.md")).update("## Standards References")
+
+    assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
+    assert not (tmp_path / "docs" / ".AGENTS.md.punt-import.lock").exists()
+    assert (tmp_path / "CLAUDE.md").is_symlink()
+    assert "## Standards References" in (tmp_path / "docs" / "AGENTS.md").read_text()
+
+
+def test_init_writes_through_a_host_linked_inside_the_project(tmp_path: Path) -> None:
+    """A CLAUDE.md linked to a file in the project is updated and stays a link."""
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "AGENTS.md").write_text("User prose.\n")
+    (project / "CLAUDE.md").symlink_to("AGENTS.md")
+
+    run_init(str(project))
+
+    assert (project / "CLAUDE.md").is_symlink()
+    agents = (project / "AGENTS.md").read_text()
+    assert agents.startswith("User prose.\n")
+    assert "# Agent Instructions" in agents
+
+
+def test_init_refuses_a_host_linked_outside_the_project(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CLAUDE.md that links outside the project is refused, not rewritten."""
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me\n")
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "CLAUDE.md").symlink_to(victim)
+
+    with pytest.raises(CommandFailure):
+        run_init(str(project))
+
+    assert "links outside its directory" in capsys.readouterr().out
+    assert victim.read_text() == "keep me\n"
+
+
+def test_init_refuses_an_outside_link_before_writing_anything(tmp_path: Path) -> None:
+    """The refusal comes before any workflow or pyproject.toml is written."""
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me\n")
+    project = tmp_path / "project"
+    project.mkdir()
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text('[project]\nname = "demo"\nversion = "0.1.0"\n')
+    (project / "CLAUDE.md").symlink_to(victim)
+
+    with pytest.raises(CommandFailure):
+        run_init(str(project), language="python")
+
+    assert sorted(p.name for p in project.iterdir()) == ["CLAUDE.md", "pyproject.toml"]
+    assert pyproject.read_text() == '[project]\nname = "demo"\nversion = "0.1.0"\n'
+    assert victim.read_text() == "keep me\n"
 
 
 def test_migration_failed_replace_preserves_original(

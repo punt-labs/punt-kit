@@ -1,6 +1,6 @@
 # Workflow Standards
 
-**Updated:** 2026-12-07
+**Updated:** 2026-12-08
 
 How Punt Labs teams track work, delegate it, develop code, and ship it. All
 work runs as **three nested loops**. The outermost loop owns the backlog:
@@ -893,7 +893,7 @@ targets and ratchet files to its own):
 >
 > **Forbidden.** Writing the ratchet baseline or audit files by any means
 > other than the repo's update targets (`make update-oo`,
-> `make update-coupling`). Blessing a baseline (`--rebaseline-files`) at all;
+> `make update-coupling`). Blessing a baseline (`oo-ratchet oo rebaseline --file`) at all;
 > it is the leader's act alone. Restoring any file from git
 > (`git show REV:path > path`, `checkout --`, `restore`, `reset`, `stash`),
 > `rm`, `clean`, or switching branches. Pushing, or touching a PR. Piping a

@@ -1,6 +1,6 @@
 # Distribution Standards
 
-**Updated:** 2026-11-24
+**Updated:** 2026-12-08
 
 How each of a tool's surfaces is shipped and installed. For what the surfaces
 are — the engine-and-clients model — see
@@ -561,15 +561,17 @@ written by a tool.
 The mutation is the single bare line — no heading, no comment, no marker —
 written, matched, and removed under the write contract in
 [tool-enable-disable.md § 2.4](tool-enable-disable.md#24-import-line-rules)
-(exclusive lock, exact match, atomic, symlink-resolving, byte-preserving).
+(exclusive lock, exact match, atomic, link-contained, byte-preserving).
 
 Migration from legacy injected blocks and repo-root sentinels:
 [tool-enable-disable.md § 2.12](tool-enable-disable.md#212-migration).
 
 Pattern: [CLAUDE.md `@`-import includes](../patterns/claude-md-import-includes.md).
 Reference implementation: **biff** — `ClaudeMdImport`
-(`src/biff/claude_md.py`) satisfies the atomic / symlink-resolving /
-byte-preserving / deterministic write contract for the repo import line; the
+(`src/biff/plugins/claude_code/claude_md.py`) satisfies the atomic / byte-preserving /
+deterministic write contract for the repo import line, and punt-kit's
+`ClaudeMdImport.write_target` (`src/punt_kit/claude_md.py`) the link-contained
+check; the
 `@`-import load is empirically verified against Claude Code.
 
 ---

@@ -212,6 +212,20 @@ class TestLockPath:
         ClaudeMdImport(host, _LINE).register()
         assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
 
+    def test_linked_host_locks_by_the_host_name_not_the_target(
+        self, tmp_path: Path
+    ) -> None:
+        # Two tools must contend for one lock however each reaches the file;
+        # naming it from the resolved target would split them.
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs" / "AGENTS.md").write_text("base\n")
+        (tmp_path / "CLAUDE.md").symlink_to("docs/AGENTS.md")
+
+        ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / ".CLAUDE.md.punt-import.lock").is_file()
+        assert not (tmp_path / "docs" / ".AGENTS.md.punt-import.lock").exists()
+
 
 class TestFenceMarkerMatching:
     """A fenced block only closes on a same-marker, equal-or-longer delimiter.
@@ -271,7 +285,10 @@ class TestFenceMarkerMatching:
 
 
 class TestSymlink:
-    """A symlinked host is followed to its real file; the link is preserved."""
+    """A host linked within its own directory is written through, link kept.
+
+    A host linked anywhere else is refused before any file changes.
+    """
 
     def test_writes_through_symlink(self, tmp_path: Path) -> None:
         real = tmp_path / "real-CLAUDE.md"
@@ -283,6 +300,194 @@ class TestSymlink:
 
         assert link.is_symlink()
         assert real.read_text() == f"base\n{_LINE}\n"
+
+    def test_refuses_register_through_a_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        link = repo / "CLAUDE.md"
+        link.symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(link, _LINE).register()
+
+        assert victim.read_text() == "keep me\n"
+        assert link.is_symlink()
+
+    def test_refuses_prune_through_a_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.txt"
+        victim.write_text(f"keep me\n{_LINE}\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).prune()
+
+        assert victim.read_text() == f"keep me\n{_LINE}\n"
+
+    def test_refusal_escapes_control_characters_in_the_target(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "evil\x1b[31m.txt"
+        victim.write_text("keep me\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside") as raised:
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert "\x1b" not in str(raised.value)
+        assert "\\x1b" in str(raised.value)
+
+    def test_writes_through_an_inside_link_reached_by_a_linked_parent(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "AGENTS.md").write_text("base\n")
+        (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+        via = tmp_path / "via"
+        via.symlink_to(repo, target_is_directory=True)
+
+        assert ClaudeMdImport(via / "CLAUDE.md", _LINE).register() is True
+
+        assert (repo / "AGENTS.md").read_text() == f"base\n{_LINE}\n"
+
+    def test_writes_through_a_link_into_a_subdirectory(self, tmp_path: Path) -> None:
+        real = tmp_path / "docs" / "AGENTS.md"
+        real.parent.mkdir()
+        real.write_text("base\n")
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("docs/AGENTS.md")
+
+        assert ClaudeMdImport(link, _LINE).register() is True
+
+        assert real.read_text() == f"base\n{_LINE}\n"
+
+    def test_refuses_a_dangling_link_outside_its_directory(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        missing = tmp_path / "missing.md"
+        (repo / "CLAUDE.md").symlink_to(missing)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert not missing.exists()
+        assert (repo / "CLAUDE.md").is_symlink()
+
+    def test_refuses_a_loop_in_a_directory_of_the_target(self, tmp_path: Path) -> None:
+        (tmp_path / "d").symlink_to("d")
+        (tmp_path / "CLAUDE.md").symlink_to("d/AGENTS.md")
+
+        with pytest.raises(ValueError, match="loop"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+    def test_refuses_a_link_through_a_missing_directory_onto_a_file(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "AGENTS.md").write_text("keep me\n")
+        (tmp_path / "CLAUDE.md").symlink_to("missing/../AGENTS.md")
+
+        with pytest.raises(ValueError, match="missing directory"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / "AGENTS.md").read_text() == "keep me\n"
+
+    def test_refuses_a_dangling_link_that_climbs_past_a_missing_directory(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "CLAUDE.md").symlink_to("missing/../AGENTS.md")
+
+        with pytest.raises(ValueError, match="chain contains '..'"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert not (tmp_path / "AGENTS.md").exists()
+        assert not (tmp_path / "missing").exists()
+
+    def test_refuses_a_linked_directory_that_climbs_onto_a_file(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "real").mkdir()
+        (tmp_path / "real" / "AGENTS.md").write_text("keep me\n")
+        (tmp_path / "d").symlink_to("missing/../real")
+        (tmp_path / "CLAUDE.md").symlink_to("d/AGENTS.md")
+
+        with pytest.raises(ValueError, match="missing directory"):
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert (tmp_path / "real" / "AGENTS.md").read_text() == "keep me\n"
+
+    def test_names_an_unresolvable_link_without_calling_it_a_loop(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "notes").write_text("a file, not a directory\n")
+        (tmp_path / "CLAUDE.md").symlink_to("notes/AGENTS.md")
+
+        with pytest.raises(ValueError, match="cannot be resolved") as raised:
+            ClaudeMdImport(tmp_path / "CLAUDE.md", _LINE).register()
+
+        assert "loop" not in str(raised.value)
+
+    def test_refuses_an_outside_link_before_taking_the_lock(
+        self, tmp_path: Path
+    ) -> None:
+        victim = tmp_path / "victim.md"
+        victim.write_text(f"{_LINE}\n")
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "CLAUDE.md").symlink_to(victim)
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", "@other.md").prune()
+
+        assert not (repo / ".CLAUDE.md.punt-import.lock").exists()
+
+    def test_refuses_an_inside_link_to_a_dangling_link_outside(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        missing = tmp_path / "missing.md"
+        (repo / "inner.md").symlink_to(missing)
+        (repo / "CLAUDE.md").symlink_to("inner.md")
+
+        with pytest.raises(ValueError, match="outside"):
+            ClaudeMdImport(repo / "CLAUDE.md", _LINE).register()
+
+        assert not missing.exists()
+        assert (repo / "inner.md").is_symlink()
+
+    def test_creates_the_missing_target_of_a_dangling_inside_link(
+        self, tmp_path: Path
+    ) -> None:
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("AGENTS.md")
+
+        assert ClaudeMdImport(link, _LINE).register() is True
+
+        assert link.is_symlink()
+        assert (tmp_path / "AGENTS.md").read_text() == f"{_LINE}\n"
+
+    def test_refuses_a_link_that_points_to_itself(self, tmp_path: Path) -> None:
+        link = tmp_path / "CLAUDE.md"
+        link.symlink_to("CLAUDE.md")
+
+        with pytest.raises(ValueError, match="loop"):
+            ClaudeMdImport(link, _LINE).register()
+
+        assert link.is_symlink()
 
 
 class TestPrune:
