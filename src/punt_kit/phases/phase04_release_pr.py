@@ -96,6 +96,7 @@ class Phase4ReleasePr:
                         ops.fail(f"{release_script} failed — see output above")
                     ops.ok("Plugin swapped to prod")
                 else:
+                    plugin_swap.main_state().require_swap_from(version, ops=ops)
                     ops.ok("Plugin already swapped at HEAD (resume)")
 
         release_sha = merge(

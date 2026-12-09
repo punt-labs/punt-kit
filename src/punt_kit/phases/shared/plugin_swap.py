@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_kit.phases.shared.command_pairs import CommandPairs
 from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.released_main import MainManifest
 from punt_kit.phases.shared.timeouts import GIT_HOOK
 
 if TYPE_CHECKING:
@@ -63,6 +65,33 @@ class PluginSwap:
         )
         return JsonFile.parse_object(
             result.stdout, source=f"HEAD:{self.manifest_path_rel()}"
+        )
+
+    def main_state(self) -> MainManifest:
+        """Fetch ``origin/main`` and read its manifest and command files.
+
+        The fetch matters on a resumed run, whose local ``origin/main`` may
+        predate a restore or another release.
+
+        Raises:
+            ReleaseError: The manifest on main is not a JSON object.
+            subprocess.CalledProcessError: Git could not fetch or read main.
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
+        """
+        root = str(self._info.root)
+        self._ops.run(["git", "fetch", "origin", "main"], cwd=root, timeout=GIT_HOOK)
+        source = f"origin/main:{self.manifest_path_rel()}"
+        manifest = self._ops.run(["git", "show", source], cwd=root)
+        commands = self.swap_paths()[1]
+        listed = self._ops.run(
+            ["git", "ls-tree", "-r", "--name-only", "origin/main", "--", commands],
+            cwd=root,
+        )
+        return MainManifest(
+            JsonFile.parse_object(manifest.stdout, source=source),
+            CommandPairs(listed.stdout.splitlines()),
+            source=source,
         )
 
     def reset_to_head(self) -> None:

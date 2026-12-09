@@ -88,6 +88,25 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- punt-kit's own plugin is back in its development state on main (PL-2006).
+  The v0.20.0 release swapped it to the production name `punt` and dropped
+  the `-dev` commands, and its post-release step never ran, so a
+  `claude --plugin-dir plugin` session saw `punt:*` commands that clash with
+  the marketplace install. `plugin.json` names `punt-dev` again, and the
+  `audit`, `auto`, `init`, `issue-review`, `pii` and `reconcile` commands
+  have their `-dev` variants, carrying the changes their production commands
+  gained since. The files were restored by hand, not with
+  `scripts/restore-dev-plugin.sh`: that script checks `commands/` out of the
+  last pre-release commit and would have reverted four later changes to
+  `plugin/`. `punt release run` now refuses to release a plugin that main
+  does not hold in its dev state: preflight requires one manifest, a `-dev`
+  name and, in a plugin that has `-dev` commands, a twin for every command
+  (nested ones included); a plugin with none, such as lux or vox, swaps its
+  name only. A resumed phase 4 fetches `origin/main` and refuses an
+  already-swapped branch unless main holds that dev state or already is this
+  release. Before, phase 4 read the production name as "already swapped" and
+  released without a restore to follow. A test keeps the checked-in plugin in
+  one whole state, dev or production.
 - `punt release run` no longer fails a pull request whose required check
   only starts after other jobs finish (PL-1910). It used to give a required
   check 5 minutes from the start of the wait to appear, so a repo that
