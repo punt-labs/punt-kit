@@ -13,6 +13,7 @@ import pytest
 from punt_kit import init as init_mod
 from punt_kit.detect import detect
 from punt_kit.init import SUPPORTED_LANGUAGES, run_init
+from punt_kit.phases.shared.json_file import JsonFile
 from tests.helpers import (
     flat,
 )
@@ -416,7 +417,12 @@ def test_init_then_tool_enable_then_disable_round_trips(tmp_path: Path) -> None:
     allow: list[str] = data["permissions"]["allow"]
     allow.extend(v for v in vox_enable_set if v not in allow)
     settings.write_text(json.dumps(data, indent=2) + "\n")
-    statuses = {s for s, _l, _d in PermissionsAudit(detect(tmp_path)).findings()}
+    statuses = {
+        s
+        for s, _l, _d in PermissionsAudit(
+            detect(tmp_path), documents=JsonFile
+        ).findings()
+    }
     assert statuses == {PASS}, "the enabled tool's entries are allowed"
 
     # vox disable: remove exactly that set by value.
@@ -426,7 +432,12 @@ def test_init_then_tool_enable_then_disable_round_trips(tmp_path: Path) -> None:
     ]
     settings.write_text(json.dumps(data, indent=2) + "\n")
 
-    statuses = {s for s, _l, _d in PermissionsAudit(detect(tmp_path)).findings()}
+    statuses = {
+        s
+        for s, _l, _d in PermissionsAudit(
+            detect(tmp_path), documents=JsonFile
+        ).findings()
+    }
     assert statuses == {PASS}
     assert settings.read_text() == scaffolded
 

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Self, cast, final
 from rich.console import Console
 
 from punt_kit.phases.shared.git import GitWorkspace
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.plugin_swap import PluginSwap
 from punt_kit.phases.shared.release_metadata import PinTarget
 from punt_kit.phases.shared.timeouts import GIT_HOOK
@@ -113,7 +112,7 @@ class Phase9PostRelease:
                 # The dev manifest supplies the name, but must retain the released
                 # version.
                 plugin_json = info.plugin_manifest
-                manifest = JsonFile(plugin_json)
+                manifest = ops.json(plugin_json)
                 pj_data = cast("dict[str, object]", manifest.load())
                 if pj_data.get("version") != version:
                     pj_data["version"] = version

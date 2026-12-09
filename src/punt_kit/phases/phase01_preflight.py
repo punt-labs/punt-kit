@@ -11,7 +11,7 @@ from rich.console import Console
 from punt_kit.phases.phase10_homebrew import has_brew_formula_target
 from punt_kit.phases.shared.changelog import Changelog
 from punt_kit.phases.shared.errors import ReleaseError
-from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.json_document import JsonText
 from punt_kit.phases.shared.siblings import (
     PROPAGATION_SIBLINGS,
     TAP_SIBLING,
@@ -327,7 +327,7 @@ class Phase1Preflight:
         if show.returncode != 0:
             return
         try:
-            data = JsonFile.parse_object(show.stdout, source=f"{tag}:{manifest_rel}")
+            data = ops.json_text(JsonText(show.stdout, source=f"{tag}:{manifest_rel}"))
         except ReleaseError as exc:
             ops.warn(f"Prior tag {tag}'s manifest could not be checked: {exc}")
             return

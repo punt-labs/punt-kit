@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Self, cast, final
 from rich.console import Console
 
 from punt_kit.phases.shared.entry_matcher import EntryMatcher
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
 from punt_kit.phases.shared.pin_rules import ShaPin
 from punt_kit.phases.shared.pipeline import ThreadedStep
@@ -307,7 +306,7 @@ class MarketplacePropagator:
 
         claude_plugins_sibling.validate()
 
-        marketplace_file = JsonFile(marketplace_path)
+        marketplace_file = ops.json(marketplace_path)
         data = cast("dict[str, object]", marketplace_file.load())
         plugins = cast("list[dict[str, object]]", data.get("plugins", []))
 

@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_kit.phases.shared.entry_matcher import EntryMatcher
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
 from punt_kit.phases.shared.project_remote import ProjectRemote
 from punt_kit.phases.shared.siblings import SiblingRepo
@@ -90,7 +89,7 @@ class WebsitePropagator:
 
         website_sibling.validate()
 
-        projects_file = JsonFile(projects_json)
+        projects_file = ops.json(projects_json)
         data = cast("list[dict[str, object]]", projects_file.load())
         matcher = EntryMatcher.for_website(slug)
 

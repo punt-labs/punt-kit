@@ -16,7 +16,6 @@ from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.formula_version import FormulaVersion
 from punt_kit.phases.shared.github_repo import GithubRepo
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
 from punt_kit.phases.shared.pin_rules import ShaPin
 from punt_kit.phases.shared.siblings import TAP_SIBLING, SiblingRepo
@@ -308,7 +307,7 @@ class Phase11Verify:
             return [
                 VerificationCheck("marketplace", False, "marketplace.json not found")
             ]
-        data = cast("dict[str, object]", JsonFile(marketplace).load())
+        data = cast("dict[str, object]", self._ops.json(marketplace).load())
         plugins = cast("list[dict[str, object]]", data.get("plugins", []))
         entry = next((p for p in plugins if matcher.claims_plugin(p)), None)
         if entry is None:
@@ -463,7 +462,7 @@ class Phase11Verify:
         projects = sibling.path / "src" / "data" / "projects.json"
         if not projects.exists():
             return []
-        entries = cast("list[dict[str, object]]", JsonFile(projects).load())
+        entries = cast("list[dict[str, object]]", self._ops.json(projects).load())
         matcher = EntryMatcher.for_website(repo)
         entry = next((e for e in entries if matcher.claims_website(e)), None)
         if entry is None:

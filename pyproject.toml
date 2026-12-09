@@ -208,6 +208,7 @@ domain = [
     "punt_kit.phases.shared.git_listing",
     "punt_kit.phases.shared.hook_firing",
     "punt_kit.phases.shared.install_urls",
+    "punt_kit.phases.shared.json_document",
     "punt_kit.phases.shared.module_version",
     "punt_kit.phases.shared.ops",
     "punt_kit.phases.shared.phase_order",
@@ -227,7 +228,7 @@ domain = [
 # measured count: a commit that retires a crossing lowers it in the same change.
 [tool.oo-ratchet.goal.layers]
 mode = "enforce"
-allow = 57
+allow = 48
 
 [tool.oo-ratchet.goal.design]
 mode = "advise"
@@ -246,7 +247,7 @@ mode = "advise"
 allow = 0
 
 [tool.oo-ratchet.goal.design-advisory]
-allow = 76
+allow = 75
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers -m 'not quarantine'"

@@ -1,7 +1,6 @@
 {
   "punt_kit.audit_permissions": [
-    "punt_kit.init",
-    "punt_kit.phases.shared.json_file"
+    "punt_kit.init"
   ],
   "punt_kit.enablement": [
     "punt_kit.claude_md",
@@ -9,13 +8,11 @@
   ],
   "punt_kit.phases.phase01_preflight": [
     "punt_kit.phases.shared.changelog",
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.siblings"
   ],
   "punt_kit.phases.phase02_version_bump": [
     "punt_kit.phases.shared.changelog",
     "punt_kit.phases.shared.git",
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.text_file"
   ],
   "punt_kit.phases.phase03_build": [
@@ -39,7 +36,6 @@
   ],
   "punt_kit.phases.phase09_post_release": [
     "punt_kit.phases.shared.git",
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.plugin_swap"
   ],
   "punt_kit.phases.phase10_homebrew": [
@@ -49,29 +45,22 @@
     "punt_kit.phases.shared.text_file"
   ],
   "punt_kit.phases.phase10_propagate": [
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.pin_currency",
     "punt_kit.phases.shared.siblings",
     "punt_kit.phases.shared.text_file"
   ],
   "punt_kit.phases.phase10_website": [
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.pin_currency",
     "punt_kit.phases.shared.siblings"
-  ],
-  "punt_kit.phases.phase11_checks": [
-    "punt_kit.phases.shared.json_file"
   ],
   "punt_kit.phases.phase11_verify": [
     "punt_kit.phases.shared.changelog",
     "punt_kit.phases.shared.github_repo",
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.pin_currency",
     "punt_kit.phases.shared.siblings",
     "punt_kit.phases.shared.text_file"
   ],
   "punt_kit.phases.phase11_versions": [
-    "punt_kit.phases.shared.json_file",
     "punt_kit.phases.shared.text_file"
   ],
   "punt_kit.phases.shared.errors": [

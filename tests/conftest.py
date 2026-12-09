@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 import pytest
 from rich.console import Console
 
+from punt_kit.phases.shared.json_document import json_format
+from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.release_metadata import metadata_reader
 from tools.test_quarantine import (
@@ -72,9 +74,10 @@ def _no_model_checkers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Non
 
 @pytest.fixture(autouse=True, scope="session")
 def _release_metadata_reader() -> None:
-    # The release CLI names ReleaseProject before it runs a release; tests that
-    # drive release.py directly get the same reader.
+    # The release CLI names ReleaseProject and JsonFile before it runs a
+    # release; tests that drive release.py directly get the same adapters.
     metadata_reader.use(ReleaseProject)
+    json_format.use(JsonFile)
 
 
 @pytest.fixture(autouse=True)

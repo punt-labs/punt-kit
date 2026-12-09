@@ -10,6 +10,7 @@ import pytest
 from punt_kit import release
 from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.shared.errors import ReleaseError
+from punt_kit.phases.shared.json_document import JsonSlot, JsonText
 from punt_kit.phases.shared.ops import ReleaseOps
 from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.release_metadata import ReaderSlot
@@ -122,3 +123,32 @@ def test_release_ops_project_builds_through_the_slot() -> None:
 
     assert isinstance(built, ReleaseProject)
     assert built._ops is ops  # pyright: ignore[reportPrivateUsage]
+
+
+def test_json_slot_without_format_raises() -> None:
+    """A release that never named a JSON format fails loudly, not silently."""
+    with pytest.raises(ValueError, match="json_format.use"):
+        JsonSlot().format()
+
+
+def test_release_ops_json_opens_through_the_slot(tmp_path: Path) -> None:
+    """release._ops.json reads and writes a file with the format the CLI names."""
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+    path = tmp_path / "plugin.json"
+    path.write_text('{"version": "1.0.0"}\r\n', encoding="utf-8")
+
+    document = ops.json(path)
+    data = document.load_object()
+    data["version"] = "1.1.0"
+    document.save(data)
+
+    assert path.read_bytes() == b'{\r\n  "version": "1.1.0"\r\n}\r\n'
+
+
+def test_release_ops_json_text_parses_through_the_slot() -> None:
+    """release._ops.json_text parses text and names its source on failure."""
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    assert ops.json_text(JsonText('{"a": 1}', source="v1:plugin.json")) == {"a": 1}
+    with pytest.raises(ReleaseError, match="v1:plugin.json"):
+        ops.json_text(JsonText("[1]", source="v1:plugin.json"))

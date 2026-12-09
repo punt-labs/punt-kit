@@ -11,6 +11,7 @@ from punt_kit.audit_permissions import PermissionsAudit
 from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.detect import detect
 from punt_kit.init import build_standard_deny_rules, build_standard_permissions
+from punt_kit.phases.shared.json_file import JsonFile
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,7 +25,10 @@ def _write_settings(root: Path, settings: object) -> None:
 
 def _statuses(root: Path) -> list[str]:
     return [
-        status for status, _label, _detail in PermissionsAudit(detect(root)).findings()
+        status
+        for status, _label, _detail in PermissionsAudit(
+            detect(root), documents=JsonFile
+        ).findings()
     ]
 
 
@@ -66,7 +70,7 @@ def test_a_native_tool_wildcard_is_allowed(tmp_path: Path, value: str) -> None:
     ``mcp__<name>__*`` through its enable; the audit does not police the form."""
     _write_baseline_plus(tmp_path, [value])
 
-    findings = PermissionsAudit(detect(tmp_path)).findings()
+    findings = PermissionsAudit(detect(tmp_path), documents=JsonFile).findings()
 
     assert [status for status, _label, _detail in findings] == [PASS] * len(findings)
     assert not any("direct-server" in label for _status, label, _detail in findings)
@@ -88,7 +92,9 @@ def test_a_missing_github_wildcard_fails(tmp_path: Path) -> None:
 
     failures = [
         detail
-        for status, _label, detail in PermissionsAudit(detect(tmp_path)).findings()
+        for status, _label, detail in PermissionsAudit(
+            detect(tmp_path), documents=JsonFile
+        ).findings()
         if status == FAIL
     ]
 

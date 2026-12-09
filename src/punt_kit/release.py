@@ -42,7 +42,7 @@ from punt_kit.phases.shared.pipeline import PhaseStep, ReleasePipeline, Threaded
 from punt_kit.phases.shared.pr_merge import PrMerger
 from punt_kit.phases.shared.pr_threads import PrThreadResolver
 from punt_kit.phases.shared.readme_sha import ReadmeShaPin
-from punt_kit.phases.shared.release_metadata import ReaderProjects
+from punt_kit.phases.shared.release_metadata import PortsFromSlots
 from punt_kit.phases.shared.reporter import reporter
 from punt_kit.phases.shared.siblings import SiblingRegistry, SiblingRepo
 from punt_kit.phases.shared.skips import RESUMED_PAST_BUILD_SKIP, SkipRecorder
@@ -90,7 +90,7 @@ _warn = reporter.warn
 
 
 @final
-class _ReleaseOpsAdapter(ReaderProjects):
+class _ReleaseOpsAdapter(PortsFromSlots):
     """Implements ``ReleaseOps`` by forwarding into this module's own globals.
 
     Every ``phases/*`` class receives this adapter at construction and calls

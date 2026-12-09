@@ -9,7 +9,6 @@ from rich.console import Console
 
 from punt_kit.phases.shared.changelog import Changelog
 from punt_kit.phases.shared.git import GitWorkspace
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.module_version import (
     ComputedVersion,
     LiteralVersion,
@@ -130,7 +129,7 @@ class Phase2VersionBump:
         # Non-plugin projects have no manifest; only existing files are staged.
         plugin_json = info.plugin_manifest if info.is_plugin else None
         if plugin_json is not None:
-            manifest = JsonFile(plugin_json)
+            manifest = ops.json(plugin_json)
             data = cast("dict[str, object]", manifest.load())
             data["version"] = version
             if dry_run:

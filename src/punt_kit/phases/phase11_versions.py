@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_kit.phases.phase11_checks import VerificationCheck
-from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.module_version import (
     ComputedVersion,
     LiteralVersion,
@@ -122,7 +121,7 @@ class VersionPinChecks:
     def _plugin_json(self) -> list[VerificationCheck]:
         if not self._info.is_plugin:
             return []
-        pj_data = JsonFile(self._info.plugin_manifest).load_object()
+        pj_data = self._ops.json(self._info.plugin_manifest).load_object()
         pj_ver = pj_data.get("version", "not found")
         return [
             VerificationCheck(

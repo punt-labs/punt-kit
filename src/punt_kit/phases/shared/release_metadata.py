@@ -5,10 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, Self, cast, final
 
+from punt_kit.phases.shared.json_document import json_format
+
 if TYPE_CHECKING:
     from pathlib import Path
 
     from punt_kit.detected_project import ProjectInfo
+    from punt_kit.phases.shared.json_document import JsonDocument, JsonText
     from punt_kit.phases.shared.ops import ReleaseOps
 
 
@@ -154,11 +157,23 @@ class ReaderSlot:
 metadata_reader = ReaderSlot()
 
 
-class ReaderProjects:
-    """Mixin implementing ``ReleaseOps.project`` through ``metadata_reader``."""
+class PortsFromSlots:
+    """Mixin implementing ``ReleaseOps.project``, ``json`` and ``json_text``.
+
+    Each goes through the slot the entry point fills: ``metadata_reader`` and
+    ``json_format``.
+    """
 
     __slots__ = ()
 
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
         """Return the named reader's metadata for ``info``, with this object as ops."""
         return metadata_reader.project(info, ops=cast("ReleaseOps", self))
+
+    def json(self, path: Path) -> JsonDocument:
+        """Return the JSON document at ``path``."""
+        return json_format.format()(path)
+
+    def json_text(self, raw: JsonText) -> dict[str, object]:
+        """Parse ``raw`` as a JSON object."""
+        return json_format.format().parse_text(raw)

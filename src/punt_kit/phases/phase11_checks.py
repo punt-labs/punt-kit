@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, cast, final
 
-from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.json_document import JsonText
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -83,9 +83,11 @@ class MarketplacePinCheck:
         )
         if show.returncode != 0:
             return False, f"claude-plugins@{claude_plugins_sha} does not resolve"
-        data = JsonFile.parse_object(
-            show.stdout,
-            source=f"claude-plugins@{claude_plugins_sha}:.claude-plugin/marketplace.json",
+        data = self._ops.json_text(
+            JsonText(
+                show.stdout,
+                source=f"claude-plugins@{claude_plugins_sha}:.claude-plugin/marketplace.json",
+            )
         )
         plugins = cast("list[dict[str, object]]", data.get("plugins", []))
         for p in plugins:

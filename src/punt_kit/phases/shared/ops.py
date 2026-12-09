@@ -8,8 +8,10 @@ from punt_kit.phases.shared.timeouts import DEFAULT_RUN
 
 if TYPE_CHECKING:
     import subprocess
+    from pathlib import Path
 
     from punt_kit.detected_project import ProjectInfo
+    from punt_kit.phases.shared.json_document import JsonDocument, JsonText
     from punt_kit.phases.shared.release_metadata import ReleaseMetadata
 
 
@@ -48,6 +50,18 @@ class ReleaseOps(Protocol):
 
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
         """Return the release metadata reader for the project info describes."""
+        ...
+
+    def json(self, path: Path) -> JsonDocument:
+        """Return the JSON document at ``path``."""
+        ...
+
+    def json_text(self, raw: JsonText) -> dict[str, object]:
+        """Parse ``raw`` as a JSON object.
+
+        Raises:
+            ReleaseError: The text is not valid JSON or is not an object.
+        """
         ...
 
     def ok(self, msg: str) -> None:
