@@ -13,8 +13,8 @@ a measurable score. No big-bang rewrites.
 
 ## PY-RF-1: The Refactoring Loop
 
-Every refactoring session follows this loop. No exceptions except the
-ratchet-session bullet under the hard rules.
+Every refactoring session follows this loop, except a ratchet session, which
+follows the oo-ratchet improve guide (see the last hard rule below).
 
 ```text
 1. MEASURE  → run `make report SRC=<module>` → record baseline scores

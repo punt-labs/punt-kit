@@ -330,6 +330,21 @@ def _dry_run(target: str) -> str:
 
 
 @pytest.mark.skipif(not _HAS_MAKE, reason="make is not installed")
+def test_the_parsed_targets_are_the_ones_make_declares_phony() -> None:
+    """A target the parser drops would never be dry-run, so match make's own list."""
+    database = subprocess.run(
+        ["make", "-pnq", "help"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    declared = [line for line in database.splitlines() if line.startswith(".PHONY:")]
+    assert len(declared) == 1, declared
+    assert set(_make_targets()) == set(declared[0].split(":", 1)[1].split())
+
+
+@pytest.mark.skipif(not _HAS_MAKE, reason="make is not installed")
 def test_the_model_check_target_runs_the_runner() -> None:
     """The dry-run scan below would see a target that reaches the runner."""
     assert _MODEL_CHECKER.search(_dry_run("model-check"))

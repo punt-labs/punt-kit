@@ -13,8 +13,8 @@ a measurable score. No big-bang rewrites.
 
 ## PY-RF-1: The Refactoring Loop
 
-Every refactoring session follows this loop. No exceptions except the
-ratchet-session bullet under the hard rules.
+Every refactoring session follows this loop, except a ratchet session, which
+follows the oo-ratchet improve guide (see the last hard rule below).
 
 ```text
 1. MEASURE  → run `make report SRC=<module>` → record baseline scores
@@ -44,8 +44,11 @@ ratchet-session bullet under the hard rules.
   (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). Its changes are
   never handed to a sub-agent, worker or mission: the ratchet's output after
   each change decides the next change, and that loop does not survive a
-  handoff. The guide's keep-or-revert rules and `make check` stand in for an
-  evaluator. A worker meeting the must-improve obligation inside its own
+  handoff. The guide applies its own keep-or-revert rules (step 4) to each
+  change, and `make check` must pass. A ratchet session never blesses a
+  baseline (`oo-ratchet oo rebaseline`) or decides a ratchet regression on
+  its own; those go to an agent or operator other than the one that wrote
+  the change. A worker meeting the must-improve obligation inside its own
   implementation mission is not a ratchet session.
 
 ## PY-RF-2: What "Behavior Preserving" Means
@@ -220,10 +223,6 @@ Stop refactoring when any of these hold:
 - No single transformation improves any score
 - The only remaining fix would break the public API, change invocation
   semantics, or add architectural complexity disproportionate to the metric
-  improvement — document the reason and the remaining score
-- The user says stop
-- 10 consecutive steps have been applied (check in with the user)
-e to the metric
   improvement — document the reason and the remaining score
 - The user says stop
 - 10 consecutive steps have been applied (check in with the user)

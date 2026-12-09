@@ -16,7 +16,8 @@ All notable changes to this project will be documented in this file.
 - The Python refactoring protocol (PY-RF-1) and the workflow standard define
   a ratchet session, one the oo-ratchet improve guide drives, and require the
   agent running it to write every change itself; the guide's keep-or-revert
-  rules and `make check` stand in for an evaluator. A test keeps each
+  rules and `make check` stand in for an evaluator, and the session never
+  blesses a baseline or decides a ratchet regression itself. A test keeps each
   deployed `.claude/rules/` file identical to its `lang-rules/` source.
 
 - `make check` runs `check-layers` and `check-goal` alongside the OO,
