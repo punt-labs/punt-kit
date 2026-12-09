@@ -322,20 +322,56 @@ class Phase1Preflight:
         return message
 
     def _require_dev_manifest(self, info: ProjectInfo) -> None:
-        """Refuse a plugin whose manifest still carries the last release's name.
+        """Refuse a plugin that main does not hold in its dev state.
 
-        Phase 4 swaps ``<name>-dev`` to ``<name>``; a manifest already without
-        ``-dev`` means the previous release's post-release restore never
-        landed, and the swap would refuse only after the quality gates.
+        Phase 4 swaps a ``<name>-dev`` manifest with ``-dev`` commands to the
+        production state. One manifest, a dev name and a ``-dev`` twin for
+        every command are what that swap needs; anything else is either a
+        half-finished layout move or the last release's state, left because
+        its post-release restore never landed.
+
+        Raises:
+            ReleaseError: The plugin is not in its dev state on main.
         """
-        name = str(self._ops.json(info.plugin_manifest).load_object().get("name", ""))
-        if not name.endswith("-dev"):
+        self._require_one_manifest(info)
+        name = self._manifest_name(info)
+        problems = [f"not '{name}-dev'"] if not name.endswith("-dev") else []
+        problems += [f"missing {m}" for m in self._missing_dev_commands(info)]
+        if problems:
             self._ops.fail(
-                f"{info.plugin_manifest.name} is named '{name}', not '{name}-dev': "
-                "main is still in the last release's state. Restore the dev plugin "
-                "name and -dev commands by PR before releasing"
+                f"{info.plugin_manifest.name} is named '{name}', "
+                + "; ".join(problems)
+                + ": main is not in its dev state, as after a release whose "
+                "post-release restore never landed. Restore the dev plugin name "
+                "and -dev commands by PR before releasing"
             )
-        self._ops.ok(f"Plugin manifest carries its dev name ({name})")
+        self._ops.ok(f"Plugin is in its dev state ({name})")
+
+    def _require_one_manifest(self, info: ProjectInfo) -> None:
+        """Refuse the half-finished layout move that leaves two manifests."""
+        if len(info.plugin_manifests) > 1:
+            listed = ", ".join(
+                str(m.relative_to(info.root)) for m in info.plugin_manifests
+            )
+            self._ops.fail(f"More than one plugin manifest ({listed}); keep one")
+
+    def _manifest_name(self, info: ProjectInfo) -> str:
+        """Return the manifest's name, refusing a missing or non-string one."""
+        name = self._ops.json(info.plugin_manifest).load_object().get("name")
+        if not isinstance(name, str) or not name:
+            self._ops.fail(f"{info.plugin_manifest.name} has no name ({name!r})")
+        return name
+
+    @staticmethod
+    def _missing_dev_commands(info: ProjectInfo) -> list[str]:
+        """Name each ``-dev`` command a production command lacks."""
+        commands = sorted((info.plugin_root / "commands").glob("*.md"))
+        stems = {c.stem for c in commands}
+        return [
+            f"{c.stem}-dev.md"
+            for c in commands
+            if not c.stem.endswith("-dev") and f"{c.stem}-dev" not in stems
+        ]
 
     def _warn_stale_prior_tag(self, info: ProjectInfo) -> None:
         """Warn when the highest existing tag's plugin manifest is stale.

@@ -3993,6 +3993,54 @@ def test_preflight_fails_when_main_still_has_the_prod_plugin_name(
         _phase1_preflight(info, dry_run=dry_run)
 
 
+def _commit_plugin_change(root: Path, message: str) -> None:
+    d = str(root)
+    _git(["add", "."], cwd=d)
+    _git(["commit", "-m", message], cwd=d)
+    _git(["push", "origin", "HEAD"], cwd=d)
+    _git(["fetch", "origin"], cwd=d)
+
+
+def test_preflight_names_a_dev_command_main_lacks(tmp_path: Path) -> None:
+    """The dev name alone is not the dev state: every command needs its twin."""
+    root = _make_pure_plugin_project(tmp_path)
+    commands = root / "commands"
+    commands.mkdir()
+    (commands / "audit.md").write_text("# audit\n")
+    (commands / "init.md").write_text("# init\n")
+    (commands / "init-dev.md").write_text("# init dev\n")
+    _commit_plugin_change(root, "commands without every dev twin")
+
+    with pytest.raises(ReleaseError, match=r"missing audit-dev\.md"):
+        _phase1_preflight(detect(root), dry_run=True)
+
+
+@pytest.mark.parametrize("name", [None, "", 5])
+def test_preflight_reports_a_manifest_without_a_name(
+    tmp_path: Path, name: object
+) -> None:
+    root = _make_pure_plugin_project(tmp_path)
+    manifest = {"version": "0.1.0"} if name is None else {"name": name}
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest) + "\n")
+    _commit_plugin_change(root, "manifest without a usable name")
+
+    with pytest.raises(ReleaseError, match=r"plugin\.json has no name"):
+        _phase1_preflight(detect(root), dry_run=True)
+
+
+def test_preflight_refuses_two_plugin_manifests(tmp_path: Path) -> None:
+    root = _make_pure_plugin_project(tmp_path)
+    second = root / "plugin" / ".claude-plugin"
+    second.mkdir(parents=True)
+    (second / "plugin.json").write_text(
+        json.dumps({"name": "test-dev", "version": "0.1.0"}) + "\n"
+    )
+    _commit_plugin_change(root, "half-finished move to plugin/")
+
+    with pytest.raises(ReleaseError, match="More than one plugin manifest"):
+        _phase1_preflight(detect(root), dry_run=True)
+
+
 # --- preflight out-of-band tag detection ---
 
 
@@ -11480,6 +11528,62 @@ def test_phase4_resumes_when_prior_swap_staged_but_uncommitted(
         "release tag would land on a commit still carrying the -dev name"
     )
     assert captured["head_name_at_push"] == "test"
+
+
+@pytest.mark.parametrize(
+    ("main_name", "main_version", "refused"),
+    [
+        pytest.param("test", "0.1.0", True, id="last-release-never-restored"),
+        pytest.param("test-dev", "0.1.0", False, id="resume-main-still-dev"),
+        pytest.param("test", "0.2.0", False, id="resume-after-this-release-merged"),
+    ],
+)
+def test_phase4_resume_checks_where_the_prod_name_came_from(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    main_name: str,
+    main_version: str,
+    refused: bool,
+) -> None:
+    """An already-swapped HEAD is this release's swap only if main allows it."""
+    root = _make_release_project(tmp_path)
+    d = str(root)
+    plugin_json = root / ".claude-plugin" / "plugin.json"
+    plugin_json.write_text(
+        json.dumps({"name": main_name, "version": main_version}, indent=2) + "\n"
+    )
+    _git(["add", "."], cwd=d)
+    _git(["commit", "--allow-empty", "-m", "main state"], cwd=d)
+    _git(["push", "origin", "HEAD"], cwd=d)
+    _git(["fetch", "origin"], cwd=d)
+    _git(["checkout", "-b", "release/v0.2.0"], cwd=d)
+    plugin_json.write_text(
+        json.dumps({"name": "test", "version": "0.2.0"}, indent=2) + "\n"
+    )
+    _git(["add", "."], cwd=d)
+    _git(["commit", "--allow-empty", "-m", "release branch, already swapped"], cwd=d)
+    merged: list[str] = []
+
+    def fake_pr_merge(*, cwd: Path, branch: str, **_kwargs: object) -> str:
+        merged.append(branch)
+        return "abc1234"
+
+    monkeypatch.setattr(release, "_pr_merge", fake_pr_merge)
+
+    def skip_pin(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(release, "_land_readme_sha_pin", skip_pin)
+    info = detect(root)
+
+    if refused:
+        with pytest.raises(ReleaseError, match="restore never landed"):
+            _phase4_release_pr(info, "0.2.0", dry_run=False)
+        assert merged == []
+    else:
+        _phase4_release_pr(info, "0.2.0", dry_run=False)
+        assert merged == ["release/v0.2.0"]
 
 
 def test_phase9_post_release_restore_commit_failure_retries_cleanly(

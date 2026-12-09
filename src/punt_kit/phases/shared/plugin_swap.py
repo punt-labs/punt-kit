@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_kit.phases.shared.json_file import JsonFile
+from punt_kit.phases.shared.released_main import MainManifest
 from punt_kit.phases.shared.timeouts import GIT_HOOK
 
 if TYPE_CHECKING:
@@ -63,6 +64,21 @@ class PluginSwap:
         )
         return JsonFile.parse_object(
             result.stdout, source=f"HEAD:{self.manifest_path_rel()}"
+        )
+
+    def main_state(self) -> MainManifest:
+        """Read plugin.json as ``origin/main`` holds it.
+
+        Raises:
+            ReleaseError: The manifest on main is not a JSON object.
+            subprocess.CalledProcessError: Git could not read the manifest.
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
+        """
+        source = f"origin/main:{self.manifest_path_rel()}"
+        result = self._ops.run(["git", "show", source], cwd=str(self._info.root))
+        return MainManifest(
+            JsonFile.parse_object(result.stdout, source=source), source=source
         )
 
     def reset_to_head(self) -> None:

@@ -6,7 +6,8 @@ allowed-tools: Bash(uv:*), Bash(punt:*)
 
 # Punt PII (Dev)
 
-Scan a repository for PII using the **local working tree** (not the installed CLI).
+Scan a repository for personally identifiable information (emails, local paths,
+hostnames) using the **local working tree** (not the installed CLI).
 Use this when developing punt-kit to test changes before publishing.
 
 ## Input
@@ -23,4 +24,6 @@ without changing the current directory or the meaning of relative target paths.
 uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo scan-pii $ARGUMENTS
 ```
 
-Report the output to the user. If findings are detected, explain each category and suggest remediation.
+Report the output to the user. If findings are detected, explain each category and suggest remediation (replace personal emails with org identity, use relative paths, etc.).
+
+If the user wants to configure allowlists, point them to `[tool.punt.pii]` in `pyproject.toml` or `.punt-pii.toml` for non-Python projects.
