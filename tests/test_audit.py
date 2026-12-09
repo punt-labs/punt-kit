@@ -1642,7 +1642,7 @@ def test_lint_reports_an_npx_failure_that_names_no_lint_error(
     ]
 
 
-def test_lint_passes_a_non_utf8_tracked_name_byte_for_byte(
+def test_lint_refuses_a_non_utf8_tracked_name_node_cannot_pass(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     marker = _markdown_repo(tmp_path, monkeypatch)
@@ -1661,8 +1661,9 @@ def test_lint_passes_a_non_utf8_tracked_name_byte_for_byte(
 
     findings = MarkdownLintAudit(detect(repo), run=True).findings()
 
-    assert findings[0][1] != "Markdown lint ran"
-    assert b":caf\xe9.md" in marker.read_bytes().split()
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert "caf\\udce9.md" in findings[0][2]
+    assert not marker.exists()
 
 
 def test_audit_prints_config_table_names_without_escapes(
@@ -1676,3 +1677,56 @@ def test_audit_prints_config_table_names_without_escapes(
     out = capsys.readouterr().out
     assert "✓ Linting configured ([tool.ruff])" in out
     assert "\\[" not in out
+
+
+def test_lint_reports_an_npm_error_code_line_as_the_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = (
+        "#!/bin/sh\n"
+        "echo 'npm error code E404' >&2\n"
+        "echo 'npm error 404 Not Found - GET https://registry.npmjs.org/x' >&2\n"
+        "exit 1\n"
+    )
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 1: npm error code E404",
+        )
+    ]
+
+
+def test_lint_skips_a_tracked_file_deleted_from_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "gone.md").write_text("# Gone\n")
+    subprocess.run(["git", "-C", str(repo), "add", "gone.md"], check=True)
+    (repo / "gone.md").unlink()
+
+    MarkdownLintAudit(detect(repo), run=True).findings()
+
+    args = marker.read_text().split()
+    assert ":notes.md" in args
+    assert ":gone.md" not in args
+
+
+def test_lint_names_a_crash_reported_only_on_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = "#!/bin/sh\necho 'Error: config could not be loaded'\nexit 2\n"
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 2: Error: config could not be loaded",
+        )
+    ]

@@ -15,6 +15,7 @@ fail the audit and name their cause.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from typing import TYPE_CHECKING, Self, final
@@ -28,6 +29,8 @@ if TYPE_CHECKING:
 
 MARKDOWNLINT_CLI2 = "markdownlint-cli2@0.24.2"
 LINT_TIMEOUT_SECONDS = 60
+# markdownlint-cli2's default formatter: "file.md:3[:col] error MD013/line-length ...".
+DIAGNOSTIC = re.compile(r"^\S.*?:\d+(?::\d+)? error MD\d+/")
 RAN = "Markdown lint ran"
 SKIPPED = (
     INFO,
@@ -109,25 +112,66 @@ class MarkdownLintAudit:
         """
         if result.returncode == 0:
             return [(PASS, "Markdown lint passes", f"{checked} file(s) checked")]
-        errors = [line for line in result.stderr.splitlines() if " error " in line]
+        errors = MarkdownLintAudit._diagnostics(result.stderr)
         if result.returncode == 1 and errors:
             return [
                 (
                     FAIL,
                     "Markdown lint passes",
-                    f"{len(errors)} error(s) — run: npx {MARKDOWNLINT_CLI2} '**/*.md'",
+                    f"{errors} error(s) — run: npx {MARKDOWNLINT_CLI2} '**/*.md'",
                 )
             ]
-        first = next(iter(result.stderr.strip().splitlines()), "no output")
+        first = MarkdownLintAudit._first_line(result)
         return [(FAIL, RAN, f"markdownlint-cli2 exited {result.returncode}: {first}")]
 
+    @staticmethod
+    def _diagnostics(stderr: str) -> int:
+        """Count the lint error lines markdownlint-cli2 wrote to *stderr*."""
+        return sum(1 for line in stderr.splitlines() if DIAGNOSTIC.match(line))
+
+    @staticmethod
+    def _first_line(result: subprocess.CompletedProcess[str]) -> str:
+        """Return the first line the failed run printed, stderr before stdout."""
+        output = result.stderr.strip() or result.stdout.strip()
+        return next(iter(output.splitlines()), "no output")
+
     def _tracked_markdown(self) -> list[str]:
-        """Return the git-tracked Markdown files, so scratch files are not linted.
+        """Return the tracked Markdown files present on disk, so scratch is not linted.
+
+        A sparse checkout or an unstaged deletion keeps a path in the index,
+        and markdownlint-cli2 aborts on a missing literal path, so only files
+        on disk are linted.
+
+        Raises:
+            ValueError: git could not list the files, with git's reason; or a
+                tracked name is not valid UTF-8, which Node cannot receive.
+        """
+        names = self._listed()
+        for name in names:
+            if not self._sendable(name):
+                msg = (
+                    f"cannot pass {ascii(name)} to markdownlint-cli2: "
+                    "its name is not valid UTF-8"
+                )
+                raise ValueError(msg)
+        return [name for name in names if (self._info.root / name).is_file()]
+
+    @staticmethod
+    def _sendable(name: str) -> bool:
+        """Return whether Node, which decodes arguments as UTF-8, gets *name* intact."""
+        try:
+            name.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return True
+
+    def _listed(self) -> list[str]:
+        """Return the Markdown paths in git's index.
 
         ``core.fsmonitor`` is turned off so a copied checkout's ``.git/config``
         cannot name a command for git to run. ``-z`` lists names unquoted, so
         a non-ASCII name such as ``café.md`` is kept, and ``surrogateescape``
-        carries a name that is not UTF-8 through to the linter byte for byte.
+        decodes a name that is not UTF-8 instead of failing.
 
         Raises:
             ValueError: git could not list the files, with git's reason.
