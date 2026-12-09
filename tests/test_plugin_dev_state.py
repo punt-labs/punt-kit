@@ -46,15 +46,30 @@ def test_the_checked_in_plugin_is_in_one_whole_state() -> None:
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_the_release_swap_leaves_the_plugin_in_one_whole_state(tmp_path: Path) -> None:
-    """The release branch passes this file too, so the suite never blocks a release."""
+    """Swap a seeded dev fixture, so the test passes on a release branch too.
+
+    The checked-in plugin is already prod on a release PR, and the script
+    refuses to swap prod again, so the input is a fixed dev fixture instead.
+    """
     repo = tmp_path / "repo"
-    shutil.copytree(_ROOT / "plugin", repo / "plugin")
+    plugin = repo / "plugin"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "demo-dev", "version": "1.0.0"}) + "\n", encoding="utf-8"
+    )
+    (plugin / "commands").mkdir()
+    (plugin / "commands" / "demo.md").write_text(
+        '---\ndescription: "Demo"\n---\n', encoding="utf-8"
+    )
+    (plugin / "commands" / "demo-dev.md").write_text(
+        '---\ndescription: "[DEV] Demo"\n---\n', encoding="utf-8"
+    )
     (repo / "scripts").mkdir()
     shutil.copy2(_ROOT / "scripts" / "release-plugin.sh", repo / "scripts")
     env_args = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
     for argv in (["init", "-q"], ["add", "."], [*env_args, "commit", "-qm", "s"]):
         subprocess.run(["git", *argv], cwd=repo, check=True)
-    before = _state(repo / "plugin")
+    before = _state(plugin)
 
     subprocess.run(
         ["bash", "scripts/release-plugin.sh"],
