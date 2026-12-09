@@ -132,3 +132,4 @@
 {"ts":"2026-12-09T00:59:55Z","commit":"42593c2","source":null,"files_scored":113,"files_improved":0,"files_regressed":1,"verdict":"fail","deltas":{},"removed":[]}
 {"ts":"2026-12-09T01:00:21Z","commit":"42593c2","source":null,"files_scored":113,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/audit_markdown_lint.py":{"avg_params":[1.2,1.0],"avg_complexity":[4.4,3.56],"module_size":[103.0,129.0]}},"removed":[]}
 {"ts":"2026-12-09T01:24:22Z","commit":"b50d79d","source":null,"files_scored":113,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/audit_markdown_lint.py":{"avg_complexity":[3.56,3.2],"module_size":[129.0,139.0]}},"removed":[]}
+{"ts":"2026-12-09T01:38:46Z","commit":"966bad7","source":null,"files_scored":113,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_kit/audit_markdown_lint.py":{"avg_complexity":[3.2,3.6],"module_size":[139.0,147.0]}},"removed":[]}

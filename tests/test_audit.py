@@ -1572,19 +1572,56 @@ def test_requested_lint_fails_when_git_cannot_list_files(
     assert findings[0][2].startswith("git ls-files failed")
 
 
-def test_lint_passes_tracked_paths_as_escaped_globs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("name", "argument"),
+    [
+        pytest.param("[draft].md", "\\[draft\\].md", id="kept-escape"),
+        pytest.param("C++ (v2).md", "C\\+\\+ \\(v2\\).md", id="plus-and-parens"),
+        pytest.param("wow!@#.md", "wow!@#.md", id="mid-name-bang-at-hash"),
+        pytest.param("!bang.md", "./!bang.md", id="leading-bang"),
+        pytest.param("#hash.md", "./#hash.md", id="leading-hash"),
+        pytest.param(":colon.md", "\\:colon.md", id="leading-colon"),
+        pytest.param("a{b}.md", ":a{b}.md", id="brace-literal"),
+        pytest.param("a\\b.md", ":a\\b.md", id="backslash-literal"),
+    ],
+)
+def test_lint_passes_each_tracked_name_in_the_form_that_lints_only_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, argument: str
 ) -> None:
-    marker = _markdown_repo(tmp_path, monkeypatch)
+    """Each form was checked against the real markdownlint-cli2@0.24.2.
+
+    It keeps a backslash only before ``$ ( ) * + ? [ ] ^`` and turns any
+    other into "/", so ``!``, ``@`` and ``#`` mid-name stay bare.
+    """
+    _markdown_repo(tmp_path, monkeypatch)
     repo = tmp_path / "repo"
-    (repo / "[draft].md").write_text("# Draft\n")
+    args_file = tmp_path / "npx-args"
+    _write_executable(
+        tmp_path / "bin" / "npx", f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{args_file}"\n'
+    )
+    (repo / name).write_text("# Doc\n")
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
 
     MarkdownLintAudit(detect(repo), run=True).findings()
 
-    args = marker.read_text().split()
-    assert "\\[draft\\].md" in args
+    args = args_file.read_text().splitlines()
+    assert argument in args
     assert "notes.md" in args
+
+
+def test_lint_refuses_a_name_whose_braces_the_linter_expands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "{x,y}.md").write_text("# Doc\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+
+    findings = MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert "expands a comma inside braces" in findings[0][2]
+    assert not marker.exists()
 
 
 def test_audit_does_not_run_a_command_named_in_the_repo_git_config(

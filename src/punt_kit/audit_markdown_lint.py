@@ -31,8 +31,14 @@ MARKDOWNLINT_CLI2 = "markdownlint-cli2@0.24.2"
 LINT_TIMEOUT_SECONDS = 60
 # markdownlint-cli2's default formatter: "file.md:3[:col] error MD013/line-length ...".
 DIAGNOSTIC = re.compile(r"^\S.*?:\d+(?::\d+)? error MD\d+/")
-# The characters markdownlint-cli2's glob matcher gives meaning to.
-_GLOB_SPECIAL = re.compile(r"([\\*?\[\]{}()!+@#])")
+# The glob characters whose backslash escape markdownlint-cli2 0.24.2 keeps;
+# it turns every other backslash into "/", so escaping more breaks the path.
+_GLOB_SPECIAL = re.compile(r"([$()*+?\[\]^])")
+# Characters no glob form can carry through markdownlint-cli2: a name holding
+# one is passed as a ":" literal path, which skips the repository's ignores.
+_UNGLOBBABLE = frozenset("\\{}")
+# A brace list ("{x,y}") that markdownlint-cli2 expands even in a literal path.
+_BRACE_LIST = re.compile(r"\{[^}]*,[^}]*\}")
 RAN = "Markdown lint ran"
 SKIPPED = (
     INFO,
@@ -135,8 +141,21 @@ class MarkdownLintAudit:
 
     @staticmethod
     def _glob_escaped(path: str) -> str:
-        """Return *path* as a glob that matches only itself."""
-        return _GLOB_SPECIAL.sub(r"\\\1", path)
+        """Return the markdownlint-cli2 argument that lints *path* and only it.
+
+        A glob keeps the repository's ignores in force. A leading ``!`` or
+        ``#`` would negate or comment the pattern and a leading ``:`` would
+        mark a literal path, so those get ``./`` or a backslash in front. A name
+        no glob can carry is passed as a ``:`` literal path instead.
+        """
+        if not _UNGLOBBABLE.isdisjoint(path):
+            return f":{path}"
+        escaped = _GLOB_SPECIAL.sub(r"\\\1", path)
+        if escaped.startswith(("!", "#")):
+            return f"./{escaped}"
+        if escaped.startswith(":"):
+            return f"\\{escaped}"
+        return escaped
 
     @staticmethod
     def _diagnostics(stderr: str) -> int:
@@ -162,22 +181,26 @@ class MarkdownLintAudit:
         """
         names = self._listed()
         for name in names:
-            if not self._sendable(name):
-                msg = (
-                    f"cannot pass {ascii(name)} to markdownlint-cli2: "
-                    "its name is not valid UTF-8"
-                )
+            if reason := self._unsendable(name):
+                msg = f"cannot pass {ascii(name)} to markdownlint-cli2: {reason}"
                 raise ValueError(msg)
         return [name for name in names if (self._info.root / name).is_file()]
 
     @staticmethod
-    def _sendable(name: str) -> bool:
-        """Return whether Node, which decodes arguments as UTF-8, gets *name* intact."""
+    def _unsendable(name: str) -> str:
+        """Return why markdownlint-cli2 cannot be given *name*, or "" when it can.
+
+        Node decodes its arguments as UTF-8, and markdownlint-cli2 expands a
+        comma inside braces even in a literal path, so neither reaches the
+        linter as the file it names.
+        """
         try:
             name.encode("utf-8")
         except UnicodeEncodeError:
-            return False
-        return True
+            return "its name is not valid UTF-8"
+        if _BRACE_LIST.search(name):
+            return "the linter expands a comma inside braces into other names"
+        return ""
 
     def _listed(self) -> list[str]:
         """Return the Markdown paths in git's index.
