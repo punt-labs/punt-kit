@@ -189,6 +189,17 @@ class PortsFromSlots:
 
     __slots__ = ()
 
+    def adapters_ready(self) -> None:
+        """Return only when the entry point named both release adapters.
+
+        Registration only: builds no reader and opens no document.
+
+        Raises:
+            ValueError: An entry point named no metadata reader or JSON format.
+        """
+        metadata_reader.ready()
+        json_format.ready()
+
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
         """Return the named reader's metadata for ``info``, with this object as ops.
 

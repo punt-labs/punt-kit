@@ -91,14 +91,25 @@ class JsonSlot:
         """Read and write JSON with ``json_format`` from now on."""
         self._format = json_format
 
-    def format(self) -> JsonFormat:
-        """Return the named format.
+    def ready(self) -> None:
+        """Return only when an entry point has named a format.
+
+        Registration only: no file is opened and no format is called.
 
         Raises:
             ValueError: No entry point has named one.
         """
         if self._format is None:
             raise ValueError("no JSON format: call json_format.use")
+
+    def format(self) -> JsonFormat:
+        """Return the named format.
+
+        Raises:
+            ValueError: No entry point has named one.
+        """
+        self.ready()
+        assert self._format is not None
         return self._format
 
 

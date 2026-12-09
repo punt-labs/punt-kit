@@ -344,6 +344,9 @@ class FaultInjectingOps:
         # every other invocation of the same binary.
         return any(_matches_argv_prefix(cmd, prefix) for prefix in self._passthrough)
 
+    def adapters_ready(self) -> None:
+        return None
+
     def project(self, info: ProjectInfo) -> ReleaseProject:
         return ReleaseProject(info, ops=self)
 

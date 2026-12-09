@@ -213,12 +213,11 @@ class Phase1Preflight:
 
         ``punt release run`` names them. A Python caller of ``run_release``
         calls ``metadata_reader.use(ReleaseProject)`` and
-        ``json_format.use(JsonFile)`` first. Building one of each through the
-        port has no side effect and raises while a slot is empty.
+        ``json_format.use(JsonFile)`` first. The readiness check only reads
+        the registrations; it builds nothing and opens no file.
         """
         try:
-            self._ops.project(self._info)
-            self._ops.json(self._info.root / "pyproject.toml")
+            self._ops.adapters_ready()
         except ValueError as exc:
             self._ops.fail(f"{exc} before run_release; punt release run does both")
 

@@ -10,10 +10,10 @@ import pytest
 from punt_kit import release
 from punt_kit.detected_project import ProjectInfo
 from punt_kit.phases.shared.errors import ReleaseError
-from punt_kit.phases.shared.json_document import JsonSlot, JsonText
+from punt_kit.phases.shared.json_document import JsonSlot, JsonText, json_format
 from punt_kit.phases.shared.ops import ReleaseOps
 from punt_kit.phases.shared.project_info import ReleaseProject
-from punt_kit.phases.shared.release_metadata import ReaderSlot
+from punt_kit.phases.shared.release_metadata import ReaderSlot, metadata_reader
 
 
 def test_release_ops_adapter_satisfies_protocol() -> None:
@@ -129,6 +129,45 @@ def test_json_slot_without_format_raises() -> None:
     """A release that never named a JSON format fails loudly, not silently."""
     with pytest.raises(ValueError, match="json_format.use"):
         JsonSlot().format()
+
+
+def test_adapters_ready_does_not_open_or_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The readiness check reads registrations only; no reader is built, no file opened."""
+    calls: list[str] = []
+
+    def reader(info: ProjectInfo, *, ops: ReleaseOps) -> ReleaseProject:
+        calls.append("reader")
+        return ReleaseProject(info, ops=ops)
+
+    class _Format:
+        def __call__(self, path: Path) -> object:
+            calls.append("format")
+            raise AssertionError("readiness must not open a document")
+
+        def parse_text(self, raw: JsonText) -> dict[str, object]:
+            calls.append("parse")
+            return {}
+
+    monkeypatch.setattr(release_metadata_slot(), "_reader", reader)
+    monkeypatch.setattr(json_format_slot(), "_format", _Format())
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    ops.adapters_ready()
+
+    assert calls == []
+
+
+def test_adapters_ready_names_the_missing_adapter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing registration is reported with the call that fixes it."""
+    monkeypatch.setattr(metadata_reader, "_reader", None)
+    ops = release._ops  # pyright: ignore[reportPrivateUsage]
+
+    with pytest.raises(ValueError, match="metadata_reader.use"):
+        ops.adapters_ready()
 
 
 def test_release_ops_json_opens_through_the_slot(tmp_path: Path) -> None:

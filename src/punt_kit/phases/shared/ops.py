@@ -48,6 +48,16 @@ class ReleaseOps(Protocol):
         """
         ...
 
+    def adapters_ready(self) -> None:
+        """Return only when the entry point named the metadata reader and JSON format.
+
+        Registration only: builds no reader and opens no document.
+
+        Raises:
+            ValueError: The entry point named no metadata reader or JSON format.
+        """
+        ...
+
     def project(self, info: ProjectInfo) -> ReleaseMetadata:
         """Return the release metadata reader for the project ``info`` describes.
 
