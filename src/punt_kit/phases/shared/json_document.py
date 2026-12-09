@@ -108,8 +108,8 @@ class JsonSlot:
         Raises:
             ValueError: No entry point has named one.
         """
-        self.ready()
-        assert self._format is not None
+        if self._format is None:
+            raise ValueError("no JSON format: call json_format.use")
         return self._format
 
 

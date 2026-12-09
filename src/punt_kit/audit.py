@@ -527,15 +527,13 @@ def _find_package_dir(info: ProjectInfo) -> Path | None:
 
 def _get_project_name(info: ProjectInfo) -> str:
     """Extract human-readable project name from metadata."""
-    if info.pyproject is not None:
-        project_raw = info.pyproject.get("project")
-        if isinstance(project_raw, dict):
-            project = cast("dict[str, object]", project_raw)
-            name = project.get("name")
-            if isinstance(name, str):
-                return name
-
-    return info.root.name
+    project = (info.pyproject or {}).get("project")
+    name = (
+        cast("dict[str, object]", project).get("name")
+        if isinstance(project, dict)
+        else None
+    )
+    return name if isinstance(name, str) else info.root.name
 
 
 def _relpath(path: Path, root: Path) -> str:

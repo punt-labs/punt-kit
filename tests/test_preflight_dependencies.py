@@ -201,3 +201,31 @@ def test_a_release_without_named_adapters_stops_before_any_phase(
     commands.assert_not_called()
     for phase in phases:
         phase.assert_not_called()
+
+
+def test_the_adapter_check_builds_and_opens_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preflight asks whether the slots are filled; it never calls an adapter."""
+    called: list[str] = []
+
+    def reader(info: ProjectInfo, *, ops: object) -> object:
+        called.append(f"reader {info.root}")
+        raise AssertionError("the adapter check built a metadata reader")
+
+    class Format:
+        def __call__(self, path: Path) -> object:
+            called.append(f"open {path}")
+            raise AssertionError("the adapter check opened a document")
+
+        def parse_text(self, raw: object) -> dict[str, object]:
+            called.append("parse")
+            raise AssertionError("the adapter check parsed text")
+
+    monkeypatch.setattr(metadata_reader, "_reader", reader)
+    monkeypatch.setattr(json_format, "_format", Format())
+    info = ProjectInfo(root=tmp_path, language="python", pyproject={"project": {}})
+
+    Phase1Preflight(info, dry_run=True, ops=release._ops).check_dependencies()  # pyright: ignore[reportPrivateUsage]
+
+    assert called == []

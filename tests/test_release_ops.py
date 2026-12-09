@@ -134,7 +134,7 @@ def test_json_slot_without_format_raises() -> None:
 def test_adapters_ready_does_not_open_or_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The readiness check reads registrations only; no reader is built, no file opened."""
+    """The readiness check reads registrations only; it builds and opens nothing."""
     calls: list[str] = []
 
     def reader(info: ProjectInfo, *, ops: ReleaseOps) -> ReleaseProject:
@@ -150,8 +150,8 @@ def test_adapters_ready_does_not_open_or_build(
             calls.append("parse")
             return {}
 
-    monkeypatch.setattr(release_metadata_slot(), "_reader", reader)
-    monkeypatch.setattr(json_format_slot(), "_format", _Format())
+    monkeypatch.setattr(metadata_reader, "_reader", reader)
+    monkeypatch.setattr(json_format, "_format", _Format())
     ops = release._ops  # pyright: ignore[reportPrivateUsage]
 
     ops.adapters_ready()
