@@ -88,6 +88,14 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- punt-kit's own plugin is back in its development state on main (PL-2006).
+  The v0.20.0 release swapped it to the production name `punt` and dropped
+  the `-dev` commands, and its post-release step never ran, so a
+  `claude --plugin-dir plugin` session saw `punt:*` commands that clash with
+  the marketplace install. `plugin.json` names `punt-dev` again, and the
+  `audit`, `auto`, `init`, `issue-review`, `pii` and `reconcile` commands
+  have their `-dev` variants, carrying the changes their production commands
+  gained since. A test keeps main in this state.
 - `punt release run` no longer fails a pull request whose required check
   only starts after other jobs finish (PL-1910). It used to give a required
   check 5 minutes from the start of the wait to appear, so a repo that
