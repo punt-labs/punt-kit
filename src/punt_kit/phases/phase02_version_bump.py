@@ -16,7 +16,7 @@ from punt_kit.phases.shared.module_version import (
     ModuleVersion,
     UnpinnableVersionError,
 )
-from punt_kit.phases.shared.project_info import ReleaseProject
+from punt_kit.phases.shared.release_metadata import PinTarget
 from punt_kit.phases.shared.release_versions import ReleaseVersions
 from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.phases.shared.timeouts import UV
@@ -111,7 +111,7 @@ class Phase2VersionBump:
         _console.print(f"\n[bold]Phase 2: Version bump → {version}[/bold]")
 
         root = info.root
-        project = ReleaseProject(info, ops=ops)
+        project = ops.project(info)
         versions = ReleaseVersions(version, dry_run=dry_run, ops=ops, file=TextFile)
         workspace = self._prepare_branch()
 
@@ -149,7 +149,9 @@ class Phase2VersionBump:
                 version, datetime.date.today().isoformat(), dry_run=dry_run
             )
 
-        template_pins = project.rewrite_template_pins(version, dry_run=dry_run)
+        template_pins = project.rewrite_template_pins(
+            PinTarget(version, dry_run=dry_run)
+        )
 
         if dry_run:
             ops.dry("uv lock (refresh lock file)")

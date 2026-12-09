@@ -9,7 +9,6 @@ from punt_kit.phases.shared.errors import RemoteLookupError
 from punt_kit.phases.shared.git import GitWorkspace
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
 from punt_kit.phases.shared.pin_currency import PinCurrency
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.phases.shared.timeouts import GIT_HOOK
 
@@ -112,7 +111,7 @@ class ReadmeShaPin:
         if isinstance(recognizer, PinResult):
             return recognizer
         # A read-only git query, so a dry run can tell a no-op from a rewrite.
-        short_sha = ReleaseProject(self._info, ops=self._ops).install_sh_sha()
+        short_sha = self._ops.project(self._info).install_sh_sha()
 
         currency = PinCurrency(short_sha, cwd=root, ops=self._ops)
         content = TextFile(readme_path).read()

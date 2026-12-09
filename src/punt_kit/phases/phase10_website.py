@@ -8,7 +8,6 @@ from punt_kit.phases.shared.entry_matcher import EntryMatcher
 from punt_kit.phases.shared.install_urls import InstallUrlRecognizer
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.pin_currency import PinCurrency
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.project_remote import ProjectRemote
 from punt_kit.phases.shared.siblings import SiblingRepo
 
@@ -105,7 +104,7 @@ class WebsitePropagator:
                 # install.sh to pin; its version still goes out (the website
                 # verifier skips the pin on the same condition).
                 if install_cmd and (info.root / "install.sh").exists():
-                    install_sha = ReleaseProject(info, ops=ops).install_sh_sha()
+                    install_sha = ops.project(info).install_sh_sha()
                     currency = PinCurrency(install_sha, cwd=info.root, ops=ops)
                     project["installCommand"] = InstallUrlRecognizer(
                         slug.owner, project_name

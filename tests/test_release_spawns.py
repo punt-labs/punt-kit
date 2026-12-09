@@ -271,6 +271,6 @@ def test_a_thread_pool_is_not_a_process() -> None:
 
 def test_every_phase_module_is_reached_so_none_goes_unscanned() -> None:
     """A phase loaded dynamically would not be followed by imports, so pin them."""
-    reached = set(SpawnScan.reachable_from(_PACKAGE / "release.py"))
+    reached = set(_release_modules())
     phases = set((_PACKAGE / "phases").rglob("*.py"))
     assert phases - reached == set()

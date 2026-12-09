@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
     from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
-    from punt_kit.phases.shared.project_info import ReleaseProject
+    from punt_kit.phases.shared.release_metadata import ReleaseMetadata
     from punt_kit.phases.shared.skips import SkipRecorder
 
 # Separate from release.py's own `console` and Reporter's singleton — this
@@ -269,7 +269,7 @@ class ReleasePipeline:
         version: str,
         *,
         dry_run: bool,
-        project: ReleaseProject,
+        project: ReleaseMetadata,
         skips: SkipRecorder,
     ) -> None:
         """Print the end-of-run summary and recap any recorded skips.

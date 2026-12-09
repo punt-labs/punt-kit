@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Self, final
 
 from rich.console import Console
 
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.release_tag_file import (
     CONSTRAINTS_FILENAME,
     OVERRIDES_FILENAME,
@@ -85,7 +84,7 @@ class Phase8VerifyPypi:
 
         _console.print("\n[bold]Phase 8: Verify PyPI install[/bold]")
 
-        package_name = ReleaseProject(info, ops=ops).package_name()
+        package_name = ops.project(info).package_name()
 
         if self._dry_run:
             self._dry_run_plan(package_name)

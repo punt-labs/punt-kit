@@ -20,12 +20,15 @@ from dataclasses import InitVar, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, TypedDict, cast, final
 
+from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.reporter import reporter
 from punt_kit.phases.shared.timeouts import DEFAULT_RUN
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Final, NoReturn, Self
+
+    from punt_kit.detected_project import ProjectInfo
 
 _DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "gh"
 
@@ -338,6 +341,9 @@ class FaultInjectingOps:
         # binary name, so sanctioning one invocation shape can't sanction
         # every other invocation of the same binary.
         return any(_matches_argv_prefix(cmd, prefix) for prefix in self._passthrough)
+
+    def project(self, info: ProjectInfo) -> ReleaseProject:
+        return ReleaseProject(info, ops=self)
 
     def ok(self, msg: str) -> None:
         reporter.ok(msg)

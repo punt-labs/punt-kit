@@ -41,8 +41,8 @@ from punt_kit.phases.shared.phase_order import PhaseOrder
 from punt_kit.phases.shared.pipeline import PhaseStep, ReleasePipeline, ThreadedStep
 from punt_kit.phases.shared.pr_merge import PrMerger
 from punt_kit.phases.shared.pr_threads import PrThreadResolver
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.readme_sha import ReadmeShaPin
+from punt_kit.phases.shared.release_metadata import ReaderProjects
 from punt_kit.phases.shared.reporter import reporter
 from punt_kit.phases.shared.siblings import SiblingRegistry, SiblingRepo
 from punt_kit.phases.shared.skips import RESUMED_PAST_BUILD_SKIP, SkipRecorder
@@ -90,7 +90,7 @@ _warn = reporter.warn
 
 
 @final
-class _ReleaseOpsAdapter:
+class _ReleaseOpsAdapter(ReaderProjects):
     """Implements ``ReleaseOps`` by forwarding into this module's own globals.
 
     Every ``phases/*`` class receives this adapter at construction and calls
@@ -164,8 +164,7 @@ def skip_recorder() -> SkipRecorder:
 
 def _get_project_version(info: ProjectInfo) -> str:
     """Extract current version from pyproject.toml, plugin.json, or git tags (Go)."""
-    project = ReleaseProject(info, ops=_ops)
-    return project.latest_tag_version() if info.language == "go" else project.version()
+    return _ops.project(info).version()
 
 
 def _get_github_repo(root: Path) -> str | None:
@@ -714,7 +713,7 @@ def run_release(
                 info,
                 version,
                 dry_run=dry_run,
-                project=ReleaseProject(info, ops=_ops),
+                project=_ops.project(info),
                 skips=_skips,
             )
             return version

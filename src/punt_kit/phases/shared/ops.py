@@ -9,6 +9,9 @@ from punt_kit.phases.shared.timeouts import DEFAULT_RUN
 if TYPE_CHECKING:
     import subprocess
 
+    from punt_kit.detected_project import ProjectInfo
+    from punt_kit.phases.shared.release_metadata import ReleaseMetadata
+
 
 @runtime_checkable
 class ReleaseOps(Protocol):
@@ -41,6 +44,10 @@ class ReleaseOps(Protocol):
             OSError: The command cannot start.
             UnicodeDecodeError: Captured output cannot be decoded with ``errors``.
         """
+        ...
+
+    def project(self, info: ProjectInfo) -> ReleaseMetadata:
+        """Return the release metadata reader for the project info describes."""
         ...
 
     def ok(self, msg: str) -> None:

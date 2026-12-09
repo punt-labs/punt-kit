@@ -12,7 +12,6 @@ from punt_kit.phases.shared.module_version import (
     ModuleVersion,
     UnpinnableVersionError,
 )
-from punt_kit.phases.shared.project_info import ReleaseProject
 from punt_kit.phases.shared.text_file import TextFile
 from punt_kit.phases.shared.version_assignment import VersionAssignment
 
@@ -66,7 +65,7 @@ class VersionPinChecks:
         passing unnoticed until the next release cuts. A project whose deployed
         workflows carry no own-package pin yields no check.
         """
-        project = ReleaseProject(self._info, ops=self._ops)
+        project = self._ops.project(self._info)
         own_pkg = project.self_package_name()
         if own_pkg is None:
             return []
@@ -98,7 +97,7 @@ class VersionPinChecks:
         ]
 
     def _init_py(self) -> list[VerificationCheck]:
-        pkg_dir = ReleaseProject(self._info, ops=self._ops).package_dir()
+        pkg_dir = self._ops.project(self._info).package_dir()
         if pkg_dir is None or not (pkg_dir / "__init__.py").exists():
             return []
         content = TextFile(pkg_dir / "__init__.py").read()
