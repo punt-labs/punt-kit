@@ -67,18 +67,46 @@ class PluginSwap:
         )
 
     def main_state(self) -> MainManifest:
-        """Read plugin.json as ``origin/main`` holds it.
+        """Fetch main, then read its plugin.json and commands from that commit.
+
+        A resumed release may run without a prior refresh, so the local
+        ``origin/main`` ref can be stale. Read the commit this fetch returned.
 
         Raises:
-            ReleaseError: The manifest on main is not a JSON object.
+            ReleaseError: The fetch fails, or the manifest on main is not a
+                JSON object.
             subprocess.CalledProcessError: Git could not read the manifest.
             subprocess.TimeoutExpired: Git exceeded its timeout.
             OSError: Git could not start.
         """
-        source = f"origin/main:{self.manifest_path_rel()}"
-        result = self._ops.run(["git", "show", source], cwd=str(self._info.root))
+        root = str(self._info.root)
+        fetched = self._ops.run(
+            ["git", "fetch", "origin", "main"],
+            cwd=root,
+            check=False,
+            timeout=GIT_HOOK,
+        )
+        if fetched.returncode != 0:
+            self._ops.fail(f"git fetch origin main failed:\n{fetched.stderr.strip()}")
+        manifest_rel = self.manifest_path_rel()
+        source = f"origin/main:{manifest_rel}"
+        result = self._ops.run(
+            ["git", "show", f"FETCH_HEAD:{manifest_rel}"], cwd=root
+        )
+        commands_dir = self.swap_paths()[1]
+        listing = self._ops.run(
+            ["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", commands_dir],
+            cwd=root,
+        )
+        commands = [
+            line.removeprefix(commands_dir)
+            for line in listing.stdout.splitlines()
+            if line.startswith(commands_dir)
+        ]
         return MainManifest(
-            JsonFile.parse_object(result.stdout, source=source), source=source
+            JsonFile.parse_object(result.stdout, source=source),
+            source=source,
+            commands=commands,
         )
 
     def reset_to_head(self) -> None:

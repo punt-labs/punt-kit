@@ -12,6 +12,7 @@ from punt_kit.phases.phase10_homebrew import has_brew_formula_target
 from punt_kit.phases.shared.changelog import Changelog
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.phases.shared.json_document import JsonText
+from punt_kit.phases.shared.released_main import missing_dev_twins
 from punt_kit.phases.shared.siblings import (
     PROPAGATION_SIBLINGS,
     TAP_SIBLING,
@@ -324,9 +325,10 @@ class Phase1Preflight:
     def _require_dev_manifest(self, info: ProjectInfo) -> None:
         """Refuse a plugin that main does not hold in its dev state.
 
-        Phase 4 swaps a ``<name>-dev`` manifest with ``-dev`` commands to the
-        production state. One manifest, a dev name and a ``-dev`` twin for
-        every command are what that swap needs; anything else is either a
+        Phase 4 swaps a ``<name>-dev`` manifest to the production state, and
+        drops the ``-dev`` commands where the plugin has them. One manifest,
+        a dev name, and a ``-dev`` twin for every command in a paired layout
+        are what that swap needs; anything else is either a
         half-finished layout move or the last release's state, left because
         its post-release restore never landed.
 
