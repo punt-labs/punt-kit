@@ -10,9 +10,9 @@ from rich.console import Console
 
 from punt_kit.phases.phase10_homebrew import has_brew_formula_target
 from punt_kit.phases.shared.changelog import Changelog
+from punt_kit.phases.shared.command_pairs import CommandPairs
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.phases.shared.json_document import JsonText
-from punt_kit.phases.shared.released_main import missing_dev_twins
 from punt_kit.phases.shared.siblings import (
     PROPAGATION_SIBLINGS,
     TAP_SIBLING,
@@ -325,12 +325,11 @@ class Phase1Preflight:
     def _require_dev_manifest(self, info: ProjectInfo) -> None:
         """Refuse a plugin that main does not hold in its dev state.
 
-        Phase 4 swaps a ``<name>-dev`` manifest to the production state, and
-        drops the ``-dev`` commands where the plugin has them. One manifest,
-        a dev name, and a ``-dev`` twin for every command in a paired layout
-        are what that swap needs; anything else is either a
-        half-finished layout move or the last release's state, left because
-        its post-release restore never landed.
+        Phase 4 swaps a ``<name>-dev`` manifest, and any ``-dev`` commands, to
+        the production state. One manifest, a dev name and, in a plugin with
+        ``-dev`` commands, a twin for every command are what that swap needs;
+        anything else is either a half-finished layout move or the last
+        release's state, left because its post-release restore never landed.
 
         Raises:
             ReleaseError: The plugin is not in its dev state on main.
@@ -366,14 +365,11 @@ class Phase1Preflight:
 
     @staticmethod
     def _missing_dev_commands(info: ProjectInfo) -> list[str]:
-        """Name each ``-dev`` command a production command lacks."""
-        commands = sorted((info.plugin_root / "commands").glob("*.md"))
-        stems = {c.stem for c in commands}
-        return [
-            f"{c.stem}-dev.md"
-            for c in commands
-            if not c.stem.endswith("-dev") and f"{c.stem}-dev" not in stems
-        ]
+        """Name each ``-dev`` twin a paired command layout lacks."""
+        commands = info.plugin_root / "commands"
+        return CommandPairs(
+            p.relative_to(commands).as_posix() for p in commands.rglob("*.md")
+        ).missing()
 
     def _warn_stale_prior_tag(self, info: ProjectInfo) -> None:
         """Warn when the highest existing tag's plugin manifest is stale.

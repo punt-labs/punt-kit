@@ -203,6 +203,7 @@ domain = [
     "punt_kit.phases.shared.changelog_sections",
     "punt_kit.phases.shared.check_node",
     "punt_kit.phases.shared.check_window",
+    "punt_kit.phases.shared.command_pairs",
     "punt_kit.phases.shared.entry_matcher",
     "punt_kit.phases.shared.formula_version",
     "punt_kit.phases.shared.git_listing",

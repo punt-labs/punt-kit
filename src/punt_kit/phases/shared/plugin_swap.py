@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_kit.phases.shared.command_pairs import CommandPairs
 from punt_kit.phases.shared.json_file import JsonFile
 from punt_kit.phases.shared.released_main import MainManifest
 from punt_kit.phases.shared.timeouts import GIT_HOOK
@@ -67,46 +68,30 @@ class PluginSwap:
         )
 
     def main_state(self) -> MainManifest:
-        """Fetch main, then read its plugin.json and commands from that commit.
+        """Fetch ``origin/main`` and read its manifest and command files.
 
-        A resumed release may run without a prior refresh, so the local
-        ``origin/main`` ref can be stale. Read the commit this fetch returned.
+        The fetch matters on a resumed run, whose local ``origin/main`` may
+        predate a restore or another release.
 
         Raises:
-            ReleaseError: The fetch fails, or the manifest on main is not a
-                JSON object.
-            subprocess.CalledProcessError: Git could not read the manifest.
+            ReleaseError: The manifest on main is not a JSON object.
+            subprocess.CalledProcessError: Git could not fetch or read main.
             subprocess.TimeoutExpired: Git exceeded its timeout.
             OSError: Git could not start.
         """
         root = str(self._info.root)
-        fetched = self._ops.run(
-            ["git", "fetch", "origin", "main"],
-            cwd=root,
-            check=False,
-            timeout=GIT_HOOK,
-        )
-        if fetched.returncode != 0:
-            self._ops.fail(f"git fetch origin main failed:\n{fetched.stderr.strip()}")
-        manifest_rel = self.manifest_path_rel()
-        source = f"origin/main:{manifest_rel}"
-        result = self._ops.run(
-            ["git", "show", f"FETCH_HEAD:{manifest_rel}"], cwd=root
-        )
-        commands_dir = self.swap_paths()[1]
-        listing = self._ops.run(
-            ["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", commands_dir],
+        self._ops.run(["git", "fetch", "origin", "main"], cwd=root, timeout=GIT_HOOK)
+        source = f"origin/main:{self.manifest_path_rel()}"
+        manifest = self._ops.run(["git", "show", source], cwd=root)
+        commands = self.swap_paths()[1]
+        listed = self._ops.run(
+            ["git", "ls-tree", "-r", "--name-only", "origin/main", "--", commands],
             cwd=root,
         )
-        commands = [
-            line.removeprefix(commands_dir)
-            for line in listing.stdout.splitlines()
-            if line.startswith(commands_dir)
-        ]
         return MainManifest(
-            JsonFile.parse_object(result.stdout, source=source),
+            JsonFile.parse_object(manifest.stdout, source=source),
+            CommandPairs(listed.stdout.splitlines()),
             source=source,
-            commands=commands,
         )
 
     def reset_to_head(self) -> None:

@@ -46,30 +46,28 @@ def test_the_checked_in_plugin_is_in_one_whole_state() -> None:
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_the_release_swap_leaves_the_plugin_in_one_whole_state(tmp_path: Path) -> None:
-    """Swap a seeded dev fixture, so the test passes on a release branch too.
+    """The real swap turns a whole dev plugin into a whole production one.
 
-    The checked-in plugin is already prod on a release PR, and the script
-    refuses to swap prod again, so the input is a fixed dev fixture instead.
+    The fixture is a dev plugin of its own, so this passes on a release
+    branch too, where the checked-in plugin is already production.
     """
     repo = tmp_path / "repo"
     plugin = repo / "plugin"
     (plugin / ".claude-plugin").mkdir(parents=True)
     (plugin / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps({"name": "demo-dev", "version": "1.0.0"}) + "\n", encoding="utf-8"
+        json.dumps({"name": "fixture-dev", "version": "1.0.0"}) + "\n"
     )
     (plugin / "commands").mkdir()
-    (plugin / "commands" / "demo.md").write_text(
-        '---\ndescription: "Demo"\n---\n', encoding="utf-8"
-    )
-    (plugin / "commands" / "demo-dev.md").write_text(
-        '---\ndescription: "[DEV] Demo"\n---\n', encoding="utf-8"
+    (plugin / "commands" / "audit.md").write_text("---\ndescription: Audit\n---\n")
+    (plugin / "commands" / "audit-dev.md").write_text(
+        '---\ndescription: "[DEV] Audit"\n---\n'
     )
     (repo / "scripts").mkdir()
     shutil.copy2(_ROOT / "scripts" / "release-plugin.sh", repo / "scripts")
-    env_args = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    for argv in (["init", "-q"], ["add", "."], [*env_args, "commit", "-qm", "s"]):
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for argv in (["init", "-q"], ["add", "."], [*identity, "commit", "-qm", "s"]):
         subprocess.run(["git", *argv], cwd=repo, check=True)
-    before = _state(plugin)
+    assert _state(plugin) == "dev"
 
     subprocess.run(
         ["bash", "scripts/release-plugin.sh"],
@@ -85,5 +83,4 @@ def test_the_release_swap_leaves_the_plugin_in_one_whole_state(tmp_path: Path) -
         },
     )
 
-    assert before == "dev"
-    assert _state(repo / "plugin") == "prod"
+    assert _state(plugin) == "prod"

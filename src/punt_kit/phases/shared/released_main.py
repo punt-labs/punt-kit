@@ -1,32 +1,12 @@
-"""The plugin manifest main holds while a release is under way."""
+"""The plugin state main must hold for a release to start or resume."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
+    from punt_kit.phases.shared.command_pairs import CommandPairs
     from punt_kit.phases.shared.ops import ReleaseOps
-
-
-def missing_dev_twins(command_paths: Iterable[str]) -> list[str]:
-    """Name each ``-dev`` twin a production command lacks, in a paired layout.
-
-    ``command_paths`` are POSIX paths relative to the commands directory, at
-    any depth. A layout is paired only when it has at least one ``-dev.md``
-    command; a name-only layout (shared commands, no twins) needs no twins.
-    """
-    paths = set(command_paths)
-    if not any(p.endswith("-dev.md") for p in paths):
-        return []
-    return sorted(
-        f"{p.removesuffix('.md')}-dev.md"
-        for p in paths
-        if p.endswith(".md")
-        and not p.removesuffix(".md").endswith("-dev")
-        and f"{p.removesuffix('.md')}-dev.md" not in paths
-    )
 
 
 @final
@@ -34,34 +14,26 @@ class MainManifest:
     """Judge whether an already-swapped release branch came from this release.
 
     A resumed phase 4 finds HEAD already carrying the production name. That
-    is this release's swap only while main still carries the dev name, or
-    once main is this release (its PR merged). A production-named main at
-    another version is the last release's state, left because its
-    post-release restore never landed.
+    is this release's swap only while main holds the whole dev state (the
+    dev name and every ``-dev`` command), or once main is this release (its
+    PR merged). Anything else is the last release's state, or part of it,
+    left because its post-release restore never landed.
     """
 
     __slots__ = ("_commands", "_data", "_source")
 
     # Wire boundary: the parsed manifest object, narrowed field by field below.
     _data: dict[str, object]
-    _commands: tuple[str, ...]
+    _commands: CommandPairs
     _source: str
 
     def __new__(
-        cls,
-        data: dict[str, object],
-        *,
-        source: str,
-        commands: Iterable[str] = (),
+        cls, data: dict[str, object], commands: CommandPairs, *, source: str
     ) -> Self:
-        """Hold the manifest ``data`` read from ``source`` (a git revision path).
-
-        ``commands`` are the command paths on the same main commit, relative to
-        the commands directory, so the dev-state check judges one snapshot.
-        """
+        """Hold the manifest and command files read from ``source``."""
         self = super().__new__(cls)
         self._data = data
-        self._commands = tuple(commands)
+        self._commands = commands
         self._source = source
         return self
 
@@ -69,19 +41,26 @@ class MainManifest:
         """Fail unless main allows HEAD's production name for ``version``.
 
         Raises:
-            ReleaseError: Main is in the last release's state.
+            ReleaseError: Main is not in the dev state and is not this release.
         """
-        name, main_version = self._data.get("name"), self._data.get("version")
-        if (
+        if self._data.get("version") == version or self._is_dev_state():
+            return
+        ops.fail(self._refusal())
+
+    def _is_dev_state(self) -> bool:
+        name = self._data.get("name")
+        return (
             isinstance(name, str)
             and name.endswith("-dev")
-            and not missing_dev_twins(self._commands)
-        ):
-            return
-        if main_version == version:
-            return
-        ops.fail(
-            f"{self._source} is named {name!r} at {main_version!r}: the last "
-            "release's post-release restore never landed. Restore the dev plugin "
-            "on main by PR, then run the release again"
+            and not self._commands.missing()
+        )
+
+    def _refusal(self) -> str:
+        missing = self._commands.missing()
+        lacking = f", lacking {', '.join(missing)}" if missing else ""
+        return (
+            f"{self._source} is named {self._data.get('name')!r} at "
+            f"{self._data.get('version')!r}{lacking}: the last release's "
+            "post-release restore never landed. Restore the dev plugin on main "
+            "by PR, then run the release again"
         )
