@@ -124,6 +124,7 @@ class Phase1Preflight:
             if not release_script.exists() or not restore_script.exists():
                 ops.fail("Missing release-plugin.sh or restore-dev-plugin.sh")
             ops.ok("Release/restore scripts present")
+            self._require_dev_manifest(info)
 
             # Warn rather than block: this release can correct a stale tagged manifest.
             self._warn_stale_prior_tag(info)
@@ -319,6 +320,22 @@ class Phase1Preflight:
                 f"or remove them before releasing:\n{untracked}"
             )
         return message
+
+    def _require_dev_manifest(self, info: ProjectInfo) -> None:
+        """Refuse a plugin whose manifest still carries the last release's name.
+
+        Phase 4 swaps ``<name>-dev`` to ``<name>``; a manifest already without
+        ``-dev`` means the previous release's post-release restore never
+        landed, and the swap would refuse only after the quality gates.
+        """
+        name = str(self._ops.json(info.plugin_manifest).load_object().get("name", ""))
+        if not name.endswith("-dev"):
+            self._ops.fail(
+                f"{info.plugin_manifest.name} is named '{name}', not '{name}-dev': "
+                "main is still in the last release's state. Restore the dev plugin "
+                "name and -dev commands by PR before releasing"
+            )
+        self._ops.ok(f"Plugin manifest carries its dev name ({name})")
 
     def _warn_stale_prior_tag(self, info: ProjectInfo) -> None:
         """Warn when the highest existing tag's plugin manifest is stale.

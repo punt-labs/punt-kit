@@ -95,7 +95,9 @@ All notable changes to this project will be documented in this file.
   the marketplace install. `plugin.json` names `punt-dev` again, and the
   `audit`, `auto`, `init`, `issue-review`, `pii` and `reconcile` commands
   have their `-dev` variants, carrying the changes their production commands
-  gained since. A test keeps main in this state.
+  gained since. A test keeps main in this state, and `punt release run`
+  preflight now refuses a plugin whose manifest lacks the `-dev` name, so a
+  missed restore stops the next release before its quality gates run.
 - `punt release run` no longer fails a pull request whose required check
   only starts after other jobs finish (PL-1910). It used to give a required
   check 5 minutes from the start of the wait to appear, so a repo that

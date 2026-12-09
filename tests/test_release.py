@@ -3961,6 +3961,38 @@ def test_preflight_fails_missing_scripts_for_pure_plugin(tmp_path: Path) -> None
         _phase1_preflight(info, dry_run=False)
 
 
+def _restore_dev_name(root: Path) -> None:
+    """Commit the post-release restore a release makes after its tag."""
+    plugin_json = root / ".claude-plugin" / "plugin.json"
+    data = json.loads(plugin_json.read_text())
+    data["name"] = "test-dev"
+    plugin_json.write_text(json.dumps(data, indent=2) + "\n")
+    _git(["add", "."], cwd=str(root))
+    _git(["commit", "-m", "restore dev plugin state"], cwd=str(root))
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_preflight_fails_when_main_still_has_the_prod_plugin_name(
+    tmp_path: Path, *, dry_run: bool
+) -> None:
+    """A manifest without -dev means the last release never restored main."""
+    root = _make_pure_plugin_project(tmp_path)
+    d = str(root)
+    plugin_json = root / ".claude-plugin" / "plugin.json"
+    plugin_json.write_text(
+        json.dumps({"name": "test", "version": "0.1.0"}, indent=2) + "\n"
+    )
+    _git(["add", "."], cwd=d)
+    _git(["commit", "-m", "released state left on main"], cwd=d)
+    _git(["push", "origin", "HEAD"], cwd=d)
+    _git(["fetch", "origin"], cwd=d)
+
+    info = detect(root)
+
+    with pytest.raises(ReleaseError, match=r"named 'test', not 'test-dev'"):
+        _phase1_preflight(info, dry_run=dry_run)
+
+
 # --- preflight out-of-band tag detection ---
 
 
@@ -3989,6 +4021,7 @@ def test_preflight_silent_when_prior_tag_is_clean(
     _git(["add", "."], cwd=d)
     _git(["commit", "-m", "swap to prod"], cwd=d)
     _git(["tag", "v0.1.0"], cwd=d)
+    _restore_dev_name(root)
     _git(["fetch", "origin"], cwd=d)
 
     info = detect(root)
@@ -4033,6 +4066,7 @@ def test_preflight_warns_when_prior_tag_version_mismatches(
     _git(["add", "."], cwd=d)
     _git(["commit", "-m", "swap to prod at wrong version"], cwd=d)
     _git(["tag", "v0.1.0"], cwd=d)
+    _restore_dev_name(root)
     _git(["fetch", "origin"], cwd=d)
 
     info = detect(root)
