@@ -20,14 +20,26 @@ tests.
 
 Read and write host files as bytes (or with `newline=""`) so no line ending
 is translated. Hold `fcntl.flock(fd, LOCK_EX)` on the sibling
-`.<host>.punt-import.lock` for the whole read-modify-write. Resolve the
-target with `os.path.realpath`, write a
+`.<host>.punt-import.lock` for the whole read-modify-write, named from the
+host path as written. Resolve the target with `os.path.realpath`. A resolved
+path that is still a link (`os.path.islink`) is a loop, because `realpath`
+stops on one instead of raising: refuse it. Unless
+`Path(target).is_relative_to(Path(host).parent.resolve())`, refuse before any
+file changes with an error naming `repr(target)`, so control characters are
+escaped. Then write a
 `tempfile.NamedTemporaryFile(dir=<resolved target's dir>, delete=False)`, and
 `os.replace` it over the resolved target with the original mode from
 `os.stat` (`0o644` for a new file). Port fence classification from
 `ClaudeMdImport` in `punt-labs/biff`; its `register()` appends, so implement
 TED-13's sorted insertion rather than copying that method. Test LF, CRLF and lone-CR hosts, a
-dangling fence, a symlinked host and two parallel writers.
+dangling fence, a host linked into its own directory (written through, link
+kept), a host linked outside it (refused, target unchanged), a dangling link
+outside it (refused, no file created), an inside link to a dangling link
+outside (refused, no file created), a dangling link whose chain has a `..`
+component (refused: past a missing directory `realpath` collapses `..`
+lexically), a dangling link whose `realpath` result exists, as through a
+linked directory that climbs (refused, file unchanged), a link loop (refused), the lock's name for a linked host, and two parallel
+writers.
 
 ## PY-TED-2: Implement scoped enable and disable
 

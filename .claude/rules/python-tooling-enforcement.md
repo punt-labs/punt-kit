@@ -5,7 +5,7 @@ paths:
 
 # Tooling Enforcement Matrix
 
-**Updated:** 2026-11-19
+**Updated:** 2026-12-08
 
 Every standard must be checkable. This file maps each rule to the tool(s) that
 can deterministically judge compliance. Rules without deterministic tooling are
@@ -71,9 +71,9 @@ committed baseline's must-improve contract on touched files.
 **Usage**:
 
 ```bash
-uv run oo-ratchet oo path/to/module.py             # human-readable
-uv run oo-ratchet oo path/to/package/ --json        # machine-readable
-uv run oo-ratchet oo path/to/package/ --threshold   # per-file breakdown
+uv run oo-ratchet oo show path/to/module.py        # human-readable
+uv run oo-ratchet --json oo show path/to/package/  # machine-readable
+uv run oo-ratchet oo show --per-file path/to/package/  # per-file breakdown
 make report                                      # project diagnostics
 ```
 

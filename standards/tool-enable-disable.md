@@ -1,6 +1,6 @@
 # Tool Enable/Disable Standard
 
-**Introduced:** 2026-07-19 · **Updated:** 2026-11-28
+**Introduced:** 2026-07-19 · **Updated:** 2026-12-08
 
 How a tool turns its CLAUDE.md guidance composition on and off in a repo: one
 bare `@`-import line in the repo's `CLAUDE.md` (or, for one person,
@@ -46,7 +46,7 @@ dev standards and not the tool repo's own developer `CLAUDE.md`.
 
 | Path | Owner | Lifecycle |
 |------|-------|-----------|
-| `<repo>/CLAUDE.md` | The user | `enable` adds one import line, `disable` removes it; every other byte is untouched. `~/.claude/CLAUDE.md` is user-owned and no tool ever writes it |
+| `<repo>/CLAUDE.md` | The user | `enable` adds one import line, `disable` removes it; every other byte is untouched. `~/.claude/CLAUDE.md` is user-owned: no tool adds to it, and the one write any tool makes there is TED-19's strip of a legacy import line |
 | `<repo>/.punt-labs/<tool>/` | Zoned ([punt-labs-dir.md PLD-7](punt-labs-dir.md#pld-7-tool-deployment-respects-ownership-zones)): tool (vendored + `enabled` marker), repo (config, including any file a daemon rewrites), user (local-convention) | Deposited on `enable` when absent, vendored zone overwritten wholesale only on `enable --refresh` (config and local-convention zones untouched), left dormant on `disable` |
 | `~/.punt-labs/<tool>/` | Zoned: tool (machine config/state), user (local-convention) | Holds machine-scoped config and state written by `install`; carries no imported guide and no import line |
 
@@ -343,15 +343,36 @@ leaves `git status --porcelain` empty.
     appends uses the **host file's existing EOL convention** (append `\r\n` on a
     CRLF file, `\n` on an LF file), so the tool's own line matches the surrounding
     endings and stays terminator-insensitively matchable on re-run.
-  - **Symlink-resolving.** If the target is a symlink (dotfile managers do this),
-    write the real target and preserve the link.
+  - **Link-contained.** If a repository host file (`<repo>/CLAUDE.md`,
+    `<repo>/CLAUDE.local.md`) is a symlink, write the file it resolves to and
+    keep the link, but only when that file lies in the host file's own
+    directory or below it (`CLAUDE.md -> AGENTS.md`,
+    `CLAUDE.md -> docs/AGENTS.md`). A host whose link resolves anywhere else is
+    refused before the tool changes any file, with an error that names the
+    resolved target with control characters escaped. No legitimate host needs
+    such a link: git stores a tracked `CLAUDE.md` link as the link itself, so a
+    target outside the repository is broken in every other clone, and TED-8
+    already refuses a personal-scope link that resolves outside the ignored
+    paths. Following one would let a checkout make the tool rewrite any file
+    the user can write, such as `~/.bashrc`. The sibling lock above is named
+    from the host path as written, never from the resolved target. A link
+    whose target does not exist is resolved by following the link chain to
+    its end, so a dangling link outside the directory, reached directly or
+    through an inside link, is refused too, never replaced by a regular
+    file, and a link loop is refused. A dangling chain with a `..`
+    component is refused: past a missing directory, where `..` leads cannot
+    be known. So is a dangling link whose lexically resolved target exists,
+    which a linked directory climbing with `..` can produce. The user-global `~/.claude/CLAUDE.md`, which only TED-19's strip
+    writes, follows its link wherever it resolves: it is the user's own file,
+    not a checkout's, and a dotfiles manager commonly links it outside
+    `~/.claude`.
   - **Mode-preserving.** Keep an existing file's mode; a new file gets `0644`.
-- **Canonical reference implementation.** `ClaudeMdImport` in the **biff repo**
-  (`punt-labs/biff`, `src/biff/claude_md.py`) implements this full
-  contract for the bare-line model — balanced-pair fence semantics, the shared
-  sibling lock, and the atomic / symlink-resolving / byte-preserving /
-  mode-preserving write; vox's `ClaudeMdImport` (`punt-labs/vox`,
-  `src/punt_vox/claude_md.py`) is the same contract in a second tool. An
+- **Canonical reference implementations.** Port each property from the
+  writer named for it. Balanced-pair fence semantics, the shared sibling lock,
+  and the atomic / byte-preserving / mode-preserving write: `ClaudeMdImport`
+  in the **biff repo** (`punt-labs/biff`, `src/biff/plugins/claude_code/claude_md.py`). The
+  link-contained check: `ClaudeMdImport.write_target` in punt-kit
+  (`src/punt_kit/claude_md.py`). An
   implementation carries no managed-section markers (§ 2.1). Port the
   correctness per tool (copy-not-symlink of the logic, each CLI in its own
   language) — this is distinct from a rejected shared-runtime writer: shared
@@ -433,7 +454,9 @@ global import.
 remove there. A `@~/.punt-labs/<tool>/CLAUDE.md` line found in that file is
 stripped **opportunistically** — on
 the next `enable` or `uninstall` run for that tool — under the **same write
-contract as § 2.4** (exclusive lock, exact-match, atomic, byte-preserving). The
+contract as § 2.4** (exclusive lock, exact-match, atomic, byte-preserving),
+except that the file follows its link wherever it resolves rather than being
+link-contained (TED-15). The
 strip is a migration convenience, not an enforced invariant: the repo-scoped
 audit (§ 2.11) does not scan `~/.claude/CLAUDE.md`, so a user who never re-runs
 either verb keeps the stale line until they do. No tool writes that file, so no

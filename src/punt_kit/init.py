@@ -132,6 +132,7 @@ def _init_project(path: str, *, language: str | None) -> list[str]:
 def _validate_inputs(info: ProjectInfo) -> None:
     """Raise :class:`ReleaseError` if a file init will read or merge is unreadable."""
     root = info.root
+    ClaudeMarkers(TextFile(root / "CLAUDE.md")).validate()
     settings = root / ".claude" / "settings.json"
     if settings.exists():
         JsonFile(settings).load_object()
@@ -147,7 +148,7 @@ def _validate_inputs(info: ProjectInfo) -> None:
             info, with_release=info.language == "python"
         )
     )
-    for path in (*merged, root / "CLAUDE.md", root / ".gitignore"):
+    for path in (*merged, root / ".gitignore"):
         if path.exists():
             TextFile(path).read()
 
@@ -370,19 +371,16 @@ def _build_quality_gates(info: ProjectInfo) -> str:
 
 def _init_claude_md(info: ProjectInfo) -> list[str]:
     """Generate or update CLAUDE.md with standards references."""
-    claude_md_path = info.root / "CLAUDE.md"
-
-    template_ref = TEMPLATES / "claude-md.md.j2"
-    template_str = template_ref.read_text(encoding="utf-8")
-    env = jinja2.Environment(autoescape=False)
-    template = env.from_string(template_str)
+    template = jinja2.Environment(autoescape=False).from_string(
+        (TEMPLATES / "claude-md.md.j2").read_text(encoding="utf-8")
+    )
     references_block = template.render(
         standards_refs=info.standards_refs,
         display_names=STANDARD_DISPLAY_NAMES,
         quality_gates=_build_quality_gates(info),
     ).strip()
 
-    return ClaudeMarkers(TextFile(claude_md_path)).update(references_block)
+    return ClaudeMarkers(TextFile(info.root / "CLAUDE.md")).update(references_block)
 
 
 def build_standard_permissions(info: ProjectInfo) -> list[str]:

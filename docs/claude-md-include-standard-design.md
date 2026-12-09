@@ -170,8 +170,11 @@ repo. This extends the `enable` / `disable` entry in
     appends uses the **host file's existing EOL convention** (append `\r\n` on a
     CRLF file, `\n` on an LF file), so the tool's own line matches the surrounding
     endings and stays terminator-insensitively matchable on re-run.
-  - **Symlink-resolving.** If the target is a symlink (dotfile managers do this),
-    write the real target and preserve the link.
+  - **Symlink-resolving.** `~/.claude/CLAUDE.md` is the user's own file, often
+    a link into a dotfiles checkout; if it is a symlink, write the file it
+    resolves to and keep the link. A repository host is link-contained instead
+    (TED-15 in tool-enable-disable.md): a checkout's link must not steer a
+    write outside the checkout's directory.
   - **Mode-preserving.** Keep an existing file's mode; a new file gets `0644`.
 - **Canonical reference implementation.** `GlobalClaudeImports` in the **vox
   repo** (`punt-labs/vox`, `src/punt_vox/claude_md.py`) already satisfies the

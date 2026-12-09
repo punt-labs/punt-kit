@@ -46,6 +46,17 @@ All notable changes to this project will be documented in this file.
   check` recipe names probcli, fuzz or the runner, and the test suite puts
   failing stand-ins for probcli and fuzz first on `PATH`.
 
+### Security
+
+- `punt enable`, `punt disable` and `punt repo init` no longer write through a
+  `CLAUDE.md` or `CLAUDE.local.md` that is a symlink to a file outside its own
+  directory. A checkout could link `CLAUDE.md` to, say, `~/.bashrc` and have
+  punt rewrite it. Such a link is now refused before any file is written, with
+  an error naming its target; control characters in the target are escaped so
+  they cannot alter the terminal. A link that stays inside the
+  repository, such as `CLAUDE.md -> AGENTS.md`, is still written through and
+  kept.
+
 ### Fixed
 
 - `punt release run` no longer fails a pull request whose required check
@@ -157,6 +168,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- punt-kit pins `punt-oo-ratchet==0.11.1`, whose CLI is noun-verb
+  (`oo-ratchet oo check`, not `oo-ratchet oo <src> --check`). The Makefile's
+  ratchet targets call the new verbs, and PL-OA-2 names 0.11.1 as the reviewed
+  release with the Makefile wiring, seed commands (`rebaseline` now needs
+  `--reason`) and scoring commands written for it. The other Python
+  lang-rules show the same commands.
 - `make design-shadow` is renamed `make check-design`, the name python-oo-ratchet
   uses; its `DESIGN_BASE` ref and verdicts are unchanged. The Ratchet workflow's
   step is now "Design ratchet".
