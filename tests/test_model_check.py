@@ -321,6 +321,25 @@ def test_make_check_recipes_never_run_the_model_checker() -> None:
     assert not re.search(r"\b(probcli|fuzz|model_check)\b", dry), dry
 
 
+_MODEL_CHECKER = re.compile(r"\b(probcli|fuzz|model_check|model-check)\b")
+
+
+def test_a_workflow_step_that_model_checks_is_caught() -> None:
+    """The CI scan below names a step that runs make model-check or probcli."""
+    assert _MODEL_CHECKER.search("      - run: make model-check\n")
+    assert _MODEL_CHECKER.search("      - run: probcli spec.tex -model_check\n")
+    assert not _MODEL_CHECKER.search("      - run: make lint type\n")
+
+
+def test_no_ci_workflow_runs_the_model_checker() -> None:
+    """Model checking runs for hours, so no CI workflow may run it."""
+    workflows = sorted((_ROOT / ".github" / "workflows").glob("*.y*ml"))
+    assert workflows
+    for path in workflows:
+        found = _MODEL_CHECKER.search(path.read_text(encoding="utf-8"))
+        assert found is None, f"{path.name} names {found.group(0) if found else ''}"
+
+
 def test_only_the_runner_names_probcli_or_fuzz() -> None:
     """The scripts and package make check runs never invoke the checkers."""
     tool = re.compile(r"""["'](probcli|fuzz)["']""")

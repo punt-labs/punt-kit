@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The Makefile standard has a `model-check` target and rule 7: fuzz and ProB
+  run only under `make model-check`, never in `make check`, `make test` or
+  CI, because a model check runs too long for the default gate. HOOK-24 in
+  the hooks standard now points at `make model-check`. A test fails when any
+  CI workflow names `probcli`, `fuzz`, `model_check` or `model-check`.
+- The Python refactoring protocol (PY-RF-1) requires the agent running a
+  session to write every ratchet-driven change itself, never handing it to
+  a sub-agent, worker or mission.
+
 - `make check` runs `check-layers` and `check-goal` alongside the OO,
   coupling, suppression and design gates. `check-layers` fails on any import
   between rings that the committed layers baseline does not list.

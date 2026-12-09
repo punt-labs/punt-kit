@@ -5,7 +5,7 @@ paths:
 
 # Refactoring Protocol
 
-**Updated:** 2026-12-08
+**Updated:** 2026-12-09
 
 Refactoring means small, incremental, behavior-preserving transformations.
 Each step must leave the system running identically. Each step must improve
@@ -38,6 +38,10 @@ Every refactoring session follows this loop. No exceptions.
 - If no single transformation improves any score, stop and report.
 - Every extraction deletes the old code and wires all callers in the same
   commit. A new class with zero callers is dead code, not a refactoring.
+- The agent running the session writes every change itself. Ratchet-driven
+  refactoring, `/oo-ratchet:improve` rounds included, is never handed to a
+  sub-agent, worker or mission: the ratchet's output after each change
+  decides the next change, and that loop does not survive a handoff.
 
 ## PY-RF-2: What "Behavior Preserving" Means
 

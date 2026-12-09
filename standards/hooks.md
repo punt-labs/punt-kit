@@ -593,8 +593,11 @@ a Z specification that models the hook's state machine. Use probcli to
 model-check that invariants hold:
 
 ```bash
-make test  # Model-check all Z specs via probcli
+make model-check  # fuzz and probcli on every Z spec; never part of make check
 ```
+
+Model checking runs only under its own target, never in `make check`,
+`make test` or CI ([Makefile rule 7](makefile.md#rules)).
 
 Reference implementations:
 
