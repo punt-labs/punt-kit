@@ -7,6 +7,8 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
+from rich.markup import escape
+
 from punt_kit.audit_verdict import FAIL, FIXED, INFO, PASS
 from punt_kit.errors import CommandFailure
 
@@ -21,10 +23,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class AuditOptions:
-    """Control file repair and routine report output."""
+    """Control file repair, routine report output, and the Markdown lint run."""
 
     fix: bool = False
     quiet: bool = False
+    lint_markdown: bool = False
 
 
 class AuditReport:
@@ -71,6 +74,6 @@ class AuditReport:
         for status, label, detail in self._findings:
             if quiet and status != FAIL:
                 continue
-            console.print(f"  {status} {label}")
+            console.print(f"  {status} {escape(label)}")
             if detail:
-                console.print(f"      [dim]{detail}[/dim]")
+                console.print(f"      [dim]{escape(detail)}[/dim]")

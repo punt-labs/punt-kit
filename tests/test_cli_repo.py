@@ -13,6 +13,8 @@ from punt_kit.__main__ import app
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from punt_kit.audit_report import AuditOptions
+
 runner = CliRunner()
 
 
@@ -73,6 +75,29 @@ def test_quiet_audit_only_reports_failing_checks(tmp_path: Path) -> None:
     assert "CHANGELOG.md exists" in result.stderr
     assert ".markdownlint.jsonc exists" not in result.stderr
     assert "passed," not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected"), [([], False), (["--lint-markdown"], True)]
+)
+def test_audit_lint_markdown_flag_reaches_the_audit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    flags: list[str],
+    expected: bool,
+) -> None:
+    seen: list[bool] = []
+
+    def fake_run_audit(path: str, *, options: AuditOptions) -> tuple[int, int]:
+        seen.append(options.lint_markdown)
+        return 0, 0
+
+    monkeypatch.setattr("punt_kit.audit.run_audit", fake_run_audit)
+
+    result = runner.invoke(app, ["repo", "audit", str(tmp_path), *flags])
+
+    assert result.exit_code == 0
+    assert seen == [expected]
 
 
 @pytest.mark.parametrize("preview", [[], ["--dry-run"]])

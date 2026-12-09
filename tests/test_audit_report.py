@@ -28,3 +28,13 @@ def test_quiet_report_retains_only_failure_diagnostics() -> None:
         "fixed": 1,
         "findings": [{"check": "missing", "detail": "add it"}],
     }
+
+
+def test_report_prints_tool_output_literally() -> None:
+    stream = StringIO()
+    report = AuditReport([(PASS, "uses [bold] text", "git said: [/name] oops")])
+
+    report.report(Console(file=stream, width=200))
+
+    assert "uses [bold] text" in stream.getvalue()
+    assert "git said: [/name] oops" in stream.getvalue()

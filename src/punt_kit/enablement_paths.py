@@ -104,7 +104,7 @@ def activation_state(root: Path) -> ActivationState:
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run Git scoped to the checkout."""
     return subprocess.run(
-        ["git", "-C", str(root), *args],
+        ["git", "-C", str(root), "-c", "core.fsmonitor=false", *args],
         capture_output=True,
         text=True,
         check=False,

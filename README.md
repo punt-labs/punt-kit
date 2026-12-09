@@ -87,6 +87,7 @@ Each command that takes `[path]` runs on the current directory when the path is 
 | `punt repo init [path]` | Set up a Punt Labs project: CI workflows, linter config, `CLAUDE.md`, and Claude Code permissions. `--language` overrides the detected language |
 | `punt repo audit [path]` | Check the project against the standards. Read-only unless you pass `--fix` |
 | `punt repo audit --fix [path]` | Also create missing files that need no judgment: markdownlint config, `py.typed`, and `CHANGELOG.md` |
+| `punt repo audit --lint-markdown [path]` | Also run `markdownlint-cli2@0.24.2` on the tracked Markdown files. Off by default: it loads the repository's own markdownlint config, which can run the repository's JavaScript, so use it only on a checkout you trust |
 | `punt enable [path]` | Enable punt for this checkout; pass `--scope project` to enable it for the team. Use `--refresh` to update the pinned guide |
 | `punt disable [path]` | Disable punt for this checkout; pass `--scope project` to remove shared activation. The deposited guide stays on disk |
 | `punt repo seed <target> [path]` | Write or update the punt-managed sections of a project file. Targets: `makefile` (Python projects only) and `settings` (`.claude/settings.json`). `--dry-run` shows the changes without writing them |
@@ -152,7 +153,7 @@ The `punt@punt-labs` plugin adds these commands to Claude Code. The plugin does 
 | Slash Command | What it does |
 |---------------|-------------|
 | `/punt:init [path]` | Run `punt repo init` |
-| `/punt:audit [path] [--fix]` | Run `punt repo audit` |
+| `/punt:audit [path] [--fix] [--lint-markdown]` | Run `punt repo audit` |
 | `/punt:pii [path] [--staged]` | Run `punt repo scan-pii` |
 | `/punt:reconcile [path]` | Run `punt repo audit`, then have Claude compare the project's CI workflows, `CLAUDE.md`, and `pyproject.toml` with the standards and edit the parts that differ. Use it for changes that need judgment, which `punt repo audit --fix` does not make |
 | `/punt:auto <playbook>` | Run an automation playbook: `release`, `autopilot`, `makefile`, `permissions-rollout`, `reconcile-memory`, or `standards-rollout` |

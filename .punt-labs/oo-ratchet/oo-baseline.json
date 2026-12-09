@@ -40,10 +40,10 @@
   },
   "src/punt_kit/audit.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.33,
+    "avg_params": 1.35,
     "max_complexity": 13.0,
-    "avg_complexity": 5.71,
-    "module_size": 472.0,
+    "avg_complexity": 5.35,
+    "module_size": 388.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -85,14 +85,21 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/audit_layout.py": {
-    "method_ratio": 0.964,
     "encapsulation_ratio": 1.0,
     "avg_params": 0.29,
     "max_complexity": 12.0,
-    "avg_complexity": 5.32,
-    "module_size": 347.0,
-    "classes_per_module": 2.0,
-    "class_to_func_ratio": 0.667,
+    "avg_complexity": 5.29,
+    "module_size": 344.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_kit/audit_markdown_lint.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.0,
+    "max_complexity": 6.0,
+    "avg_complexity": 3.6,
+    "module_size": 147.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -106,6 +113,16 @@
     "module_size": 165.0,
     "classes_per_module": 1.0,
     "class_to_func_ratio": 1.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_kit/audit_readme_pins.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.83,
+    "max_complexity": 5.0,
+    "avg_complexity": 3.17,
+    "module_size": 55.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -124,14 +141,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/audit_report.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
     "avg_params": 1.67,
     "max_complexity": 7.0,
     "avg_complexity": 4.33,
-    "module_size": 56.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "module_size": 58.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -248,14 +262,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/cli_repo.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.29,
+    "avg_params": 2.43,
     "max_complexity": 3.0,
     "avg_complexity": 1.57,
-    "module_size": 103.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "module_size": 114.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -310,14 +321,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/enablement_paths.py": {
-    "method_ratio": 0.824,
     "encapsulation_ratio": 1.0,
     "avg_params": 0.88,
     "max_complexity": 9.0,
     "avg_complexity": 2.88,
     "module_size": 145.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 0.5,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -877,14 +885,11 @@
     "future_annotations": 1.0
   },
   "src/punt_kit/phases/shared/install_urls.py": {
-    "method_ratio": 1.0,
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.17,
+    "avg_params": 1.15,
     "max_complexity": 9.0,
-    "avg_complexity": 3.33,
-    "module_size": 137.0,
-    "classes_per_module": 1.0,
-    "class_to_func_ratio": 1.0,
+    "avg_complexity": 3.15,
+    "module_size": 143.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

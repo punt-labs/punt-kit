@@ -73,6 +73,14 @@ class RepoCli:
         fix: Annotated[
             bool, typer.Option("--fix", help="Create missing mechanical files.")
         ] = False,
+        lint_markdown: Annotated[
+            bool,
+            typer.Option(
+                "--lint-markdown",
+                help="Run markdownlint-cli2 with the repository's own config, "
+                "which can execute the repository's JavaScript.",
+            ),
+        ] = False,
     ) -> None:
         """Check the repository against Punt Labs standards."""
         from punt_kit.audit import run_audit
@@ -81,7 +89,10 @@ class RepoCli:
         output = self._output.from_context(ctx)
         with output.engine_output():
             passed, fixed = run_audit(
-                path, options=AuditOptions(fix=fix, quiet=output.quiet)
+                path,
+                options=AuditOptions(
+                    fix=fix, quiet=output.quiet, lint_markdown=lint_markdown
+                ),
             )
         output.emit({"passed": passed, "failed": 0, "fixed": fixed})
 

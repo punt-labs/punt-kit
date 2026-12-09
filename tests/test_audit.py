@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -13,9 +15,12 @@ from punt_kit import audit
 from punt_kit.audit import run_audit
 from punt_kit.audit_guide import GuideAudit
 from punt_kit.audit_install_sh import InstallScriptAudit
+from punt_kit.audit_markdown_lint import MarkdownLintAudit
+from punt_kit.audit_readme_pins import ReadmePinAudit
 from punt_kit.audit_report import AuditOptions
 from punt_kit.audit_verdict import FAIL, INFO, PASS
 from punt_kit.detect import detect
+from punt_kit.errors import CommandFailure
 from punt_kit.init import build_standard_deny_rules, build_standard_permissions
 from tests.helpers import (
     deposit_punt_guide as _deposit_punt_guide,
@@ -937,11 +942,7 @@ def _readme_pin_findings(
             ["git", "remote", "add", "origin", origin], cwd=tmp_path, check=True
         )
     (tmp_path / "README.md").write_text(readme)
-    check = cast(
-        "Callable[[ProjectInfo], list[tuple[str, str, str]]]",
-        vars(audit)["_check_readme_sha_pins"],
-    )
-    return check(detect(tmp_path))
+    return ReadmePinAudit(detect(tmp_path)).findings()
 
 
 def _statuses(findings: list[tuple[str, str, str]]) -> list[str]:
@@ -1402,3 +1403,367 @@ def test_audit_readme_sha_pins_flag_an_uppercase_host_and_file_on_a_branch(
     findings = _readme_pin_findings(tmp_path, f"curl -fsSL {url}\n")
 
     assert _statuses(findings) == [FAIL]
+
+
+def _markdown_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Build a git repo whose tracked Markdown the lint would check.
+
+    A fake ``npx`` first on ``PATH`` appends its arguments to the returned
+    marker file, standing in for markdownlint-cli2 loading the repo's own
+    ``.markdownlint-cli2.cjs``: if the marker exists, the audit ran repo code.
+    """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _make_compliant_python(repo)
+    (repo / "notes.md").write_text("# Notes\n")
+    (repo / ".markdownlint-cli2.cjs").write_text("module.exports = {};\n")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    marker = tmp_path / "npx-ran"
+    _write_executable(tmp_path / "bin" / "npx", f'#!/bin/sh\necho "$@" >> "{marker}"\n')
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    return marker
+
+
+def test_audit_does_not_run_repo_markdown_lint_code_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path / "repo"))
+
+    assert not marker.exists()
+    assert "--lint-markdown" in capsys.readouterr().out
+
+
+def test_audit_runs_a_pinned_markdown_lint_when_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path / "repo"), options=AuditOptions(lint_markdown=True))
+
+    args = marker.read_text().split()
+    assert "markdownlint-cli2@0.24.2" in args
+    assert "notes.md" in args
+
+
+def _requested_lint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, npx_body: str
+) -> list[tuple[str, str, str]]:
+    """Run the requested lint on a tracked repo with a fake ``npx`` script."""
+    _markdown_repo(tmp_path, monkeypatch)
+    _write_executable(tmp_path / "bin" / "npx", npx_body)
+    return MarkdownLintAudit(detect(tmp_path / "repo"), run=True).findings()
+
+
+def test_lint_counts_the_errors_markdownlint_writes_to_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = (
+        "#!/bin/sh\n"
+        "echo 'Summary: 3 issues in 1 file'\n"
+        "echo 'notes.md:1 error MD041/first-line-heading' >&2\n"
+        "echo 'notes.md:2 error MD012/no-multiple-blanks' >&2\n"
+        "echo 'notes.md:3 error MD047/single-trailing-newline' >&2\n"
+        "exit 1\n"
+    )
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings[0][0] == FAIL
+    assert findings[0][2].startswith("3 error(s)")
+
+
+def test_lint_reports_a_linter_crash_not_lint_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = (
+        "#!/bin/sh\n"
+        "echo 'Error: Unable to use configuration file .markdownlint-cli2.jsonc' >&2\n"
+        "exit 2\n"
+    )
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 2: "
+            "Error: Unable to use configuration file .markdownlint-cli2.jsonc",
+        )
+    ]
+
+
+def test_requested_lint_fails_when_npx_cannot_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _markdown_repo(tmp_path, monkeypatch)
+    npx = tmp_path / "bin" / "npx"
+    npx.chmod(0o644)
+
+    def which(_name: str) -> str:
+        return str(npx)
+
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
+
+    findings = MarkdownLintAudit(detect(tmp_path / "repo"), run=True).findings()
+
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert "Permission denied" in findings[0][2]
+
+
+def test_requested_lint_fails_when_npx_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _markdown_repo(tmp_path, monkeypatch)
+
+    def which(_name: str) -> None:
+        return None
+
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
+
+    findings = MarkdownLintAudit(detect(tmp_path / "repo"), run=True).findings()
+
+    assert findings == [(FAIL, "Markdown lint ran", "npx not found; install Node.js")]
+
+
+def test_requested_lint_fails_when_the_linter_times_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _markdown_repo(tmp_path, monkeypatch)
+
+    # object: subprocess.run's keyword arguments, which this stand-in ignores.
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "npx" in Path(args[0]).name:
+            raise subprocess.TimeoutExpired(args, 60)
+        return subprocess.CompletedProcess(args, 0, stdout="notes.md\0", stderr="")
+
+    def which(_name: str) -> str:
+        return "/usr/bin/npx"
+
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.subprocess.run", run)
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
+
+    findings = MarkdownLintAudit(detect(tmp_path / "repo"), run=True).findings()
+
+    assert findings == [
+        (FAIL, "Markdown lint ran", "markdownlint-cli2 did not finish in 60s")
+    ]
+
+
+def test_requested_lint_fails_when_git_cannot_list_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    (tmp_path / "notes.md").write_text("# Notes\n")
+
+    def which(_name: str) -> str:
+        return "/usr/bin/npx"
+
+    monkeypatch.setattr("punt_kit.audit_markdown_lint.shutil.which", which)
+
+    findings = MarkdownLintAudit(detect(tmp_path), run=True).findings()
+
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert findings[0][2].startswith("git ls-files failed")
+
+
+@pytest.mark.parametrize(
+    ("name", "argument"),
+    [
+        pytest.param("[draft].md", "\\[draft\\].md", id="kept-escape"),
+        pytest.param("C++ (v2).md", "C\\+\\+ \\(v2\\).md", id="plus-and-parens"),
+        pytest.param("wow!@#.md", "wow!@#.md", id="mid-name-bang-at-hash"),
+        pytest.param("!bang.md", "./!bang.md", id="leading-bang"),
+        pytest.param("#hash.md", "./#hash.md", id="leading-hash"),
+        pytest.param(":colon.md", "\\:colon.md", id="leading-colon"),
+        pytest.param("a{b}.md", ":a{b}.md", id="brace-literal"),
+        pytest.param("a\\b.md", ":a\\b.md", id="backslash-literal"),
+    ],
+)
+def test_lint_passes_each_tracked_name_in_the_form_that_lints_only_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, argument: str
+) -> None:
+    """Each form was checked against the real markdownlint-cli2@0.24.2.
+
+    It keeps a backslash only before ``$ ( ) * + ? [ ] ^`` and turns any
+    other into "/", so ``!``, ``@`` and ``#`` mid-name stay bare.
+    """
+    _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    args_file = tmp_path / "npx-args"
+    _write_executable(
+        tmp_path / "bin" / "npx", f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{args_file}"\n'
+    )
+    (repo / name).write_text("# Doc\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+
+    MarkdownLintAudit(detect(repo), run=True).findings()
+
+    args = args_file.read_text().splitlines()
+    assert argument in args
+    assert "notes.md" in args
+
+
+def test_lint_refuses_a_name_whose_braces_the_linter_expands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "{x,y}.md").write_text("# Doc\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+
+    findings = MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert "expands a comma inside braces" in findings[0][2]
+    assert not marker.exists()
+
+
+def test_audit_does_not_run_a_command_named_in_the_repo_git_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    ran = tmp_path / "fsmonitor-ran"
+    _write_executable(tmp_path / "fsmonitor", f'#!/bin/sh\ntouch "{ran}"\nexit 1\n')
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "config",
+            "core.fsmonitor",
+            str(tmp_path / "fsmonitor"),
+        ],
+        check=True,
+    )
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(repo), options=AuditOptions(lint_markdown=True))
+
+    assert marker.exists()
+    assert not ran.exists()
+
+
+def test_lint_passes_non_ascii_tracked_paths_unquoted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "café.md").write_text("# Café\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+
+    MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert "café.md" in marker.read_text().split()
+
+
+def test_lint_reports_an_npx_failure_that_names_no_lint_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = "#!/bin/sh\necho 'npm ERR! 404 Not Found: markdownlint-cli2' >&2\nexit 1\n"
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 1: npm ERR! 404 Not Found: markdownlint-cli2",
+        )
+    ]
+
+
+def test_lint_refuses_a_non_utf8_tracked_name_node_cannot_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    blob = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=b"# Cafe\n",
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "update-index", "--index-info"],
+        input=b"100644 " + blob + b"\tcaf\xe9.md\n",
+        check=True,
+    )
+
+    findings = MarkdownLintAudit(detect(repo), run=True).findings()
+
+    assert findings[0][:2] == (FAIL, "Markdown lint ran")
+    assert "caf\\udce9.md" in findings[0][2]
+    assert not marker.exists()
+
+
+def test_audit_prints_config_table_names_without_escapes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _make_compliant_python(tmp_path)
+
+    with contextlib.suppress(CommandFailure):
+        run_audit(str(tmp_path))
+
+    out = capsys.readouterr().out
+    assert "✓ Linting configured ([tool.ruff])" in out
+    assert "\\[" not in out
+
+
+def test_lint_reports_an_npm_error_code_line_as_the_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = (
+        "#!/bin/sh\n"
+        "echo 'npm error code E404' >&2\n"
+        "echo 'npm error 404 Not Found - GET https://registry.npmjs.org/x' >&2\n"
+        "exit 1\n"
+    )
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 1: npm error code E404",
+        )
+    ]
+
+
+def test_lint_skips_a_tracked_file_deleted_from_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = _markdown_repo(tmp_path, monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / "gone.md").write_text("# Gone\n")
+    subprocess.run(["git", "-C", str(repo), "add", "gone.md"], check=True)
+    (repo / "gone.md").unlink()
+
+    MarkdownLintAudit(detect(repo), run=True).findings()
+
+    args = marker.read_text().split()
+    assert "notes.md" in args
+    assert "gone.md" not in args
+
+
+def test_lint_names_a_crash_reported_only_on_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = "#!/bin/sh\necho 'Error: config could not be loaded'\nexit 2\n"
+
+    findings = _requested_lint(tmp_path, monkeypatch, script)
+
+    assert findings == [
+        (
+            FAIL,
+            "Markdown lint ran",
+            "markdownlint-cli2 exited 2: Error: config could not be loaded",
+        )
+    ]
