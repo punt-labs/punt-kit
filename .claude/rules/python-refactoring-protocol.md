@@ -5,7 +5,7 @@ paths:
 
 # Refactoring Protocol
 
-**Updated:** 2026-12-08
+**Updated:** 2026-12-09
 
 Refactoring means small, incremental, behavior-preserving transformations.
 Each step must leave the system running identically. Each step must improve
@@ -13,7 +13,8 @@ a measurable score. No big-bang rewrites.
 
 ## PY-RF-1: The Refactoring Loop
 
-Every refactoring session follows this loop. No exceptions.
+Every refactoring session follows this loop, except a ratchet session, which
+follows the oo-ratchet improve guide (see the last hard rule below).
 
 ```text
 1. MEASURE  → run `make report SRC=<module>` → record baseline scores
@@ -38,6 +39,17 @@ Every refactoring session follows this loop. No exceptions.
 - If no single transformation improves any score, stop and report.
 - Every extraction deletes the old code and wires all callers in the same
   commit. A new class with zero callers is dead code, not a refactoring.
+- In a ratchet session the agent running the session writes every change
+  itself. A ratchet session is one the oo-ratchet improve guide drives
+  (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). Its changes are
+  never handed to a sub-agent, worker or mission: the ratchet's output after
+  each change decides the next change, and that loop does not survive a
+  handoff. The guide applies its own keep-or-revert rules (step 4) to each
+  change, and `make check` must pass. A ratchet session never blesses a
+  baseline (`oo-ratchet oo rebaseline`) or decides a ratchet regression on
+  its own; those go to an agent or operator other than the one that wrote
+  the change. A worker meeting the must-improve obligation inside its own
+  implementation mission is not a ratchet session.
 
 ## PY-RF-2: What "Behavior Preserving" Means
 

@@ -307,32 +307,169 @@ def test_every_z_model_lives_where_the_runner_looks() -> None:
     assert set(tracked) - checked == {"prfaq.tex"}
 
 
-@pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
-def test_make_check_recipes_never_run_the_model_checker() -> None:
-    """No recipe line make check expands to names probcli, fuzz or the runner."""
-    dry = subprocess.run(
-        ["make", "-n", "check"],
+_MODEL_CHECKER = re.compile(r"\b(probcli|fuzz|model_check|model-check)\b")
+_HAS_MAKE = shutil.which("make") is not None
+
+
+def _make_targets() -> list[str]:
+    """Every target the Makefile's .PHONY declaration lists, continuations included."""
+    text = (_ROOT / "Makefile").read_text(encoding="utf-8").replace("\\\n", " ")
+    declared = [line for line in text.splitlines() if line.startswith(".PHONY:")]
+    assert declared, "Makefile declares no .PHONY targets"
+    return [t for line in declared for t in line.split(":", 1)[1].split()]
+
+
+def _dry_run(target: str) -> str:
+    return subprocess.run(
+        ["make", "-n", target],
         cwd=_ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
 
-    assert not re.search(r"\b(probcli|fuzz|model_check)\b", dry), dry
+
+@pytest.mark.skipif(not _HAS_MAKE, reason="make is not installed")
+def test_the_parsed_targets_are_the_ones_make_declares_phony() -> None:
+    """A target the parser drops would never be dry-run, so match make's own list."""
+    database = subprocess.run(
+        ["make", "-pnq", "help"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    declared = [line for line in database.splitlines() if line.startswith(".PHONY:")]
+    assert len(declared) == 1, declared
+    assert set(_make_targets()) == set(declared[0].split(":", 1)[1].split())
 
 
-def test_only_the_runner_names_probcli_or_fuzz() -> None:
-    """The scripts and package make check runs never invoke the checkers."""
-    tool = re.compile(r"""["'](probcli|fuzz)["']""")
-    allowed = {_ROOT / "tools" / "model_check.py"}
-    for directory in ("src", "tools", "scripts"):
-        for path in sorted((_ROOT / directory).rglob("*.py")):
-            if path in allowed:
-                continue
-            assert not tool.search(path.read_text(encoding="utf-8")), path
+@pytest.mark.skipif(not _HAS_MAKE, reason="make is not installed")
+def test_the_model_check_target_runs_the_runner() -> None:
+    """The dry-run scan below would see a target that reaches the runner."""
+    assert _MODEL_CHECKER.search(_dry_run("model-check"))
 
 
-def test_the_suite_cannot_reach_a_real_probcli_or_fuzz() -> None:
+@pytest.mark.skipif(not _HAS_MAKE, reason="make is not installed")
+@pytest.mark.parametrize(
+    "target", [t for t in _make_targets() if t not in {"model-check", "help"}]
+)
+def test_no_other_target_runs_the_model_checker(target: str) -> None:
+    """No recipe any other target expands to names probcli, fuzz or the runner."""
+    dry = _dry_run(target)
+    assert not _MODEL_CHECKER.search(dry), dry
+
+
+# Files that name the checker without running it. The Makefile is covered by
+# the dry runs above; gen_spec.py writes z-spec's command names into a design
+# document and runs nothing.
+_NAMES_ONLY = {
+    "Makefile",
+    "tools/model_check.py",
+    ".docs/native-harness-plan/sources/gen_spec.py",
+}
+
+
+def _executables() -> list[str]:
+    """Tracked Python, shell, Makefile and executable-mode files outside tests/."""
+    staged = subprocess.run(
+        ["git", "ls-files", "-s", "-z"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split("\0")
+    found: list[str] = []
+    for entry in filter(None, staged):
+        meta, name = entry.split("\t", 1)
+        executable = meta.split()[0] == "100755"
+        kind = name.endswith((".py", ".sh", ".bash", ".mk")) or name.endswith(
+            "Makefile"
+        )
+        if (executable or kind) and not name.startswith("tests/"):
+            found.append(name)
+    return found
+
+
+def test_only_the_runner_names_the_model_checker() -> None:
+    """No script, hook or tool a target or workflow can call names the checker."""
+    names = _executables()
+    assert "scripts/smoke-release.sh" in names
+    assert ".githooks/pre-push" in names
+    for name in names:
+        if name in _NAMES_ONLY:
+            continue
+        text = (_ROOT / name).read_text(encoding="utf-8", errors="replace")
+        found = _MODEL_CHECKER.search(text)
+        assert found is None, f"{name} names {found.group(0) if found else ''}"
+
+
+_ON_BLOCK = re.compile(r"^on:[ \t]*(?P<inline>[^\n#]*)", re.MULTILINE)
+_TRIGGER = re.compile(r"^  (?P<name>[a-z_]+):")
+
+
+def _triggers(text: str) -> set[str]:
+    """The event names a workflow's top-level ``on:`` key lists."""
+    block = _ON_BLOCK.search(text)
+    assert block is not None, "workflow has no top-level on: key"
+    inline = block.group("inline").strip()
+    if inline:
+        return {name.strip() for name in inline.strip("[]").split(",") if name.strip()}
+    names: set[str] = set()
+    for line in text[block.end() :].splitlines()[1:]:
+        if line and not line.startswith((" ", "#")):
+            break
+        if match := _TRIGGER.match(line):
+            names.add(match.group("name"))
+    return names
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            "on: workflow_dispatch\njobs: {}\n", {"workflow_dispatch"}, id="inline"
+        ),
+        pytest.param("on: [push, pull_request]\n", {"push", "pull_request"}, id="list"),
+        pytest.param(
+            "on:\n  push:\n    branches: [main]\n  # note\n"
+            "  workflow_dispatch:\njobs:\n  a:\n",
+            {"push", "workflow_dispatch"},
+            id="block",
+        ),
+    ],
+)
+def test_triggers_reads_the_on_key(text: str, expected: set[str]) -> None:
+    assert _triggers(text) == expected
+
+
+def test_a_workflow_step_that_model_checks_is_caught() -> None:
+    """The CI scan below names a step that runs make model-check or probcli."""
+    assert _MODEL_CHECKER.search("      - run: make model-check\n")
+    assert _MODEL_CHECKER.search("      - run: probcli spec.tex -model_check\n")
+    assert not _MODEL_CHECKER.search("      - run: make lint type\n")
+
+
+def test_only_a_hand_started_workflow_names_the_model_checker() -> None:
+    """A workflow naming the checker starts only by hand (workflow_dispatch)."""
+    workflows = sorted((_ROOT / ".github" / "workflows").glob("*.y*ml"))
+    assert workflows
+    for path in workflows:
+        text = path.read_text(encoding="utf-8")
+        if _MODEL_CHECKER.search(text):
+            assert _triggers(text) == {"workflow_dispatch"}, path.name
+
+
+def test_no_workflow_hides_steps_in_a_reusable_workflow_or_local_action() -> None:
+    """The scans above read every step only while no step lives elsewhere."""
+    hidden = re.compile(r"^    uses:|uses:\s*\./", re.MULTILINE)
+    for path in sorted((_ROOT / ".github" / "workflows").glob("*.y*ml")):
+        found = hidden.search(path.read_text(encoding="utf-8"))
+        assert found is None, f"{path.name}: {found.group(0) if found else ''}"
+    assert not list((_ROOT / ".github" / "actions").rglob("action.y*ml"))
+
+
+def test_the_session_path_resolves_probcli_and_fuzz_to_stand_ins() -> None:
     """The session guard puts failing stand-ins first on PATH for every test."""
     for name in ("probcli", "fuzz"):
         found = shutil.which(name)

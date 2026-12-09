@@ -35,6 +35,7 @@ Add these when the project needs them.
 | `coverage` | Test with coverage report | When tracking coverage |
 | `depot` | Build wheel and copy to local depot | Projects that are cross-project dependencies (see [distribution](distribution.md#local-development-depot)) |
 | `prfaq` | Compile `.tex` → `.pdf` and clean artifacts | Projects with LaTeX documents (prfaq, press releases) |
+| `model-check` | Type-check (fuzz) and model-check (ProB `probcli`) every formal model | Projects with Z specifications or other formal models |
 
 ## Template: Python projects
 
@@ -192,6 +193,7 @@ check: test ## Run all quality gates
 4. **`lint` never mutates.** It checks and fails — `format` is the one that writes.
 5. **`test` runs the default suite.** Slow or integration tests are opt-in (`make test-slow` or `uv run pytest -m slow`).
 6. **No secrets in Makefiles.** Credentials come from environment variables.
+7. **Model checking has its own target.** fuzz and ProB (`probcli`) run only under `make model-check`. No other target runs them, directly, through a prerequisite or through a script it calls. A CI workflow that runs `make model-check` is triggered only by hand (`workflow_dispatch`), never by a push, a pull request or a schedule. A model check takes minutes to hours, too long for the gate that runs before every commit and on every pull request. A test that pins the model's runner uses stand-in `probcli` and `fuzz` binaries, never the real tools.
 
 ## CLAUDE.md integration
 
