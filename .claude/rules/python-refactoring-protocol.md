@@ -13,7 +13,8 @@ a measurable score. No big-bang rewrites.
 
 ## PY-RF-1: The Refactoring Loop
 
-Every refactoring session follows this loop. No exceptions.
+Every refactoring session follows this loop. No exceptions except the
+ratchet-session bullet under the hard rules.
 
 ```text
 1. MEASURE  → run `make report SRC=<module>` → record baseline scores
@@ -219,6 +220,10 @@ Stop refactoring when any of these hold:
 - No single transformation improves any score
 - The only remaining fix would break the public API, change invocation
   semantics, or add architectural complexity disproportionate to the metric
+  improvement — document the reason and the remaining score
+- The user says stop
+- 10 consecutive steps have been applied (check in with the user)
+e to the metric
   improvement — document the reason and the remaining score
 - The user says stop
 - 10 consecutive steps have been applied (check in with the user)

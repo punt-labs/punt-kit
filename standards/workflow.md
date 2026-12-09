@@ -823,9 +823,12 @@ guide drives (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). There
 the leader writes each change, because the ratchet's output after each
 change decides the next one and that loop does not survive a handoff
 ([PY-RF-1](../lang-rules/python/python-refactoring-protocol.md#py-rf-1-the-refactoring-loop)).
-The guide stands in for the evaluator: it keeps a change only when its cause
-clears, no higher-tier count rises and `make check` passes, and reverts it
-otherwise. The branch still goes through local review and PR review. A
+The guide stands in for the evaluator only for the keep-or-revert decision on
+each change: it applies its own rules (`oo-ratchet goal guide`, step 4), and
+`make check` must pass. A ratchet session never blesses a baseline
+(`oo-ratchet oo rebaseline`) or decides a ratchet regression on its own; those
+go to an agent or operator other than the one that wrote the change. The
+branch still goes through local review and PR review. A
 design fix for a ratchet regression made outside such a session is a
 mission with an evaluator, and a worker meeting the must-improve obligation
 inside its own implementation mission is not a ratchet session.
