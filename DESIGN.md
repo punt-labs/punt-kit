@@ -2936,3 +2936,25 @@ local daemon and a remote one are the same daemon. *One distribution with
 optional extras.* Rejected: a client could still import the daemon's code, and
 nothing but review stopped it. *Identity inferred from the process tree.*
 Rejected: ethos measured it resolving six concurrent sessions to one key.
+
+**Amendment 2026-12-10 (directed by Jim, 2026-12-09).** The call rules are
+decided, and the design document states them:
+
+1. A read is sync. A write is async by default: the daemon records it, replies
+   that it is accepted with a job id, and pushes a notice when it finishes. A
+   write is sync only as a named exception.
+2. The operation is sync or async, never the caller. No flag changes it.
+3. Every write carries a client-chosen request id; a repeat returns the first
+   result.
+4. The command line returns as soon as a write is accepted. This makes clause
+   CLI-18 of `standards/cli.md` uniform.
+5. Looking up a job is an ordinary read operation on every interface. There is
+   no special MCP tool for it.
+
+Also recorded: the wire schema format is not chosen, with OpenAPI plus JSON
+Schema and Protocol Buffers served with Connect as the candidates; a system may
+add a binary stream for a measured high-rate path, never between an AI tool and
+a daemon; and opencode and pi are described from their documentation, which
+shows opencode needs a plugin for session identity, pi's extension is
+TypeScript with no client class, and neither documents client certificates for
+MCP.

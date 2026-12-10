@@ -116,6 +116,12 @@ form, except where a tool's command names are its product (biff keeps
 library per language: typer for Python and Cobra for Go. The Rust library is
 not yet chosen.
 
+REST, MCP and events are required of every daemon. A system may add a binary
+stream for a measured high-rate path, between its own daemons or from the
+client class to a daemon. An AI tool speaks only MCP, so such a stream is never
+on the path from an AI tool to a daemon. Its form depends on the schema format,
+which is not yet chosen (section 8).
+
 An operation has one name on every interface: the noun and verb are the same in
 the REST route, the command, the MCP tool and the library method. A parity test
 runs two interfaces against one fixture and compares the results field by
@@ -123,11 +129,13 @@ field.
 
 ## 5. Calls and push
 
-Every operation is declared sync or async once, in the daemon, and that holds
-on every interface. A sync operation finishes within its time budget and
-replies in the same request. An async operation may run longer: the daemon
-accepts it, replies at once with a job id, and pushes a notice when it
-finishes.
+A read is sync: the daemon answers in the same request. A write is async: the
+daemon records it, replies at once that it is accepted, with a job id, and
+pushes a notice when it finishes. A write is sync only as a named exception,
+such as a hook that must block a tool call on the answer.
+
+The operation is sync or async, never the caller. Every interface behaves the
+same way for the same operation, and no flag changes it.
 
 ### A sync call
 
@@ -138,10 +146,10 @@ sequenceDiagram
     participant R as REST route
     participant O as operation
     participant S as state
-    C->>L: mail send
-    L->>R: POST /mail/send, request id
+    C->>L: mail list
+    L->>R: GET /mail
     R->>O: authenticate, decode, call
-    O->>S: read and write
+    O->>S: read
     S-->>O: data
     O-->>R: result
     R-->>L: 200: result, what to cache
@@ -149,7 +157,8 @@ sequenceDiagram
 ```
 
 The caller is the command line, a program using the library, or an MCP tool
-call.
+call. Every read looks like this, and so does a write that is a named sync
+exception.
 
 ### An async call
 
@@ -160,10 +169,10 @@ sequenceDiagram
     participant R as REST route
     participant O as operation
     participant E as events
-    C->>L: ingest start
-    L->>R: POST /ingest/start, request id
-    R->>O: start
-    R-->>L: 202: job id
+    C->>L: mail send
+    L->>R: POST /mail/send, request id
+    R->>O: record and start
+    R-->>L: 202: accepted, job id
     L-->>C: job handle
     Note over O: the operation keeps running
     O->>E: finished
@@ -173,29 +182,30 @@ sequenceDiagram
     L-->>C: result
 ```
 
-The route, the operation and the wire types are the same as in the sync case;
-only the reply differs.
+Every write looks like this. Steps up to the job handle return at once. A
+caller that does not need the outcome, such as the command line, stops there.
 
-- **Who chooses.** The operation, not the caller. An operation that can exceed
-  its budget is async on every interface; one that cannot is sync.
-- **Library.** A sync method returns the result. An async method returns a job
-  handle with `wait()`; waiting uses the notice, and polls `GET /jobs/id` only
-  when no events connection is open.
-- **Command line.** Waits by default and prints the result. A flag returns the
-  job id at once for scripts.
-- **MCP.** A sync tool returns its result. An async tool returns the job id,
-  and a second tool fetches the result.
+- **Accepted means recorded.** The daemon stores a write durably before it
+  replies, so an accepted write survives a crash.
+- **Library.** A read returns the result. A write returns a job handle. A
+  caller that needs the outcome waits on the handle; waiting uses the notice,
+  and polls `GET /jobs/id` only when no events connection is open.
+- **Command line.** Returns as soon as a write is accepted. Exit zero means
+  accepted. It does not wait for the job.
+- **MCP.** A write returns accepted and the job id, exactly as it does to the
+  command line.
+- **Looking up a job is an ordinary read.** It is an operation like any other,
+  so it has a REST route, a command and an MCP tool under one name.
 - **Hooks.** Most hooks are fire-and-forget: they get 202 and no job id. Only a
-  few wait, and a waiting hook must be a sync operation within the hook budget.
-  A waiting hook that guards a tool call fails closed: when the daemon is
-  unreachable, the call is blocked.
-- **Retries.** Every write carries a client-chosen request id, so a retried
-  POST after a dropped connection does not run the operation twice.
-- **Errors.** A sync failure is the HTTP reply. An async failure is the job's
-  final state, fetched like a result.
-
-Three of these rules are not yet decided: the request id on every write, the
-command line waiting by default, and the second MCP tool for async results.
+  few wait, and a waiting hook is one of the named sync exceptions, within the
+  hook budget. A waiting hook that guards a tool call fails closed: when the
+  daemon is unreachable, the call is blocked.
+- **Retries.** Every write carries a client-chosen request id. A repeat of the
+  same id returns the first result and does not run the operation again, so a
+  retried POST after a dropped connection is safe.
+- **Errors.** A malformed request is rejected at once with a 4xx. A failure
+  found later is the job's final state, fetched like a result and announced by
+  a notice.
 
 ### Push
 
@@ -256,6 +266,18 @@ the user's connections matches the hook's working folder; otherwise the next
 stamped tool call does. This re-labelling is not yet verified against Claude
 Code.
 
+The table above is Claude Code. The other AI tools declare the same facts by
+their own means:
+
+| AI tool | How the session is declared |
+|---------|-----------------------------|
+| opencode | One opencode server hosts many sessions and shares one MCP connection across them, so the connection never identifies a session. A plugin running inside opencode writes the session onto every tool call and reports session start and end |
+| pi | Its extension runs inside pi and supplies the session id itself, on every request it makes |
+| Devin | It cannot write onto tool arguments. One fixed caller is named when its connection is set up |
+
+The opencode and pi rows come from each tool's documentation and have not been
+run.
+
 ## 7. mcp-proxy: the bridge for Claude Code
 
 Claude Code delivers channel notifications only from an MCP server it started
@@ -278,8 +300,12 @@ own daemon.
 - It names the session from `CLAUDE_CODE_SESSION_ID` and the run from
   `CLAUDE_PID`. It does not walk the process tree.
 
-AI tools that need no channel connect to the daemon's MCP interface over HTTP
-and need no such process.
+An AI tool that needs no channel can connect to the daemon's MCP interface over
+HTTP with no such process, provided it can present a client certificate. The
+MCP configuration of opencode and of pi documents request headers, not client
+certificates. Where a tool cannot present one, it starts `mcp-proxy` as a
+stdio MCP server, and `mcp-proxy` presents the certificate. Which case applies
+to each tool has not been tested.
 
 ## 8. Python code structure
 
@@ -324,9 +350,10 @@ The import package is the distribution name with `-` written as `_`.
 **One schema for the wire types.** The request, reply and notice types are
 defined once, in a language-neutral schema in `schema/`. `punt-<tool>-wire` is
 generated from it, and so are the Go and Rust types, so the client libraries
-cannot drift apart. No wire type is written by hand. The schema format proposed
-is OpenAPI for the routes and JSON Schema for the types; it is not yet
-confirmed.
+cannot drift apart. No wire type is written by hand. The schema format is not
+yet chosen. The candidates are OpenAPI with JSON Schema, and Protocol Buffers
+served with Connect, which answers plain HTTP with JSON and gRPC from one
+handler.
 
 ### Subpackages
 
@@ -562,10 +589,8 @@ implement interfaces that `operations` define.
 | Program using the library | client class in `link` → `rest`; notices from `events` |
 | Claude Code | MCP over stdio to `mcp-proxy`, then a WebSocket to `mcp`. Tool calls and channel notifications share that connection |
 | Claude Code hooks | `mcp-proxy` sends the hook payload to `rest` and prints the reply |
-| Devin, opencode | MCP over HTTP straight to `mcp`; no per-session process |
-| pi | Its extension runs in pi's own process and uses the client class in `link` |
-
-That pi's extension can use the client class has not been checked against pi.
+| Devin, opencode | MCP over HTTP straight to `mcp`, or through `mcp-proxy` where the tool cannot present a client certificate. opencode also runs a plugin that stamps the session and delivers notices |
+| pi | Its extension is TypeScript running in pi's own process. It calls `rest` and listens on `events` directly. There is no TypeScript client class |
 
 ## 12. Tools without a daemon
 
@@ -615,8 +640,8 @@ it found. `--plugins=none` installs for none.
 | AI tool | What the installer sets up for it |
 |---------|-----------------------------------|
 | `claude` | `mcp-proxy` (by `brew install`) and the Claude Code plugin, which registers `mcp-proxy` and the hooks |
-| `devin`, `opencode` | An MCP server entry pointing at the daemon's MCP interface over HTTP, with the client certificate |
-| `pi` | The pi extension, which uses the client class |
+| `devin`, `opencode` | An MCP server entry for the daemon's MCP interface, with the client certificate. For opencode, also the plugin that stamps the session and delivers notices |
+| `pi` | The pi extension, which calls the daemon's REST and events interfaces |
 
 How each AI tool is detected is per tool and not yet written down.
 
