@@ -889,8 +889,8 @@ scopes, at **both** front-ends, and both write and remove the **same** markers
 
 | Surface | Form | Writes |
 |---------|------|--------|
-| CLI | `<tool> enable` / `<tool> disable [--scope project\|local]`, run in the repo | The scope's marker, import and grants (§2.3) |
-| Claude Code | `/<tool> enable` / `/<tool> disable [project\|local]` | The same, via the tool's MCP server |
+| CLI | `<tool> enable\|disable [--scope project\|local]` (default `local`), run in the repo | The scope's marker, import and grants (§2.3) |
+| Claude Code | `/<tool> enable\|disable [project\|local]` (default `local`) | The same, via the tool's MCP server |
 
 The two must be behaviorally interchangeable for the enablement decision: a
 marker written by `/<tool> enable` is identical to one written by
