@@ -200,9 +200,11 @@ caller that does not need the outcome, such as the command line, stops there.
   few wait, and a waiting hook is one of the named sync exceptions, within the
   hook budget. A waiting hook that guards a tool call fails closed: when the
   daemon is unreachable, the call is blocked.
-- **Retries.** Every write carries a client-chosen request id. A repeat of the
-  same id returns the first result and does not run the operation again, so a
-  retried POST after a dropped connection is safe.
+- **Retries.** Every write carries a client-chosen request id. The daemon
+  keeps recent request ids with their results and checks them before it
+  records a write. A repeat of the same id returns the first result and does
+  not run the operation again, so a retried POST after a dropped connection is
+  safe. How long ids are kept is set in the daemon protocol standard.
 - **Errors.** A malformed request is rejected at once with a 4xx. A failure
   found later is the job's final state, fetched like a result and announced by
   a notice.
@@ -590,7 +592,7 @@ implement interfaces that `operations` define.
 | Claude Code | MCP over stdio to `mcp-proxy`, then a WebSocket to `mcp`. Tool calls and channel notifications share that connection |
 | Claude Code hooks | `mcp-proxy` sends the hook payload to `rest` and prints the reply |
 | Devin, opencode | MCP over HTTP straight to `mcp`, or through `mcp-proxy` where the tool cannot present a client certificate. opencode also runs a plugin that stamps the session and delivers notices |
-| pi | Its extension is TypeScript running in pi's own process. It calls `rest` and listens on `events` directly. There is no TypeScript client class |
+| pi | Its extension is TypeScript running in pi's own process, and there is no TypeScript client class. It reaches `rest` and `events` directly or by running the tool's command line; which is decided per tool |
 
 ## 12. Tools without a daemon
 
@@ -641,7 +643,7 @@ it found. `--plugins=none` installs for none.
 |---------|-----------------------------------|
 | `claude` | `mcp-proxy` (by `brew install`) and the Claude Code plugin, which registers `mcp-proxy` and the hooks |
 | `devin`, `opencode` | An MCP server entry for the daemon's MCP interface, with the client certificate. For opencode, also the plugin that stamps the session and delivers notices |
-| `pi` | The pi extension, which calls the daemon's REST and events interfaces |
+| `pi` | The pi extension, which reaches the daemon's REST and events interfaces directly or through the tool's command line |
 
 How each AI tool is detected is per tool and not yet written down.
 
