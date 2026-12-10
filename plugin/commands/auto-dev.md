@@ -48,11 +48,6 @@ sub-agent, a postcondition check, and failure recovery or diagnosis also run
 launcher line above in the sub-agent's prompt. Every other command runs as
 written in its playbook.
 
-Pass this launcher rule to every judgment agent you delegate to, in its context.
-A judgment step can run `punt` itself (the release playbook's recovery resumes
-with `punt release run --resume-from`), and it must use the same working-tree CLI
-as the script steps.
-
 IMPORTANT: `${CLAUDE_PLUGIN_ROOT}` is used ONLY to locate plugin files (the
 `auto` skill and the playbook YAML). All preconditions and steps execute in the
 user's current working directory — the project they invoked this command from,

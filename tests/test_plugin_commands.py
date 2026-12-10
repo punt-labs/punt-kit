@@ -37,18 +37,6 @@ def _named(*names: str) -> list[str]:
     dev = _is_dev_plugin()
     return [n for n in names if dev or not n.endswith("-dev.md")]
 
-# A release swaps the plugin to its production name and deletes the -dev commands
-# on the release branch. The development cases exist only in the development state.
-_MANIFEST = _ROOT / "plugin" / ".claude-plugin" / "plugin.json"
-_NAME = json.loads(_MANIFEST.read_text(encoding="utf-8"))["name"]
-_DEV_PLUGIN = _NAME.endswith("-dev")
-_DEV_ONLY = pytest.mark.skipif(not _DEV_PLUGIN, reason="the plugin is in prod state")
-
-
-def _cases(prod: list[str], dev: list[str]) -> list[str]:
-    """Return the production cases, plus the development ones in the dev state."""
-    return [*prod, *dev] if _DEV_PLUGIN else prod
-
 
 def _text(name: str) -> str:
     return (_COMMANDS / name).read_text(encoding="utf-8")

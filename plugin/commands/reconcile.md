@@ -29,9 +29,7 @@ Also read the project's `CLAUDE.md` if it exists — it may document intentional
 
 ### 1. Run Deterministic Audit
 
-Run the mechanical checks first. Wrap the project path in single quotes, writing
-each single quote inside it as `'\''`, and never paste the raw `$ARGUMENTS` text
-into the command:
+Run the mechanical checks first:
 
 Wrap the project path in single quotes, `'<project-path>'`, so the shell
 expands nothing inside it, and write each single quote inside the path as
