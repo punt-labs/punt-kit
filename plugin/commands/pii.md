@@ -16,8 +16,13 @@ Arguments: $ARGUMENTS (defaults to `.` if empty; pass `--staged` for pre-commit 
 
 Run the PII scanner:
 
+Build the command from the arguments: the project path as one quoted shell
+word (`"<project-path>"`, `"."` when none is given), then each flag as its own
+word. Never paste the raw `$ARGUMENTS` text into the command: a path with a
+space must reach the CLI as one argument.
+
 ```bash
-punt repo scan-pii $ARGUMENTS
+punt repo scan-pii "<project-path>" [--staged] [--config "<file>"]
 ```
 
 Report the output to the user. If findings are detected, explain each category and suggest remediation (replace personal emails with org identity, use relative paths, etc.).

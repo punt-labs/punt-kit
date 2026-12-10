@@ -20,8 +20,13 @@ Run in the user's current directory. `${CLAUDE_PLUGIN_ROOT}` is punt-kit's
 `plugin/` subdirectory; `--project` selects its parent as the source project
 without changing the current directory or the meaning of relative target paths.
 
+Build the command from the arguments: the project path as one quoted shell
+word (`"<project-path>"`, `"."` when none is given), then each flag as its own
+word. Never paste the raw `$ARGUMENTS` text into the command: a path with a
+space must reach the CLI as one argument.
+
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo scan-pii $ARGUMENTS
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo scan-pii "<project-path>" [--staged] [--config "<file>"]
 ```
 
 Report the output to the user. If findings are detected, explain each category and suggest remediation (replace personal emails with org identity, use relative paths, etc.).
