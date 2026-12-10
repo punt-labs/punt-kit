@@ -89,9 +89,10 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - The plugin's `init`, `audit`, `pii` and `reconcile` commands, and their
-  `-dev` copies, pass a project path as one quoted shell word. Before, they
-  pasted the raw arguments into the command line, so a path with a space
-  reached the CLI as several arguments.
+  `-dev` copies, pass a project path as one single-quoted shell word, with
+  the escape for a quote inside it, and add a flag only when the user passed
+  it. Before, they pasted the raw arguments into the command line, so a path
+  with a space reached the CLI as several arguments.
 - `/punt:init` detects the language with the read-only `punt repo audit` and
   asks before writing anything. Before, its detection step ran
   `punt repo init --language ""`, which created `docs.yml`, `CLAUDE.md`,

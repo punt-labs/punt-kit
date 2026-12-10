@@ -32,7 +32,7 @@ Also read the project's `CLAUDE.md` if it exists — it may document intentional
 Run the mechanical checks first:
 
 ```bash
-punt repo audit "<project-path>"
+punt repo audit '<project-path>'
 ```
 
 Report the output to the user. The deterministic layer catches missing files, config
