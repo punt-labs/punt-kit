@@ -232,6 +232,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The tool-enable standard requires `--scope project|local` on every tool's
+  `enable` and `disable`, with a bare call meaning `local`, so tool
+  permissions land in `.claude/settings.local.json`. TED-32 no longer lets a
+  tool without `--scope` keep a shared bare `enable`, or take two releases to
+  switch, and `punt repo audit` (TED-30) fails a tool without `--scope`.
 - The release engine and the permissions audit no longer import the
   adapters they read through. Phases get release metadata and JSON
   documents through the `ReleaseOps` port they already receive

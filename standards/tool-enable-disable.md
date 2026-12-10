@@ -142,6 +142,10 @@ as Claude Code names its settings scopes:
 | Shared | `--scope project` | everyone who clones | `.punt-labs/<tool>/enabled` (committed) | `.punt-labs/<tool>/CLAUDE.md` (committed) | `@.punt-labs/<tool>/CLAUDE.md` in `<repo>/CLAUDE.md` | `.claude/settings.json` |
 | Personal | `--scope local` (default) | this checkout only | `.punt-labs/local/<tool>/enabled` (ignored) | `.punt-labs/local/<tool>/CLAUDE.md` (ignored) | `@.punt-labs/local/<tool>/CLAUDE.md` in `<repo>/CLAUDE.local.md` | `.claude/settings.local.json` |
 
+Every tool's `enable` and `disable` accept `--scope project|local`, on the CLI
+and on the MCP tool (§2.14), and a bare call is `local`. A tool without
+`--scope` does not conform; there is no shared-only form.
+
 ### TED-8: Write personal scope only to ignored, untracked paths
 
 **Applies to:** python, go
@@ -746,6 +750,9 @@ only punt's own.
   guidance loads into every session forever; flag it. (This is the
   uninstall-without-disable and rename-without-disable gap that directory checks
   alone cannot catch.)
+- **Scoped, local by default.** For every enabled tool on `PATH`,
+  `<tool> enable --help` and `<tool> disable --help` list `--scope` with
+  `local` as the default (§2.3). A tool missing either fails.
 - **No duplicates.** No import line appears more than once.
 - **No legacy markers.** No `<!-- punt:begin … -->` / `<!-- punt:end … -->`
   managed sections and no `<!-- punt:mandatory-reading -->` block remain in any
@@ -786,13 +793,9 @@ Repos enabled before the scope split stay enabled: every marker, guide, import
 and grant that `enable` wrote was shared scope, so none moves. What changes:
 
 - A bare `<tool> enable` now means personal scope. Scripts, playbooks and docs
-  that enable a tool for a team pass `--scope project`. A tool that does not
-  offer `--scope` keeps bare `enable` and `disable` as shared scope, and its README says so.
-  The default changes in two releases. First the tool accepts `--scope
-  project|local` while bare `enable` and bare `disable` stay shared; callers' rollout scripts
-  (`biff-enable-rollout.sh`, `tool-all.sh` and the like) then pass `--scope
-  project` and require that release. Only a later release makes both bare verbs
-  local, together.
+  that enable a tool for a team pass `--scope project`. A release that adds
+  `--scope` makes both bare verbs local in that same release; no release ships
+  a bare `enable` or `disable` that writes shared scope.
 - A loop that runs `<tool> enable` for every tool at agent start is removed, or
   limited to repos where the tool is already enabled, and honors the opt-out;
   under the no-op rule (§2.3) it then changes no bytes.
