@@ -23,7 +23,7 @@ Follow the same process as `/punt:reconcile`, with three differences.
    paste the raw `$ARGUMENTS` text into the command:
 
    ```bash
-   uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> '<project-path>'
+   uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> [flags] -- '<project-path>'
    ```
 
 2. Read the standards from the working tree, `${CLAUDE_PLUGIN_ROOT}/../standards/`,

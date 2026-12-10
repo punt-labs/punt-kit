@@ -29,10 +29,12 @@ Also read the project's `CLAUDE.md` if it exists — it may document intentional
 
 ### 1. Run Deterministic Audit
 
-Run the mechanical checks first:
+Run the mechanical checks first. Wrap the project path in single quotes, writing
+each single quote inside it as `'\''`, and never paste the raw `$ARGUMENTS` text
+into the command:
 
 ```bash
-punt repo audit '<project-path>'
+punt repo audit -- '<project-path>'
 ```
 
 Report the output to the user. The deterministic layer catches missing files, config

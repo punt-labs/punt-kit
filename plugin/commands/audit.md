@@ -22,7 +22,7 @@ single quote inside the path as `'\''`. Never paste the raw `$ARGUMENTS`
 text into the command. Use `'.'` when no path is given. Add a flag only when the user passed it.
 
 ```bash
-punt repo audit '<project-path>' [--fix] [--lint-markdown]
+punt repo audit [--fix] [--lint-markdown] -- '<project-path>'
 ```
 
 Report the output to the user. Summarize the pass/fail results.

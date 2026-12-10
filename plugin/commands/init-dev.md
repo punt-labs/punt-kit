@@ -27,7 +27,7 @@ text into the command. Use `'.'` when no path is given.
 First, detect the language with the read-only audit. It writes nothing:
 
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo audit '<project-path>'
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo audit -- '<project-path>'
 ```
 
 Read the `Language:` line of its header. A project that is not set up yet
@@ -37,13 +37,13 @@ user which language the project uses (python, node, go, swift) with
 AskUserQuestion, then scaffold with that language:
 
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo init --language <chosen-language> '<project-path>'
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo init --language <chosen-language> -- '<project-path>'
 ```
 
 If a language was detected, scaffold with it:
 
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo init '<project-path>'
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo init -- '<project-path>'
 ```
 
 Report the output to the user. Explain what files were generated and what manual steps remain.

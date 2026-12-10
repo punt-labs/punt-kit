@@ -23,10 +23,10 @@ without changing the current directory or the meaning of relative target paths.
 Build the command from the arguments. Wrap the project path in single quotes, `'<project-path>'`, so the shell
 expands nothing inside it (no `$`, backtick or space handling); write each
 single quote inside the path as `'\''`. Never paste the raw `$ARGUMENTS`
-text into the command. Use `'.'` when no path is given. Add a flag only when the user passed it.
+text into the command. Use `'.'` when no path is given. Add a flag only when the user passed it. The same quoting rule applies to the `--config` filename.
 
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo scan-pii '<project-path>' [--staged] [--config '<file>']
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt repo scan-pii [--staged] [--config '<file>'] -- '<project-path>'
 ```
 
 Report the output to the user. If findings are detected, explain each category and suggest remediation (replace personal emails with org identity, use relative paths, etc.).
