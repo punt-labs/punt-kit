@@ -31,8 +31,14 @@ Also read the project's `CLAUDE.md` if it exists — it may document intentional
 
 Run the mechanical checks first:
 
+Wrap the project path in single quotes, `'<project-path>'`, so the shell
+expands nothing inside it, and write each single quote inside the path as
+`'\''`. Put it last, after `--`, so a path that starts with a dash is not
+read as an option. Never paste the raw `$ARGUMENTS` text into the command.
+Use `'.'` when no path is given.
+
 ```bash
-punt repo audit '<project-path>'
+punt repo audit -- '<project-path>'
 ```
 
 Report the output to the user. The deterministic layer catches missing files, config

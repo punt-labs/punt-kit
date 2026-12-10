@@ -90,17 +90,20 @@ All notable changes to this project will be documented in this file.
 
 - The plugin's `init`, `audit`, `pii` and `reconcile` commands, and their
   `-dev` copies, pass a project path as one single-quoted shell word, with
-  the escape for a quote inside it, and add a flag only when the user passed
-  it. Before, they pasted the raw arguments into the command line, so a path
-  with a space reached the CLI as several arguments.
-- `/punt:init` detects the language with the read-only `punt repo audit` and
-  asks before writing anything. Before, its detection step ran
+  the escape for a quote inside it, after `--`, and add a flag only when the
+  user passed it. Before, they pasted the raw arguments into the command
+  line, so a path with a space reached the CLI as several arguments, and a
+  directory named `--fix` turned on the audit's repairs.
+- `/punt:init` detects the language with the read-only, local
+  `punt status --json` and asks before writing anything. Before, its detection step ran
   `punt repo init --language ""`, which created `docs.yml`, `CLAUDE.md`,
   `.claude/settings.json` and `.gitignore` entries before the language
   question. It now offers Go along with Python, Node and Swift.
 - `/punt-dev:reconcile-dev` reads standards and templates from the working
   tree, and `/punt-dev:auto-dev` runs a playbook's `punt` steps from the
   working tree, so both exercise local changes before they are published.
+  auto-dev's rule covers judgment steps and failure recovery, not only
+  script steps.
 - punt-kit's own plugin is back in its development state on main (PL-2006).
   The v0.20.0 release swapped it to the production name `punt` and dropped
   the `-dev` commands, and its post-release step never ran, so a

@@ -67,11 +67,13 @@ Two rules follow, and both are load-bearing:
   outside itself at runtime.** A command or skill may name a path under the
   plugin root or under the *consumer's* repo, not a path elsewhere in this
   repo — that path will not exist on an installed plugin. The one deliberate
-  exception is the `-dev` commands' `uv run --project
-  "${CLAUDE_PLUGIN_ROOT}/.."`, which needs this repo's `pyproject.toml` while
-  preserving the consumer's working directory; those
-  commands are stripped from every release, so they only ever run against a
-  checkout.
+  exception is the `-dev` commands, which may reach this repo through
+  `${CLAUDE_PLUGIN_ROOT}/..`: `uv run --project "${CLAUDE_PLUGIN_ROOT}/.."`
+  runs the checkout's CLI while preserving the consumer's working directory,
+  and `/punt-dev:reconcile-dev` reads the checkout's `standards/` and
+  `src/punt_kit/templates/`. Those commands are stripped from every release,
+  so they only ever run against a checkout; `tests/test_plugin_commands.py`
+  fails any other command that names `${CLAUDE_PLUGIN_ROOT}/..`.
 - **`claude --plugin-dir plugin`**, not `--plugin-dir .`. The plugin root has
   to be the same directory the `git-subdir` marketplace source checks out, or
   a dev session resolves `${CLAUDE_PLUGIN_ROOT}` differently from a real

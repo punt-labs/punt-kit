@@ -19,11 +19,12 @@ Project path: $ARGUMENTS (defaults to `.` if empty)
 Follow the same process as `/punt:reconcile`, with three differences.
 
 1. Run every `punt` CLI call from the working tree. Wrap the project path in
-   single quotes, writing each single quote inside it as `'\''`, and never
-   paste the raw `$ARGUMENTS` text into the command:
+   single quotes, writing each single quote inside it as `'\''`, and put it
+   last, after `--`, so a path that starts with a dash is not read as an
+   option. Never paste the raw `$ARGUMENTS` text into the command:
 
    ```bash
-   uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> '<project-path>'
+   uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> [options] -- '<project-path>'
    ```
 
 2. Read the standards from the working tree, `${CLAUDE_PLUGIN_ROOT}/../standards/`,

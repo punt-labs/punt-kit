@@ -17,12 +17,14 @@ Arguments: $ARGUMENTS (defaults to `.` if empty; pass `--fix` to auto-create mis
 Run the audit command:
 
 Build the command from the arguments. Wrap the project path in single quotes, `'<project-path>'`, so the shell
-expands nothing inside it (no `$`, backtick or space handling); write each
-single quote inside the path as `'\''`. Never paste the raw `$ARGUMENTS`
-text into the command. Use `'.'` when no path is given. Add a flag only when the user passed it.
+expands nothing inside it, and write each single quote inside the path as
+`'\''`. Put it last, after `--`, so a path that starts with a dash is not
+read as an option. Never paste the raw `$ARGUMENTS` text into the command.
+Use `'.'` when no path is given. Add a flag
+only when the user passed it.
 
 ```bash
-punt repo audit '<project-path>' [--fix] [--lint-markdown]
+punt repo audit [--fix] [--lint-markdown] -- '<project-path>'
 ```
 
 Report the output to the user. Summarize the pass/fail results.
