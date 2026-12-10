@@ -73,7 +73,7 @@ Two rules follow, and both are load-bearing:
   and `/punt-dev:reconcile-dev` reads the checkout's `standards/` and
   `src/punt_kit/templates/`. Those commands are stripped from every release,
   so they only ever run against a checkout; `tests/test_plugin_commands.py`
-  fails any other command that names `${CLAUDE_PLUGIN_ROOT}/..`.
+  fails any other command, skill or playbook that reaches `${CLAUDE_PLUGIN_ROOT}/..`.
 - **`claude --plugin-dir plugin`**, not `--plugin-dir .`. The plugin root has
   to be the same directory the `git-subdir` marketplace source checks out, or
   a dev session resolves `${CLAUDE_PLUGIN_ROOT}` differently from a real

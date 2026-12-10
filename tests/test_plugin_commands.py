@@ -12,7 +12,9 @@ from punt_kit.init import SUPPORTED_LANGUAGES
 
 _PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
 _COMMANDS = _PLUGIN / "commands"
-_FENCE = re.compile(r"^[ \t]*```bash\n(.*?)^[ \t]*```", re.MULTILINE | re.DOTALL)
+_FENCE = re.compile(r"^[ \t]*```[\w-]*\n(.*?)^[ \t]*```", re.MULTILINE | re.DOTALL)
+_CHECKOUT = re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\}?\"?/\.\.")
+_COMMAND_LINE = re.compile(r"^\s*(?:punt|uv run)\b")
 _WORKING_TREE_PUNT = 'uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt'
 _PATH = "<project-path>"
 _SEPARATED_PATH = "-- '<project-path>'"
@@ -40,38 +42,62 @@ def _text(name: str) -> str:
     return (_COMMANDS / name).read_text(encoding="utf-8")
 
 
-def _shell_lines(name: str) -> list[str]:
-    return [
-        line for block in _FENCE.findall(_text(name)) for line in block.splitlines()
-    ]
+def _shell_lines(path: Path) -> list[str]:
+    """Return the command lines of a plugin file.
+
+    In Markdown every fenced block counts, whatever its language tag. A
+    playbook's commands sit in YAML strings, so there any line that starts
+    with ``punt`` or ``uv run`` counts.
+    """
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".md":
+        return [line for block in _FENCE.findall(text) for line in block.splitlines()]
+    return [line for line in text.splitlines() if _COMMAND_LINE.match(line)]
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in _COMMANDS.glob("*.md")))
-def test_the_path_is_one_word_after_the_options(name: str) -> None:
+def _plugin_files() -> list[Path]:
+    return sorted(
+        p for p in _PLUGIN.rglob("*") if p.is_file() and p.suffix in {".md", ".yaml"}
+    )
+
+
+def _shipped(path: Path) -> bool:
+    """Tell whether a release keeps this file; it strips only ``-dev`` commands."""
+    return not (path.parent == _COMMANDS and path.stem.endswith("-dev"))
+
+
+@pytest.mark.parametrize(
+    "path", _plugin_files(), ids=lambda p: str(p.relative_to(_PLUGIN))
+)
+def test_the_path_is_one_word_after_the_options(path: Path) -> None:
     """A path that starts with a dash must not be read as a flag.
 
     Single quotes stop the shell expanding it; ``--`` stops the CLI parsing
     it as an option, so a directory named ``--fix`` cannot turn on repairs.
+    Every occurrence on a line must be separated, not just one of them.
     """
-    shell = _shell_lines(name)
+    shell = _shell_lines(path)
     assert [line for line in shell if "$ARGUMENTS" in line] == []
-    assert [
-        line for line in shell if _PATH in line and _SEPARATED_PATH not in line
-    ] == []
+    unseparated = [
+        line for line in shell if line.count(_PATH) != line.count(_SEPARATED_PATH)
+    ]
+    assert unseparated == []
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in _COMMANDS.glob("*.md")))
-def test_production_commands_stay_inside_the_plugin(name: str) -> None:
+@pytest.mark.parametrize(
+    "path",
+    [p for p in _plugin_files() if _shipped(p)],
+    ids=lambda p: str(p.relative_to(_PLUGIN)),
+)
+def test_shipped_files_stay_inside_the_plugin(path: Path) -> None:
     """Only a ``-dev`` command, which a release strips, may reach the checkout."""
-    if name.endswith("-dev.md"):
-        pytest.skip("a -dev command runs only against a punt-kit checkout")
-    assert "${CLAUDE_PLUGIN_ROOT}/.." not in _text(name)
+    assert _CHECKOUT.findall(path.read_text(encoding="utf-8")) == []
 
 
 @pytest.mark.parametrize("name", _named("init.md", "init-dev.md"))
 def test_init_detects_the_language_without_an_audit(name: str) -> None:
     """Detection is read-only and local: no init run, no GitHub calls."""
-    shell = _shell_lines(name)
+    shell = _shell_lines(_COMMANDS / name)
     assert not any('--language ""' in line for line in shell)
     first = next(line for line in shell if line.strip())
     assert f"punt status --json {_SEPARATED_PATH}" in first
