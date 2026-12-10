@@ -90,7 +90,9 @@ For each step in order:
 
 1. Print: `[step N/M] <description> (judgment)`
 2. Delegate to a sub-agent via the Agent tool with `run_in_background: true`.
-   The sub-agent receives the `context` field and all parameter values.
+   The sub-agent receives the `context` field and all parameter values, plus
+   any launcher override the invoking command set for `punt` commands, which
+   the sub-agent must apply to every `punt` command it runs.
 3. Do NOT wait — remain responsive to user messages.
 4. When the sub-agent completes (notification), read its result.
 5. If the step has a postcondition, run its `check` command.
