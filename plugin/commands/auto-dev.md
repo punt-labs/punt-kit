@@ -34,8 +34,19 @@ defined in the `auto` skill (`${CLAUDE_PLUGIN_ROOT}/skills/auto/SKILL.md`).
 
 Read the skill file first, then execute the playbook.
 
-This selects the working tree's playbook and executor instructions. Each step
-runs the command written in its playbook; a `punt` step uses the installed CLI.
+This selects the working tree's playbook and executor instructions, and runs
+the working tree's CLI: wherever a step's command starts with the word `punt`, run it as
+
+```text
+uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <rest of the command>
+```
+
+so a change to punt-kit is exercised before it is published. The rule covers
+every `punt` call of the run, not only script steps: a judgment step's
+sub-agent, a postcondition check, and failure recovery or diagnosis also run
+`punt` this way. When you delegate a judgment step, include this rule and the
+launcher line above in the sub-agent's prompt. Every other command runs as
+written in its playbook.
 
 IMPORTANT: `${CLAUDE_PLUGIN_ROOT}` is used ONLY to locate plugin files (the
 `auto` skill and the playbook YAML). All preconditions and steps execute in the

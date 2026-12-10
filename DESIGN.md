@@ -1890,10 +1890,13 @@ is whatever `${CLAUDE_PLUGIN_ROOT}` names, not a fixed set of directory
 names.** Grep for `${CLAUDE_PLUGIN_ROOT}` before the move and move everything
 it reaches.
 
-The single deliberate outward reference that remains is the `-dev` commands'
-`uv run --directory ${CLAUDE_PLUGIN_ROOT}/..`, which needs this repo's
-`pyproject.toml`. `release-plugin.sh` deletes every `*-dev.md` from the tagged
-commit, so no released plugin contains it.
+The deliberate outward references that remain are all in the `-dev`
+commands: `uv run --project "${CLAUDE_PLUGIN_ROOT}/.."`, which needs this
+repo's `pyproject.toml`, and `/punt-dev:reconcile-dev`'s reads of
+`${CLAUDE_PLUGIN_ROOT}/../standards/` and `../src/punt_kit/templates/`, which
+make it check a project against the checkout's standards rather than a
+published copy. `release-plugin.sh` deletes every `*-dev.md` from the tagged
+commit, so no released plugin contains them.
 
 ### Cone mode still ships every repo-root file
 

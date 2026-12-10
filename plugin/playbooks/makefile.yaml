@@ -24,9 +24,11 @@ steps:
     type: llm
     context: |
       For each project in the target list, run:
-        punt repo seed makefile <project-path>
+        punt repo seed makefile [--dry-run] -- '<project-path>'
 
-      If dry_run is true, add --dry-run.
+      Add --dry-run only when dry_run is true. Wrap the project path in single
+      quotes, writing each single quote inside it as '\'', and keep it last,
+      after --, so a path that starts with a dash is not read as an option.
 
       Report which projects had changes and which were already up to date.
       Skip non-Python projects with a note.

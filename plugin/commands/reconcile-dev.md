@@ -16,11 +16,22 @@ Project path: $ARGUMENTS (defaults to `.` if empty)
 
 ## Process
 
-Follow the same process as `/punt:reconcile`, but replace any `punt` CLI calls with:
+Follow the same process as `/punt:reconcile`, with three differences.
 
-```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> $ARGUMENTS
-```
+1. Run every `punt` CLI call from the working tree. Wrap the project path in
+   single quotes, writing each single quote inside it as `'\''`, and put it
+   last, after `--`, so a path that starts with a dash is not read as an
+   option. Never paste the raw `$ARGUMENTS` text into the command:
+
+   ```bash
+   uv run --project "${CLAUDE_PLUGIN_ROOT}/.." punt <subcommand> [options] -- '<project-path>'
+   ```
+
+2. Read the standards from the working tree, `${CLAUDE_PLUGIN_ROOT}/../standards/`,
+   wherever the target project is. Do not look for a sibling `../punt-kit` and
+   do not fetch them from GitHub: this command exists to test the local edits.
+
+3. Read templates from `${CLAUDE_PLUGIN_ROOT}/../src/punt_kit/templates/`.
 
 Run in the user's current directory. `${CLAUDE_PLUGIN_ROOT}` is punt-kit's
 `plugin/` subdirectory; `--project` selects its parent as the source project
