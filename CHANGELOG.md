@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-11
+
 ### Added
 
 - The Makefile standard has a `model-check` target and rule 7: fuzz and ProB
