@@ -181,7 +181,10 @@ display = [
    except ModuleNotFoundError as exc:
        heavy_modules = {"imgui_bundle", "numpy", "PIL"}
        if exc.name and exc.name.split(".")[0] in heavy_modules:
-           typer.echo(f"{exc.name} is missing: the install is incomplete; re-run install.sh", err=True)
+           typer.echo(
+               f"{exc.name} is missing: the install is incomplete; re-run install.sh",
+               err=True,
+           )
            raise typer.Exit(code=1) from None
        raise
    ```
