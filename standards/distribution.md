@@ -58,40 +58,28 @@ already have the binary on PATH.
 
 ### Install everything
 
-**We install everything for the user, because users do not want an overly
-complex installation.** The one install command delivers every feature the
-product has.
+**One command. It installs everything, for everyone.** Users do not want an
+overly complex installation, so a product has exactly one install command, the
+pinned `curl ... install.sh | sh`, and it delivers every feature the product has.
 
-- No feature is opt-in. No feature needs a second install step, an extra the
-  user must name, or a flag that enables it. Per-repo `<tool> enable` and a
-  Claude Code restart are activation, not installation, and are unaffected.
-- The installer provisions the system libraries a feature needs (for example
-  mpv for audio playback, or PortAudio on Linux for microphone capture). On
-  success it never tells the user to go install something. When provisioning
-  fails, or the operator opted out of system packages, the installer exits
-  non-zero or warns, naming the package.
-- After a normal install, the tool's `doctor` never reports "install X to get
-  Y". If it does, the installer is broken, and `doctor` reports it as a
-  failure.
-- A packaging extra may exist in `[project.optional-dependencies]` as an
-  internal detail, but `install.sh`, the manual-install command and every other
-  documented CLI or plugin install path always include it (see the EXTRAS pin
-  below). Library use through `uv add` installs base dependencies by design and
-  is the one path that may omit an extra.
+- The README shows that one command and no other install path: no manual
+  `uv tool install` variant, no "lightweight" or CLI-only variant, no
+  download-and-verify variant.
+- `install.sh` has no opt-out flags or environment variables. It installs
+  every feature, every packaging extra (see the EXTRAS pin below) and every
+  system library a feature needs (for example mpv, and PortAudio on Linux).
+  Steps that need a program the host lacks, such as the Claude Code plugin
+  without `claude`, are skipped automatically, not by user choice.
+- If the installer cannot install something, it exits non-zero naming the
+  package. On success it never tells the user to go install anything.
+- Upgrading is running the same command again.
+- After the install, the tool's `doctor` never reports "install X to get Y".
+  If it does, the installer is broken, and `doctor` reports it as a failure
+  that says to re-run the install command.
+- Per-repo `<tool> enable` and a Claude Code restart are activation, not
+  installation.
 
-### Trust tiers
-
-Every project README must present three install tiers so users choose their
-own trust level:
-
-| Tier | What the user does | Trust model |
-|------|--------------------|-------------|
-| **Convenience** | `curl -fsSL .../<SHA>/install.sh \| sh` | Trusts the pinned SHA + HTTPS + GitHub |
-| **Inspect** | Download, `cat install.sh`, then `sh install.sh` | Reads the script before executing |
-| **Verify** | Download, `shasum -a 256`, compare hash, then run | Cryptographic verification against published hash |
-
-The README should use the convenience tier as the primary code block, with
-the other two tiers in expandable `<details>` sections:
+The README Quick Start is:
 
 ```markdown
 ## Quick Start
@@ -99,49 +87,7 @@ the other two tiers in expandable `<details>` sections:
 \`\`\`bash
 curl -fsSL https://raw.githubusercontent.com/punt-labs/<repo>/<SHA>/install.sh | sh
 \`\`\`
-
-<details>
-<summary>Manual install (if you already have uv)</summary>
-
-\`\`\`bash
-uv tool install 'punt-<name>[<extras>]'   # every extra the project declares; plain punt-<name> when it has none
-<name> install
-<name> doctor
-\`\`\`
-
-</details>
-
-<details>
-<summary>Lightweight install (library use only)</summary>
-
-If you only need the client library from Python (no display server / no CLI):
-
-\`\`\`bash
-uv add punt-<name>
-\`\`\`
-
-This pulls only the lightweight base deps, for importing the client library from
-Python. The CLI and plugin install paths above always include every extra.
-
-</details>
-
-<details>
-<summary>Verify before running</summary>
-
-\`\`\`bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/<repo>/<SHA>/install.sh -o install.sh
-shasum -a 256 install.sh
-cat install.sh
-sh install.sh
-\`\`\`
-
-</details>
 ```
-
-The lightweight install tier only applies to projects with
-[dependency layering](python.md#dependency-layering). Projects where all deps
-are lightweight (e.g., biff, quarry) don't need it — `uv add punt-<name>`
-already installs everything.
 
 ### install.sh requirements
 
