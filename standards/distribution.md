@@ -30,8 +30,8 @@ front end (App Store, TestFlight, Homebrew), outside the four client surfaces.
 
 ## Install Principle
 
-**One command per use case.** A user should be able to install exactly what they
-need with a single command. Every Python project that requires multiple steps
+**One command per use case.** A user installs everything a use case offers with
+a single command. Every Python project that requires multiple steps
 (install binary, register MCP server, configure plugin) must ship an
 `install.sh` that collapses them into a single `curl | sh`:
 
@@ -56,19 +56,30 @@ already have the binary on PATH.
 | Python library | `uv add punt-quarry` |
 | Claude Desktop | Double-click `.mcpb` bundle |
 
-### Trust tiers
+### Install everything
 
-Every project README must present three install tiers so users choose their
-own trust level:
+**One command. It installs everything, for everyone.** Users do not want an
+overly complex installation, so a product has exactly one install command, the
+pinned `curl ... install.sh | sh`, and it delivers every feature the product has.
 
-| Tier | What the user does | Trust model |
-|------|--------------------|-------------|
-| **Convenience** | `curl -fsSL .../<SHA>/install.sh \| sh` | Trusts the pinned SHA + HTTPS + GitHub |
-| **Inspect** | Download, `cat install.sh`, then `sh install.sh` | Reads the script before executing |
-| **Verify** | Download, `shasum -a 256`, compare hash, then run | Cryptographic verification against published hash |
+- The README shows that one command and no other install path: no manual
+  `uv tool install` variant, no "lightweight" or CLI-only variant, no
+  download-and-verify variant.
+- `install.sh` has no opt-out flags or environment variables. It installs
+  every feature, every packaging extra (see the EXTRAS pin below) and every
+  system library a feature needs (for example mpv, and PortAudio on Linux).
+  Steps that need a program the host lacks, such as the Claude Code plugin
+  without `claude`, are skipped automatically, not by user choice.
+- If the installer cannot install something, it exits non-zero naming the
+  package. On success it never tells the user to go install anything.
+- Upgrading is running the same command again.
+- After the install, the tool's `doctor` never reports "install X to get Y".
+  If it does, the installer is broken, and `doctor` reports it as a failure
+  that says to re-run the install command.
+- Per-repo `<tool> enable` and a Claude Code restart are activation, not
+  installation.
 
-The README should use the convenience tier as the primary code block, with
-the other two tiers in expandable `<details>` sections:
+The README Quick Start is:
 
 ```markdown
 ## Quick Start
@@ -76,49 +87,7 @@ the other two tiers in expandable `<details>` sections:
 \`\`\`bash
 curl -fsSL https://raw.githubusercontent.com/punt-labs/<repo>/<SHA>/install.sh | sh
 \`\`\`
-
-<details>
-<summary>Manual install (if you already have uv)</summary>
-
-\`\`\`bash
-uv tool install punt-<name>        # or 'punt-<name>[display]' if project has heavy extras
-<name> install
-<name> doctor
-\`\`\`
-
-</details>
-
-<details>
-<summary>Lightweight install (library use only)</summary>
-
-If you only need the client library from Python (no display server / no CLI):
-
-\`\`\`bash
-uv add punt-<name>
-\`\`\`
-
-This pulls only the lightweight base deps. Heavy extras (GPU rendering, image
-processing) are available via `punt-<name>[display]`.
-
-</details>
-
-<details>
-<summary>Verify before running</summary>
-
-\`\`\`bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/<repo>/<SHA>/install.sh -o install.sh
-shasum -a 256 install.sh
-cat install.sh
-sh install.sh
-\`\`\`
-
-</details>
 ```
-
-The lightweight install tier only applies to projects with
-[dependency layering](python.md#dependency-layering). Projects where all deps
-are lightweight (e.g., biff, quarry) don't need it — `uv add punt-<name>`
-already installs everything.
 
 ### install.sh requirements
 
@@ -189,9 +158,10 @@ scripts:
   non-deterministic: `uv tool install` fetches latest from PyPI, which may not match the
   SHA pinned in `install-all.sh` or the project README. This has caused real version
   downgrade bugs in production.
-- **EXTRAS pin (when applicable)** — projects with heavy optional deps (see
-  [dependency layering](python.md#dependency-layering)) must declare `EXTRAS="display"`
-  near the top and install with `"$PACKAGE[$EXTRAS]==$VERSION"`. The extras name must
+- **EXTRAS pin** — every project with a `[project.optional-dependencies]` extra
+  that a feature needs (see [dependency layering](python.md#dependency-layering))
+  must declare it, e.g. `EXTRAS="display"`, near the top and install with
+  `"$PACKAGE[$EXTRAS]==$VERSION"`, per [Install everything](#install-everything). The extras name must
   match the `[project.optional-dependencies]` section in `pyproject.toml`. Include the
   extras in failure messages so users see the exact command that failed.
 - **Ends with `doctor`** — run the project's health check to verify the install.

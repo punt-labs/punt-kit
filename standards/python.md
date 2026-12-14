@@ -173,7 +173,7 @@ display = [
 
 1. **`__init__.py` must be importable without heavy extras.** Only export symbols from modules that resolve with base deps. If a module imports a heavy dep at the top level (e.g., `import numpy`), do not import that module from `__init__.py`.
 
-2. **Guard CLI commands that need heavy deps.** Catch `ModuleNotFoundError`, check `exc.name` against known heavy modules, and print a helpful install hint. Re-raise for unrelated modules so real bugs aren't masked:
+2. **Guard CLI commands that need heavy deps.** The normal install always includes every extra ([Install everything](distribution.md#install-everything)), so a missing heavy module means a broken install. Catch `ModuleNotFoundError`, check `exc.name` against known heavy modules, and tell the user to re-run the installer — never to install an extra by hand. Re-raise for unrelated modules so real bugs aren't masked:
 
    ```python
    try:
@@ -181,14 +181,17 @@ display = [
    except ModuleNotFoundError as exc:
        heavy_modules = {"imgui_bundle", "numpy", "PIL"}
        if exc.name and exc.name.split(".")[0] in heavy_modules:
-           typer.echo("Install with: pip install 'my-package[display]'", err=True)
+           typer.echo(
+               f"{exc.name} is missing: the install is incomplete; re-run install.sh",
+               err=True,
+           )
            raise typer.Exit(code=1) from None
        raise
    ```
 
 3. **CI workflows must install all extras.** `uv sync --frozen --extra dev --extra display`. The full test suite exercises heavy modules even though library consumers don't need them.
 
-4. **`doctor` treats heavy extras as optional.** Report missing display deps as informational, not as failures.
+4. **`doctor` reports a missing extra as a failure.** The normal install includes every extra, so a missing one is an installer defect. Report it as a failure that names the missing module and says to re-run the installer.
 
 The pattern works because the original code already uses lazy imports — CLI commands import heavy modules inside function bodies, not at module top level. If your code doesn't do this yet, refactor imports to be lazy before splitting deps.
 
