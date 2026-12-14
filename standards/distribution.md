@@ -30,8 +30,8 @@ front end (App Store, TestFlight, Homebrew), outside the four client surfaces.
 
 ## Install Principle
 
-**One command per use case.** A user should be able to install exactly what they
-need with a single command. Every Python project that requires multiple steps
+**One command per use case.** A user installs everything a use case offers with
+a single command. Every Python project that requires multiple steps
 (install binary, register MCP server, configure plugin) must ship an
 `install.sh` that collapses them into a single `curl | sh`:
 
@@ -63,15 +63,21 @@ complex installation.** The one install command delivers every feature the
 product has.
 
 - No feature is opt-in. No feature needs a second install step, an extra the
-  user must name, or a flag that enables it.
+  user must name, or a flag that enables it. Per-repo `<tool> enable` and a
+  Claude Code restart are activation, not installation, and are unaffected.
 - The installer provisions the system libraries a feature needs (for example
-  vox installs mpv and PortAudio). It never tells the user to go install
-  something.
+  mpv for audio playback, or PortAudio on Linux for microphone capture). On
+  success it never tells the user to go install something. When provisioning
+  fails, or the operator opted out of system packages, the installer exits
+  non-zero or warns, naming the package.
 - After a normal install, the tool's `doctor` never reports "install X to get
-  Y". If it does, the installer is broken.
-- A packaging extra may exist in `pyproject.toml` as an internal detail, but
-  `install.sh` and every other documented install path always include it (vox:
-  `install.sh` installs `punt-vox[call]`).
+  Y". If it does, the installer is broken, and `doctor` reports it as a
+  failure.
+- A packaging extra may exist in `[project.optional-dependencies]` as an
+  internal detail, but `install.sh`, the manual-install command and every other
+  documented CLI or plugin install path always include it (see the EXTRAS pin
+  below). Library use through `uv add` installs base dependencies by design and
+  is the one path that may omit an extra.
 
 ### Trust tiers
 
@@ -98,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/punt-labs/<repo>/<SHA>/install.sh |
 <summary>Manual install (if you already have uv)</summary>
 
 \`\`\`bash
-uv tool install punt-<name>        # or 'punt-<name>[display]' if project has heavy extras
+uv tool install 'punt-<name>[<extras>]'   # every extra the project declares; plain punt-<name> when it has none
 <name> install
 <name> doctor
 \`\`\`
@@ -114,8 +120,8 @@ If you only need the client library from Python (no display server / no CLI):
 uv add punt-<name>
 \`\`\`
 
-This pulls only the lightweight base deps. Heavy extras (GPU rendering, image
-processing) are available via `punt-<name>[display]`.
+This pulls only the lightweight base deps, for importing the client library from
+Python. The CLI and plugin install paths above always include every extra.
 
 </details>
 
@@ -206,9 +212,10 @@ scripts:
   non-deterministic: `uv tool install` fetches latest from PyPI, which may not match the
   SHA pinned in `install-all.sh` or the project README. This has caused real version
   downgrade bugs in production.
-- **EXTRAS pin (when applicable)** — projects with heavy optional deps (see
-  [dependency layering](python.md#dependency-layering)) must declare `EXTRAS="display"`
-  near the top and install with `"$PACKAGE[$EXTRAS]==$VERSION"`. The extras name must
+- **EXTRAS pin** — every project with a `[project.optional-dependencies]` extra
+  that a feature needs (see [dependency layering](python.md#dependency-layering))
+  must declare it, e.g. `EXTRAS="display"`, near the top and install with
+  `"$PACKAGE[$EXTRAS]==$VERSION"`, per [Install everything](#install-everything). The extras name must
   match the `[project.optional-dependencies]` section in `pyproject.toml`. Include the
   extras in failure messages so users see the exact command that failed.
 - **Ends with `doctor`** — run the project's health check to verify the install.
