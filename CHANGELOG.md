@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the unused internal `Phase` protocol. The release pipeline continues to run the callables carried by `PhaseStep`.
+
 ## [0.21.0] - 2026-12-11
 
 ### Added
