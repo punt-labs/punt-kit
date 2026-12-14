@@ -56,6 +56,23 @@ already have the binary on PATH.
 | Python library | `uv add punt-quarry` |
 | Claude Desktop | Double-click `.mcpb` bundle |
 
+### Install everything
+
+**We install everything for the user, because users do not want an overly
+complex installation.** The one install command delivers every feature the
+product has.
+
+- No feature is opt-in. No feature needs a second install step, an extra the
+  user must name, or a flag that enables it.
+- The installer provisions the system libraries a feature needs (for example
+  vox installs mpv and PortAudio). It never tells the user to go install
+  something.
+- After a normal install, the tool's `doctor` never reports "install X to get
+  Y". If it does, the installer is broken.
+- A packaging extra may exist in `pyproject.toml` as an internal detail, but
+  `install.sh` and every other documented install path always include it (vox:
+  `install.sh` installs `punt-vox[call]`).
+
 ### Trust tiers
 
 Every project README must present three install tiers so users choose their
