@@ -251,3 +251,32 @@ def test_detect_fails_on_an_unparseable_package_json(tmp_path: Path) -> None:
 
     with pytest.raises(ReleaseError, match=r"package\.json is not valid JSON"):
         detect(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("tool_table", "expected"),
+    [
+        ('[tool.uv.workspace]\nmembers = ["packages/*"]\n', True),
+        ('[tool.uv.workspace]\nexclude = ["packages/old"]\n', False),
+        ("[tool.uv]\npackage = true\n", False),
+        ("[tool.ruff]\nline-length = 88\n", False),
+        ("", False),
+    ],
+)
+def test_a_uv_workspace_is_a_pyproject_that_declares_workspace_members(
+    tmp_path: Path,
+    tool_table: str,
+    *,
+    expected: bool,
+) -> None:
+    """Only ``[tool.uv.workspace] members`` makes a project a uv workspace."""
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nname = "root"\n{tool_table}')
+
+    assert detect(tmp_path).is_uv_workspace is expected
+
+
+def test_a_project_without_a_pyproject_is_not_a_uv_workspace(tmp_path: Path) -> None:
+    """A Node project has no pyproject to declare a workspace in."""
+    (tmp_path / "package.json").write_text('{"name": "web"}')
+
+    assert detect(tmp_path).is_uv_workspace is False

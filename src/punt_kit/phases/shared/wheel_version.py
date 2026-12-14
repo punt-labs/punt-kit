@@ -8,6 +8,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self, cast, final
 
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from punt_kit.phases.shared.timeouts import UV
@@ -85,6 +86,12 @@ class WheelVersionCheck:
     project's ``requires-python`` when it sets one. A module that will not
     import fails the release, and one with no ``__version__`` once imported
     is skipped, with the skip recorded for the release recap.
+
+    In a uv workspace ``dist`` holds every member's wheel as well. Only the
+    root project's wheels are imported, and the probe takes ``dist`` as
+    ``--find-links``: the root pins its members at the release version, which
+    no index has until release CI publishes them, so they must come from the
+    release's own build.
     """
 
     __slots__ = ("_canonical", "_info", "_ops", "_skips", "_version")
@@ -128,6 +135,8 @@ class WheelVersionCheck:
         wheels = sorted(dist.glob("*.whl"))
         if not wheels:
             self._ops.fail(f"no wheel in {dist} to import for the __version__ check")
+        if self._info.is_uv_workspace:
+            wheels = self._root_wheels(dist, wheels)
         for wheel in wheels:
             for module in self._modules_in(wheel):
                 self._verify_wheel(wheel, module)
@@ -140,9 +149,10 @@ class WheelVersionCheck:
             OSError: A source directory could not be read.
         """
         modules = self.module_names() or ("<the one module the wheel ships>",)
+        links = " --find-links dist/" if self._info.is_uv_workspace else ""
         for module in modules:
             self._ops.dry(
-                "uv run --isolated --no-project --with dist/*.whl python -I: "
+                f"uv run --isolated --no-project --with dist/*.whl{links} python -I: "
                 f"import {module}; __version__ == {self._version}"
             )
 
@@ -157,6 +167,18 @@ class WheelVersionCheck:
             OSError: A source directory could not be read.
         """
         return self._choice().names
+
+    def _root_wheels(self, dist: Path, wheels: list[Path]) -> list[Path]:
+        """Select the root project's wheels from a workspace build's ``wheels``."""
+        name = canonicalize_name(self._project_name())
+        own = [w for w in wheels if canonicalize_name(_distribution(w)) == name]
+        if not own:
+            built = ", ".join(w.name for w in wheels)
+            self._ops.fail(
+                f"no wheel of the workspace root {name} in {dist} to import for "
+                f"the __version__ check (built: {built})"
+            )
+        return own
 
     def _choice(self) -> _ModuleChoice:
         """Discover import names and whether the result is conclusive."""
@@ -305,6 +327,7 @@ class WheelVersionCheck:
                 "--no-project",
                 "--with",
                 str(wheel),
+                *self._find_links(wheel),
                 *self._python(),
                 "python",
                 "-I",
@@ -344,6 +367,10 @@ class WheelVersionCheck:
                 f"record {lines[0]!r} (release version {self._version})"
             )
         return record
+
+    def _find_links(self, wheel: Path) -> tuple[str, ...]:
+        """Point ``--find-links`` at the build holding a workspace's members."""
+        return ("--find-links", str(wheel.parent)) if self._info.is_uv_workspace else ()
 
     def _python(self) -> tuple[str, ...]:
         """``--python <requires-python>`` when the project sets one; else nothing."""

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, cast
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,6 +34,17 @@ class ProjectInfo:
     def is_hybrid(self) -> bool:
         """True when the project has both a CLI binary and a plugin shell."""
         return self.is_plugin and len(self.cli_commands) > 0
+
+    @property
+    def is_uv_workspace(self) -> bool:
+        """True when ``pyproject.toml`` declares ``[tool.uv.workspace] members``."""
+        table: dict[str, object] = self.pyproject or {}
+        for key in ("tool", "uv", "workspace"):
+            child = table.get(key)
+            if not isinstance(child, dict):
+                return False
+            table = cast("dict[str, object]", child)
+        return "members" in table
 
     @property
     def plugin_manifest(self) -> Path:
