@@ -1380,7 +1380,12 @@ _BACKEND = (
 )
 
 
-def _workspace(tmp_path: Path, init: str = f'__version__ = "{_RELEASE}"\n') -> Path:
+def _workspace(
+    tmp_path: Path,
+    init: str = f'__version__ = "{_RELEASE}"\n',
+    *,
+    root_backend: str = _BACKEND,
+) -> Path:
     """A uv workspace whose root ``test-pkg`` pins its member at the release.
 
     ``member-pkg`` lives under ``packages/`` and is on no index, as a member
@@ -1390,7 +1395,7 @@ def _workspace(tmp_path: Path, init: str = f'__version__ = "{_RELEASE}"\n') -> P
         tmp_path,
         init,
         pyproject_extra=(
-            f'dependencies = ["{_MEMBER}=={_RELEASE}"]\n{_BACKEND}'
+            f'dependencies = ["{_MEMBER}=={_RELEASE}"]\n{root_backend}'
             f'[tool.uv.workspace]\nmembers = ["packages/{_MEMBER}"]\n'
             f"[tool.uv.sources]\n{_MEMBER} = {{ workspace = true }}\n"
         ),
@@ -1493,7 +1498,20 @@ def test_a_workspace_dry_run_reports_the_member_build(
 
     out = flat(capsys.readouterr().out)
     assert "uv build --all-packages" in out
-    assert "--find-links dist/" in out
+    assert "--with dist/test_pkg-*.whl --find-links dist/" in out
+
+
+def test_a_single_package_dry_run_imports_any_wheel_in_dist(
+    tmp_path: Path, skips: SkipRecorder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _project(tmp_path, "")
+    Phase3Build(
+        detect(root), _RELEASE, dry_run=True, ops=fault_ops(), skips=skips
+    ).run()
+
+    out = flat(capsys.readouterr().out)
+    assert "--with dist/*.whl python" in out
+    assert "--find-links" not in out
 
 
 @pytest.mark.usefixtures("isolated_uv")
@@ -1531,3 +1549,21 @@ def test_a_workspace_build_without_the_root_wheel_fails_naming_what_was_built(
         _check(root, probe.ops(), skips).verify(root / "dist")
 
     assert probe.calls == []
+
+
+@pytest.mark.usefixtures("isolated_uv")
+def test_a_workspace_root_without_a_build_system_fails_saying_to_declare_one(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    """``uv build --all-packages`` skips a root that declares no build backend.
+
+    Real uv builds only the member, so the check names the missing
+    ``[build-system]`` table rather than only listing what was built.
+    """
+    root = _workspace(tmp_path, root_backend="")
+    shutil.rmtree(root / "dist")
+    twine = FaultRule(match=["uvx", "twine", "check"], response=CompletedProcessSpec())
+    ops = fault_ops([twine], passthrough=[_PROBE, ["uv", "build"]])
+
+    with pytest.raises(ReleaseError, match=r"declares no \[build-system\]"):
+        Phase3Build(detect(root), _RELEASE, dry_run=False, ops=ops, skips=skips).run()

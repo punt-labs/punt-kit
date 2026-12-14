@@ -149,10 +149,13 @@ class WheelVersionCheck:
             OSError: A source directory could not be read.
         """
         modules = self.module_names() or ("<the one module the wheel ships>",)
-        links = " --find-links dist/" if self._info.is_uv_workspace else ""
+        wheels = "dist/*.whl"
+        if self._info.is_uv_workspace:
+            root = canonicalize_name(self._project_name()).replace("-", "_")
+            wheels = f"dist/{root}-*.whl --find-links dist/"
         for module in modules:
             self._ops.dry(
-                f"uv run --isolated --no-project --with dist/*.whl{links} python -I: "
+                f"uv run --isolated --no-project --with {wheels} python -I: "
                 f"import {module}; __version__ == {self._version}"
             )
 
@@ -174,9 +177,15 @@ class WheelVersionCheck:
         own = [w for w in wheels if canonicalize_name(_distribution(w)) == name]
         if not own:
             built = ", ".join(w.name for w in wheels)
+            hint = ""
+            if "build-system" not in (self._info.pyproject or {}):
+                hint = (
+                    "; the root declares no [build-system], so uv build "
+                    "--all-packages skips it: add one (standards/python.md)"
+                )
             self._ops.fail(
                 f"no wheel of the workspace root {name} in {dist} to import for "
-                f"the __version__ check (built: {built})"
+                f"the __version__ check (built: {built}){hint}"
             )
         return own
 
