@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, cast
 
@@ -44,13 +45,19 @@ class InstallExtras:
         names = tuple(cast("list[str]", declared))
         # uv only warns about an extra the package lacks, and installs without
         # it, so a misspelled name would verify an install missing the extra.
-        undefined = sorted(set(names) - cls._defined(info))
+        undefined = cls._undefined(names, info)
         if undefined:
             ops.fail(
                 "[tool.punt-kit.release] install-extras names extras the package "
                 f"does not define in [project.optional-dependencies]: {undefined}"
             )
         return cls(names=names)
+
+    @classmethod
+    def _undefined(cls, names: tuple[str, ...], info: ProjectInfo) -> list[str]:
+        """Return the declared names the package does not define, sorted."""
+        defined = {cls._normal(name) for name in cls._defined(info)}
+        return sorted(name for name in names if cls._normal(name) not in defined)
 
     @staticmethod
     def _defined(info: ProjectInfo) -> set[str]:
@@ -62,6 +69,11 @@ class InstallExtras:
         if not isinstance(extras, dict):
             return set()
         return set(cast("dict[str, object]", extras))
+
+    @staticmethod
+    def _normal(name: str) -> str:
+        """Return ``name`` normalized as PEP 685 compares extra names."""
+        return re.sub(r"[-_.]+", "-", name).lower()
 
     @staticmethod
     def _is_names(declared: object) -> bool:

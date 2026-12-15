@@ -13,13 +13,9 @@ All notable changes to this project will be documented in this file.
   installs `punt-vox[call]`; the release verified, and left installed, plain
   `punt-vox`, so `vox doctor` failed its microphone check and the developer's
   own `vox` lost its microphone dependency. A declaration that is not a list
-  of extra names fails the phase. No declaration installs no extras, as
-  before.
-- A release retried after a commit hook rejected the plugin swap resets the
-  plugin's skills directory as well as its manifest and commands. A project
-  whose release script removes `*-dev` skill copies (vox) was otherwise left
-  with the half-applied removal staged, and the retried script aborted on
-  the dirty tree.
+  of extras the package defines (names compared per PEP 685) fails the
+  phase: uv only warns about a missing extra. No declaration installs no
+  extras, as before.
 
 ## [0.21.0] - 2026-12-11
 

@@ -64,6 +64,33 @@ def test_declared_extras_are_installed_and_restored(tmp_path: Path) -> None:
     assert restore.consumed == 1
 
 
+def test_an_extra_spelled_another_pep_685_way_is_accepted(tmp_path: Path) -> None:
+    """``Call`` names the ``call`` extra: PEP 685 compares normalized names."""
+    root = _project(tmp_path, 'install-extras = ["Call"]')
+    install = FaultRule(
+        match=[
+            "uv",
+            "tool",
+            "install",
+            "--force",
+            "--refresh",
+            "test-pkg[Call]==0.1.0",
+        ],
+        response=CompletedProcessSpec(),
+    )
+    restore = FaultRule(
+        match=["uv", "tool", "install", "--force", "--editable", ".[Call]"],
+        response=CompletedProcessSpec(),
+    )
+    ops = fault_ops(rules=[install, restore])
+
+    Phase8VerifyPypi(
+        detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)
+    ).run()
+
+    assert install.consumed == 1
+
+
 def test_an_extra_the_package_does_not_define_fails(tmp_path: Path) -> None:
     """uv only warns about a missing extra, so a typo would verify nothing."""
     root = _project(tmp_path, 'install-extras = ["cal"]')
