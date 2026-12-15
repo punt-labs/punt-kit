@@ -39,13 +39,31 @@ class PluginSwap:
         return self._info.plugin_manifest.relative_to(self._info.root).as_posix()
 
     def swap_paths(self) -> tuple[str, ...]:
-        """List the paths written by both the release swap and the dev restore."""
-        commands = (
-            (self._info.plugin_root / "commands")
-            .relative_to(self._info.root)
-            .as_posix()
+        """List the paths written by both the release swap and the dev restore.
+
+        The manifest and commands come first, at fixed positions. A plugin
+        that ships skills adds its skills directory: a release script may
+        remove ``*-dev`` skill copies for the tag. It is listed only when HEAD
+        has it (the working tree may have lost it to a half-applied swap),
+        because ``git checkout`` with a pathspec matching nothing restores
+        none of the paths.
+
+        Raises:
+            subprocess.TimeoutExpired: Git exceeded its timeout.
+            OSError: Git could not start.
+        """
+        root, plugin = self._info.root, self._info.plugin_root
+        commands = (plugin / "commands").relative_to(root).as_posix()
+        skills = (plugin / "skills").relative_to(root).as_posix()
+        paths: tuple[str, ...] = (self.manifest_path_rel(), f"{commands}/")
+        tree = self._ops.run(
+            ["git", "ls-tree", "-d", "--name-only", "HEAD", "--", skills],
+            cwd=str(root),
+            check=False,
         )
-        return (self.manifest_path_rel(), f"{commands}/")
+        if tree.stdout.strip():
+            paths = (*paths, f"{skills}/")
+        return paths
 
     def head_state(self) -> dict[str, object]:
         """Read plugin.json as committed at HEAD, not from the working tree.
