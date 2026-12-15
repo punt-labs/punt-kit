@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `punt release run` phase 8 installs the published package with the extras
+  the project's installer uses, and restores the editable install with them.
+  A project declares them in `pyproject.toml` as
+  `[tool.punt-kit.release] install-extras = ["call"]`. vox's install.sh
+  installs `punt-vox[call]`; the release verified, and left installed, plain
+  `punt-vox`, so `vox doctor` failed its microphone check and the developer's
+  own `vox` lost its microphone dependency. A declaration that is not a list
+  of extras the package defines (names compared per PEP 685) fails the
+  phase: uv only warns about a missing extra. No declaration installs no
+  extras, as before.
+
 ### Removed
 
 - Removed the unused internal `Phase` protocol. The release pipeline continues to run the callables carried by `PhaseStep`.
