@@ -10,6 +10,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self, cast, final
 
+from punt_kit.phases.shared.release_settings import ReleaseSettings
+
 if TYPE_CHECKING:
     from punt_kit.detected_project import ProjectInfo
     from punt_kit.phases.shared.ops import ReleaseOps
@@ -60,15 +62,25 @@ class ServiceSpec:
             ReleaseError: The service declaration is not a table, includes
                 a non-string service name, or names neither supported manager.
         """
-        table: dict[str, object] = info.pyproject or {}
-        for key in ("tool", "punt-kit", "release"):
-            child = table.get(key)
-            if not isinstance(child, dict):
-                return cls()
-            table = cast("dict[str, object]", child)
-        if "service" not in table:
+        settings = ReleaseSettings(info)
+        if not settings.has("service"):
             return cls()
-        declared = table["service"]
+        spec = cls._from_declaration(settings.entry("service", None), ops=ops)
+        if not spec.is_declared:
+            ops.fail(
+                "[tool.punt-kit.release.service] in pyproject.toml names no "
+                "service: set systemd and/or launchd"
+            )
+        return spec
+
+    @classmethod
+    def _from_declaration(cls, declared: object, *, ops: ReleaseOps) -> Self:
+        """Build a spec from the ``service`` table, failing on a malformed one.
+
+        Raises:
+            ReleaseError: ``declared`` is not a table, or names a manager with
+                a non-string value.
+        """
         if not isinstance(declared, dict):
             ops.fail(
                 "[tool.punt-kit.release.service] in pyproject.toml must be a table "
@@ -82,16 +94,10 @@ class ServiceSpec:
                     f"got {names[manager]!r}"
                 )
         systemd, launchd = names.get("systemd"), names.get("launchd")
-        spec = cls(
+        return cls(
             systemd=systemd if isinstance(systemd, str) else None,
             launchd=launchd if isinstance(launchd, str) else None,
         )
-        if not spec.is_declared:
-            ops.fail(
-                "[tool.punt-kit.release.service] in pyproject.toml names no "
-                "service: set systemd and/or launchd"
-            )
-        return spec
 
 
 @final

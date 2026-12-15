@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from rich.console import Console
 
+from punt_kit.phases.shared.install_extras import InstallExtras
 from punt_kit.phases.shared.release_tag_file import (
     CONSTRAINTS_FILENAME,
     OVERRIDES_FILENAME,
@@ -85,9 +86,10 @@ class Phase8VerifyPypi:
         _console.print("\n[bold]Phase 8: Verify PyPI install[/bold]")
 
         package_name = ops.project(info).package_name()
+        extras = InstallExtras.for_project(info, ops=ops).suffix()
 
         if self._dry_run:
-            self._dry_run_plan(package_name)
+            self._dry_run_plan(package_name, extras)
             return
 
         pins: dict[str, str] = {}
@@ -105,14 +107,14 @@ class Phase8VerifyPypi:
         # Restore the operator's editable environment even if verification fails.
         primary: BaseException | None = None
         try:
-            self._verify_published(package_name, pins)
+            self._verify_published(f"{package_name}{extras}", pins)
         except BaseException as exc:
             primary = exc
             raise
         finally:
-            self._restore_editable(primary)
+            self._restore_editable(extras, primary)
 
-    def _dry_run_plan(self, package_name: str) -> None:
+    def _dry_run_plan(self, package_name: str, extras: str) -> None:
         info = self._info
         ops = self._ops
         tag = f"v{self._version}"
@@ -124,12 +126,13 @@ class Phase8VerifyPypi:
                 ops.dry(f"would read {filename} from {tag}; used if present")
         pinned = flags
         ops.dry(
-            f"uv tool install --force --refresh {pinned}{package_name}=={self._version}"
+            f"uv tool install --force --refresh {pinned}"
+            f"{package_name}{extras}=={self._version}"
         )
         ops.dry("restart the project's declared user service, confirm the PID changed")
         if info.cli_commands:
             ops.dry(f"{info.cli_commands[0]} doctor (if available)")
-        ops.dry("uv tool install --force --editable .")
+        ops.dry(f"uv tool install --force --editable .{extras}")
 
     def _verify_published(self, package_name: str, pins: dict[str, str]) -> None:
         ops = self._ops
@@ -150,17 +153,18 @@ class Phase8VerifyPypi:
 
         self._run_doctor()
 
-    def _restore_editable(self, primary: BaseException | None) -> None:
+    def _restore_editable(self, extras: str, primary: BaseException | None) -> None:
         """Put the editable install back; never mask the error already in flight.
 
-        Report restoration failure as secondary when another error is in flight.
+        The restore carries the same extras as the verified install. Report
+        restoration failure as secondary when another error is in flight.
         """
         ops = self._ops
         ops.info("Restoring editable install...")
-        failure = "uv tool install --editable . failed — see output above"
+        failure = f"uv tool install --editable .{extras} failed — see output above"
         try:
             result = ops.run(
-                ["uv", "tool", "install", "--force", "--editable", "."],
+                ["uv", "tool", "install", "--force", "--editable", f".{extras}"],
                 cwd=str(self._info.root),
                 capture=False,
                 check=False,

@@ -208,6 +208,7 @@ domain = [
     "punt_kit.phases.shared.formula_version",
     "punt_kit.phases.shared.git_listing",
     "punt_kit.phases.shared.hook_firing",
+    "punt_kit.phases.shared.install_extras",
     "punt_kit.phases.shared.install_urls",
     "punt_kit.phases.shared.json_document",
     "punt_kit.phases.shared.module_version",
@@ -215,6 +216,7 @@ domain = [
     "punt_kit.phases.shared.phase_order",
     "punt_kit.phases.shared.pin_rules",
     "punt_kit.phases.shared.release_metadata",
+    "punt_kit.phases.shared.release_settings",
     "punt_kit.phases.shared.released_main",
     "punt_kit.phases.shared.repo_slug",
     "punt_kit.phases.shared.shell_heredoc",
@@ -234,11 +236,11 @@ allow = 48
 
 [tool.oo-ratchet.goal.design]
 mode = "advise"
-allow = 70
+allow = 69
 
 [tool.oo-ratchet.goal.oo]
 mode = "advise"
-allow = 44
+allow = 43
 
 [tool.oo-ratchet.goal.coupling]
 mode = "advise"

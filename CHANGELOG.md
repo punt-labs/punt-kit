@@ -13,6 +13,17 @@ All notable changes to this project will be documented in this file.
   longer fails looking for unpublished members on PyPI. Only the root's
   wheel is probed. A single-package project builds and probes as before.
 
+- `punt release run` phase 8 installs the published package with the extras
+  the project's installer uses, and restores the editable install with them.
+  A project declares them in `pyproject.toml` as
+  `[tool.punt-kit.release] install-extras = ["call"]`. vox's install.sh
+  installs `punt-vox[call]`; the release verified, and left installed, plain
+  `punt-vox`, so `vox doctor` failed its microphone check and the developer's
+  own `vox` lost its microphone dependency. A declaration that is not a list
+  of extras the package defines (names compared per PEP 685) fails the
+  phase: uv only warns about a missing extra. No declaration installs no
+  extras, as before.
+
 ## [0.21.0] - 2026-12-11
 
 ### Added
