@@ -49,6 +49,7 @@ class PluginSwap:
         none of the paths.
 
         Raises:
+            subprocess.CalledProcessError: Git could not list HEAD's tree.
             subprocess.TimeoutExpired: Git exceeded its timeout.
             OSError: Git could not start.
         """
@@ -59,7 +60,6 @@ class PluginSwap:
         tree = self._ops.run(
             ["git", "ls-tree", "-d", "--name-only", "HEAD", "--", skills],
             cwd=str(root),
-            check=False,
         )
         if tree.stdout.strip():
             paths = (*paths, f"{skills}/")

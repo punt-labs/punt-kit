@@ -29,7 +29,9 @@ def _project(tmp_path: Path, release_table: str) -> Path:
     root = make_release_project(tmp_path)
     pyproject = root / "pyproject.toml"
     pyproject.write_text(
-        pyproject.read_text() + f"\n[tool.punt-kit.release]\n{release_table}\n"
+        pyproject.read_text()
+        + '\n[project.optional-dependencies]\ncall = ["sounddevice"]\n'
+        + f"\n[tool.punt-kit.release]\n{release_table}\n"
     )
     subprocess.run(["git", "tag", "v0.1.0"], cwd=root, check=True)
     return root
@@ -60,6 +62,17 @@ def test_declared_extras_are_installed_and_restored(tmp_path: Path) -> None:
 
     assert install.consumed == 1
     assert restore.consumed == 1
+
+
+def test_an_extra_the_package_does_not_define_fails(tmp_path: Path) -> None:
+    """uv only warns about a missing extra, so a typo would verify nothing."""
+    root = _project(tmp_path, 'install-extras = ["cal"]')
+    ops = fault_ops()
+
+    with pytest.raises(ReleaseError, match="cal"):
+        Phase8VerifyPypi(
+            detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)
+        ).run()
 
 
 def test_an_extras_declaration_that_is_not_a_list_of_names_fails(
