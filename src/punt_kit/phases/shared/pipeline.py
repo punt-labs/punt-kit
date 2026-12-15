@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import as_completed
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, Self, cast, final, runtime_checkable
+from typing import TYPE_CHECKING, Self, cast, final
 
 from rich.console import Console
 from rich.markup import escape
@@ -33,21 +33,6 @@ if TYPE_CHECKING:
 # uses raw console.print() with rich markup rather than the _ok/_info/_warn
 # vocabulary.
 _console = Console()
-
-
-@runtime_checkable
-class Phase(Protocol):
-    """Define the no-argument execution interface for release phases.
-
-    The 11 release phases share zero implementation — each phase's ``run()``
-    body is entirely distinct control flow calling distinct collaborators.
-    There is no template method any phase would inherit, so a Protocol
-    (structural interface) is the right shape, not an ABC.
-    """
-
-    def run(self) -> None:
-        """Execute the release step."""
-        ...
 
 
 @dataclass(frozen=True, slots=True)
