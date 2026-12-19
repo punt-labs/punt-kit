@@ -55,7 +55,7 @@ lock's name for a linked host, and two parallel writers.
 
 ## GO-TED-2: Implement scoped enable and disable
 
-**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23 · **Gate:** `review` (enablement evaluator)
+**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23, TED-38 · **Gate:** `review` (enablement evaluator)
 
 Take the scope as a flag validated to `project` or `local`. Before a personal
 write or removal, resolve the target as GO-TED-1 does (an absent target

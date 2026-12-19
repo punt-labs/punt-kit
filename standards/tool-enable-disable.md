@@ -1,11 +1,13 @@
 # Tool Enable/Disable Standard
 
-**Introduced:** 2026-07-19 · **Updated:** 2026-12-08
+**Introduced:** 2026-07-19 · **Updated:** 2026-12-19
 
 How a tool turns its CLAUDE.md guidance composition on and off in a repo: one
 bare `@`-import line in the repo's `CLAUDE.md` (or, for one person,
 `CLAUDE.local.md`), one tool-owned `.punt-labs/<tool>/` directory, and the
-`enable` / `disable` verbs in two scopes: shared and personal. Section
+`enable` / `disable` verbs in two scopes: shared and personal. `enable` also
+makes sure the tool's Claude Code plugin is turned on (§2.16), because the
+repo state does nothing while Claude Code does not load the plugin. Section
 numbering starts at 2.1; external cross-references cite these section numbers.
 Each obligation is a `TED-<n>` clause inside its section. Implementation rules
 live in [Python](../lang-rules/python/python-enablement.md) and
@@ -178,6 +180,11 @@ resolving outside the ignored paths (for example `CLAUDE.local.md` linked to
    sorted position (§2.8).
 6. Shared scope only: optionally register repo-scoped hooks, config and a
    tool-owned CI workflow (see 2.8). Personal scope registers none.
+7. Turn on the tool's Claude Code plugin when it is installed and off, and
+   report its state (§2.16, TED-38). This step runs in both scopes, and also
+   when the personal case below writes nothing else, because a repo whose
+   marker, guide, import and grants are all in place still has no slash
+   commands, MCP tools or plugin hooks while the plugin is off.
 
 Personal `enable` in a repo where the shared marker is present writes no
 personal marker, guide, import or grant; it only deletes
@@ -205,6 +212,9 @@ the checkout is off until the person runs personal `enable` again. Personal
    still loads.
 6. `disable --scope project --opt-out` also writes the committed opt-out
    (§2.7), in the same change that removes the shared marker.
+7. Leave the Claude Code plugin on. The plugin is turned on at user scope and
+   serves every repo; in a repo where the tool is off it is dormant (§2.15).
+   `disable` never runs `claude plugin disable` (TED-38).
 
 ### TED-11: Rewrite vendored files only on `enable --refresh`
 
@@ -868,7 +878,7 @@ duplicates:
 
 | Verb | Job | Writes |
 |------|-----|--------|
-| `enable` / `disable` | Turn CLAUDE.md guidance composition and hooks on/off in this repo | `.punt-labs/<tool>/` (guide + `enabled` marker), the import line, additive `.claude/settings.json` entries |
+| `enable` / `disable` | Turn CLAUDE.md guidance composition and hooks on/off in this repo; `enable` also turns on the tool's Claude Code plugin (TED-38) | `.punt-labs/<tool>/` (guide + `enabled` marker), the import line, additive `.claude/settings.json` entries; the user-scope plugin entry through `claude plugin enable` |
 | `init` | Create and populate the tool's repo config/state | For a Punt Labs tool: the config zone (`.punt-labs/biff/config.yaml`, `.punt-labs/quarry/config.md`). |
 
 The `enabled` marker (2.7) is the enabled signal; the repo config file is
@@ -889,8 +899,12 @@ scopes, at **both** front-ends, and both write and remove the **same** markers
 
 | Surface | Form | Writes |
 |---------|------|--------|
-| CLI | `<tool> enable\|disable [--scope project\|local]` (default `local`), run in the repo | The scope's marker, import and grants (§2.3) |
+| CLI | `<tool> enable\|disable [--scope project\|local]` (default `local`), run in the repo | The scope's marker, import and grants (§2.3); `enable` also turns on the plugin (TED-38) |
 | Claude Code | `/<tool> enable\|disable [project\|local]` (default `local`) | The same, via the tool's MCP server |
+
+Both surfaces run TED-38's plugin step. Reached from `/<tool> enable`, the
+plugin is already loaded, so the step finds it on and changes nothing; from the
+CLI it is the step that matters.
 
 The two must be behaviorally interchangeable for the enablement decision: a
 marker written by `/<tool> enable` is identical to one written by
@@ -964,4 +978,52 @@ relay is the reference.
   off.
 - **`status` names the deciding file.** `<tool> status` and `doctor` report the
   effective state and the file that decided it (shared marker, personal marker,
-  personal `disabled`, opt-out).
+  personal `disabled`, opt-out). They also report the plugin state (TED-38).
+
+## 2.16 The Claude Code plugin
+
+### TED-38: Make `enable` turn the tool's Claude Code plugin on
+
+**Applies to:** python, go
+
+Claude Code loads a plugin only when its settings turn it on (`enabledPlugins`
+at user, project or local scope). The repo state `enable` writes — marker,
+guide, import line, grants — gives no slash commands, no MCP tools and no plugin
+hooks while the plugin is off. An `enable` that reports success in that state
+has not enabled the tool. So `enable`, in either scope and from either surface
+(§2.14), finishes by checking the tool's plugin, `<plugin>@punt-labs`:
+
+| Plugin state | `enable` does | Exit |
+|--------------|---------------|------|
+| Installed and on | Nothing | Success |
+| Installed and off | Runs `claude plugin enable <plugin>@punt-labs --scope user`, then confirms with `claude plugin list` that it is on, and prints that the plugin was turned on and takes effect after `/reload-plugins` or a new session | Success when confirmed; non-zero, naming the command to run, when the command fails or the plugin still reads off |
+| Not installed | Prints one line naming `claude plugin install <plugin>@punt-labs --scope user` | Success: a CLI-only install is supported, and the CLI still works |
+| `claude` not on `PATH` | Prints one line saying Claude Code was not found, so the plugin was not checked | Success: the harness may be another one |
+| `claude plugin list` fails | Prints the error and the command to run | Non-zero |
+
+Rules that bind the step:
+
+- **Through the CLI only.** The plugin is turned on with `claude plugin enable`,
+  never by editing `enabledPlugins`, `installed_plugins.json` or any other
+  Claude Code file (punt-kit DES-002).
+- **User scope.** The plugin is turned on at user scope, where the installer
+  installs it. It serves every repo, and in a repo where the tool is off it is
+  dormant (§2.15), so turning it on enables nothing anywhere else. `enable`
+  never writes a project-scope or local-scope `enabledPlugins` entry.
+- **After the repo state.** The step runs after TED-9's other steps, so a
+  failure here leaves the repo state written and the exit status says the tool
+  is not yet usable. It runs even when those steps changed nothing (TED-12).
+- **Never off.** No verb turns the plugin off: not `disable`, not
+  `disable --opt-out`, not `uninstall` of one repo's state. Turning it off is
+  `claude plugin disable`, a machine decision the person makes.
+- **Not a dependency of the gate.** Hooks and MCP tools keep testing the §2.7
+  markers. The plugin state decides whether they load, not whether the tool is
+  on in the repo.
+- **Reported.** `<tool> status` and `doctor` report the plugin state from the
+  table above. Installed and off is a failure in `doctor`, naming
+  `claude plugin enable <plugin>@punt-labs --scope user`.
+- **Tested.** Each tool has a test that runs `enable` with the plugin installed
+  and off (a stub `claude` on `PATH` that records its arguments) and checks that
+  `claude plugin enable <plugin>@punt-labs --scope user` ran and the exit status
+  follows the table; and one with `claude` absent that checks success and the
+  one-line notice.
