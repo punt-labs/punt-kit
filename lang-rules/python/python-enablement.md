@@ -43,7 +43,7 @@ writers.
 
 ## PY-TED-2: Implement scoped enable and disable
 
-**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23, TED-38 · **Gate:** `review` (enablement evaluator)
+**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23, TED-38, TED-39, TED-40 · **Gate:** `review` (enablement evaluator)
 
 Take the scope as a Typer option constrained to `project` or `local`. Before a
 personal write or removal, resolve the target with `Path.resolve()` and run
@@ -59,9 +59,12 @@ refusal. Find `claude` with `shutil.which`, run it with `subprocess.run`
 (argument list, no shell, a timeout), parse `plugin list --json` with
 `json.loads`, and follow the table's rows in order; turn the plugin on only with
 `claude plugin enable <plugin>@punt-labs --scope user`. `doctor` reports the
-same rows. Test each row with a stub `claude` on `PATH` that records its
-arguments, and test that `disable`, `disable --opt-out` and a refused `enable`
-call no `claude plugin` command.
+same rows (TED-40). Test each row of the TED-38 table with a stub `claude` on
+`PATH` that records its arguments and prints a chosen `plugin list --json`,
+checking the commands run and the exit status. Test that `disable` and
+`disable --scope project --opt-out` run no `claude plugin` command (TED-39),
+and that an `enable` refused under an opt-out, and one refused because a
+personal target is not ignored, run no `claude` command.
 
 ## PY-TED-3: Merge settings entries in sorted position
 
