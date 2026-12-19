@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Keep Typer below 0.29.5. Its changed `TypeDescriptor` constructor prevents
+  the installed `punt` executable from starting.
+
 - `punt release run` releases a uv workspace whose root pins its members at
   the release version, such as lux. Phase 3 builds every member
   (`uv build --all-packages`) and the root wheel's `__version__` probe
@@ -23,6 +26,15 @@ All notable changes to this project will be documented in this file.
   of extras the package defines (names compared per PEP 685) fails the
   phase: uv only warns about a missing extra. No declaration installs no
   extras, as before.
+
+### Changed
+
+- `standards/pr-review.md`: agents call Qodo only through its MCP server,
+  `qodo-managed-tools`, never the `qodo` CLI, whose login token keeps
+  expiring. The local review is `start-pre-pr-review`; a local or PR finding
+  is closed with `pr-review-mark-implemented` or `pr-review-dismiss`;
+  `qodo_in(N)` reads `get-pr-review-findings`. Rules, rounds and limits are
+  unchanged.
 
 ### Removed
 

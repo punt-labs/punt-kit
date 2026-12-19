@@ -245,7 +245,7 @@ See [DESIGN.md](DESIGN.md) DES-013, DES-014, and DES-016 for the full rationale.
 
 See the [PR and Review standard](standards/pr-review.md) for the full specification.
 
-PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open, at most two rounds, Copilot only on request.
+PR review follows punt-kit/standards/pr-review.md: local review (Qodo's `start-pre-pr-review` on the Qodo MCP server, never the `qodo` CLI, + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open, at most two rounds, Copilot only on request.
 
 1. **Create PR** via `mcp__github__create_pull_request`. Prefer MCP GitHub tools over `gh` CLI where possible.
 2. **Read all feedback** once Qodo has reported, using MCP tools:

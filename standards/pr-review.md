@@ -138,9 +138,9 @@ every fix push:
 function local_review(diff):
     for round in 1..5:
         if this is the unit's first full diff or diff is 20 lines or more:
-            reviewers = `qodo review` + silent_failure_hunter + code_reviewer
+            reviewers = qodo_local + silent_failure_hunter + code_reviewer
         else:
-            reviewers = `qodo review`    # a small fix diff
+            reviewers = qodo_local       # a small fix diff
         if diff touches credentials, secrets, or caller text that reaches
                 a file, a log line, or a header:
             reviewers += djb             # whatever the diff's size
@@ -148,8 +148,9 @@ function local_review(diff):
             scope: regressions this diff introduces, and High findings
                 inside it — nothing outside the diff, no Medium or Low on
                 unchanged behaviour
-        run reviewers in parallel        # qodo review from the worktree,
-                                         #   against the pushed base
+        run reviewers in parallel        # qodo_local: start-pre-pr-review
+                                         #   with the worktree's diff sent
+                                         #   inline against the pushed base
         re-run once any reviewer that did not complete (error, outage)
         if a reviewer still has not completed:
             report it to the operator
@@ -161,8 +162,9 @@ function local_review(diff):
             return blocked
         answer each finding: fix it, or dismiss it with the exact finding,
             the specific reason, and the code reference
-        close each local Qodo finding through the Qodo CLI
-            (mark-implemented or dismiss, with its local_review_id) —
+        close each local Qodo finding through the Qodo MCP server
+            (pr-review-mark-implemented or pr-review-dismiss, with its
+            finding id and its local_review_id) —
             an unclosed one comes back as still_open in every later run
         if no finding was fixed:
             return clean                 # nothing found, or all dismissed
@@ -177,7 +179,8 @@ function local_review(diff):
 
 The three reviewers are not substitutes — in the vox pilot each found defects
 the other two missed — so every first full diff and every fix diff of 20 lines
-or more gets all three. A fix diff under 20 lines gets `qodo review` alone.
+or more gets all three. A fix diff under 20 lines gets the Qodo local review
+alone.
 `djb` (the security reviewer) joins any diff that touches credentials,
 secrets, or caller text that reaches a file, a log line, or a header,
 whatever its size.
@@ -187,11 +190,24 @@ it introduces and Highs inside it. Without that boundary a failure-focused
 reviewer walks outward into code the diff never touched and the rounds do not
 converge.
 
-`qodo review` is the engine that later reviews the PR, so what it finds
-locally does not come back as a PR round. Close each local Qodo finding
-through the Qodo CLI (`mark-implemented` or `dismiss`, with its
-`local_review_id`); an unclosed finding returns as `still_open` in every
-later run.
+Agents call Qodo only through its MCP server, `qodo-managed-tools`
+(`https://sdk.qodo.ai/v1/tools/mcp/`), never through the `qodo` CLI, whose
+login token keeps expiring. The Qodo local review (`qodo_local` above) is the
+`start-pre-pr-review` tool: the worktree's diff is sent inline against a
+pushed base SHA, and the tool returns an operation ID. Check that ID with
+`get-managed-agent-operation` at the returned `poll_interval_seconds` or
+longer. Stop at a terminal state or after 15 minutes. On timeout preserve the
+ID and report incomplete coverage. Never submit a new review to check progress.
+On success read `get-managed-agent-result` through the last `next_cursor`
+page and verify the byte count and digest. Match finding IDs to local review
+IDs using `meta.local_review_ids`.
+
+The Qodo local review is the engine that later reviews the PR, so what it
+finds locally does not come back as a PR round. Close each local Qodo finding
+with `pr-review-mark-implemented` or `pr-review-dismiss`, passing its id in
+`finding_ids` and its `local_review_id` (`pr-review-dismiss` also takes a
+`reason`: `false_positive`, `intentional`, `deferred` or `rejected`); an
+unclosed finding returns as `still_open` in every later run.
 
 ### Remote review: Qodo, at most two rounds
 
@@ -238,7 +254,7 @@ round(pr)    = 1 + the number of "/agentic_review" comments the leader has
 trigger(N)   = the PR open, for N = 1; the leader's (N-1)th
                "/agentic_review" comment, for N > 1
 head(N)      = the PR head commit when trigger(N) happened
-qodo_in(N)   = `qodo read pr-review-session findings --pr-url <url>` reports
+qodo_in(N)   = the Qodo MCP tool `get-pr-review-findings` (pr_url) reports
                review_session.status "completed" with a started_at at or
                after trigger(N) and a commit_sha that is head(N) or a later
                commit on the branch; or the outage fallback ran for round N.
@@ -257,11 +273,12 @@ finding      = any unresolved review thread, from any author, any Medium
                or rebase (answered(f)) — whenever it arrives, late ones
                included
 answered(f)  = one path per source, never both:
-               - a finding with a Qodo id (from the CLI read): its
-                 attribution_status is closed (implemented, dismissed,
-                 outdated); close it with `qodo pr-review-session
-                 mark-implemented` (the explanation names the fix sha) or
-                 `dismiss` plus the reason and file:line. A ledger line
+               - a finding with a Qodo id (from get-pr-review-findings):
+                 its attribution_status is closed (implemented, dismissed,
+                 outdated); close it with `pr-review-mark-implemented`
+                 (finding_ids; the explanation names the fix sha) or
+                 `pr-review-dismiss` (finding_ids, a reason, and the
+                 explanation with file:line), no local_review_id. A ledger line
                  does not close it, except a reopened one (below).
                - any other finding — a security automation, Copilot,
                  a human, the local outage fallback: fixed by a commit on
@@ -353,7 +370,8 @@ function poll_tick(pr):
     for each escalation the operator has ruled on:
         record the ruling in a ledger comment   # closes the escalation,
                                                 #   not the finding
-        a "dismiss" ruling answers the finding (a Qodo id: `dismiss`)
+        a "dismiss" ruling answers the finding (a Qodo id:
+            `pr-review-dismiss`)
     if fixes were made: delegate them to a bare agent; make check; commit
         if local_review(the fix diff) is blocked:
             post an escalation comment naming the blocked fix commit and
@@ -369,9 +387,9 @@ function poll_tick(pr):
         push once                          # every fix reaches the PR head
     answer each finding fixed this tick, or fix-ruled, whose fix commit is
         now on the PR head and passed local_review — a Qodo id by
-        `mark-implemented` (a reopened one by a ledger line naming its
-        Qodo id and the new fix sha), any other source by that commit,
-        named in its ledger entry
+        `pr-review-mark-implemented` (a reopened one by a ledger line
+        naming its Qodo id and the new fix sha), any other source by that
+        commit, named in its ledger entry
         # whatever the source: answered earlier, a stopped fix would merge
         #   unfixed, with no open escalation and no unanswered finding
     resolve each thread that is answered, one by one — the leader

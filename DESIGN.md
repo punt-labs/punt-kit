@@ -2200,9 +2200,10 @@ before it is pushed, and let the remote bots review once.
 
 `standards/pr-review.md` is the full specification. In short:
 
-1. **Local review before the PR and before every fix push:** `qodo review` +
-   silent-failure-hunter + code-reviewer on the full diff and on fix diffs of
-   20+ lines; `qodo review` alone under 20 lines; the security reviewer on
+1. **Local review before the PR and before every fix push:** Qodo's
+   `start-pre-pr-review` (Qodo MCP server) + silent-failure-hunter +
+   code-reviewer on the full diff and on fix diffs of 20+ lines; the Qodo
+   review alone under 20 lines; the security reviewer on
    credential diffs. From round 2 the scope is regressions and Highs in the
    diff. At most four fix rounds plus a verifying review.
 2. **Remote review:** Qodo once at open (`.pr_agent.toml` from
@@ -2958,3 +2959,15 @@ a daemon; and opencode and pi are described from their documentation, which
 shows opencode needs a plugin for session identity, pi's extension is
 TypeScript with no client class, and neither documents client certificates for
 MCP.
+
+## DES-053: Agents use the Qodo MCP server for reviews
+
+**Decision.** Use the managed MCP tools for local and remote reviews.
+Keep the operation ID, honor the polling interval, and report an incomplete
+review after 15 minutes. Retrieve and verify every result page.
+
+**Alternatives.** The CLI requires repeated interactive sign-in. Reading
+rendered comments loses the reviewed commit and finding state.
+
+**Outcome.** The local and remote review procedures use the same server.
+The review standard defines the tools and the workflow names their results.
