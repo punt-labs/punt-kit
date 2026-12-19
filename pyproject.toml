@@ -240,7 +240,7 @@ allow = 69
 
 [tool.oo-ratchet.goal.oo]
 mode = "advise"
-allow = 44
+allow = 43
 
 [tool.oo-ratchet.goal.coupling]
 mode = "advise"

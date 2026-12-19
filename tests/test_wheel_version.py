@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+import shutil
 import subprocess
 import zipfile
 from dataclasses import dataclass, field
@@ -1369,3 +1370,200 @@ def test_a_real_module_missing_from_the_wheel_fails(
 ) -> None:
     with pytest.raises(ReleaseError, match="does not contain ghost"):
         _real(tmp_path, "", skips, module="ghost")
+
+
+# --- uv workspaces: the root pins a member the release has not published ---
+
+_MEMBER = "member-pkg"
+_BACKEND = (
+    '[build-system]\nrequires = ["uv_build>=0.9,<1"]\nbuild-backend = "uv_build"\n'
+)
+
+
+def _workspace(
+    tmp_path: Path,
+    init: str = f'__version__ = "{_RELEASE}"\n',
+    *,
+    root_backend: str = _BACKEND,
+) -> Path:
+    """A uv workspace whose root ``test-pkg`` pins its member at the release.
+
+    ``member-pkg`` lives under ``packages/`` and is on no index, as a member
+    is before the release publishes it.
+    """
+    root = _project(
+        tmp_path,
+        init,
+        pyproject_extra=(
+            f'dependencies = ["{_MEMBER}=={_RELEASE}"]\n{root_backend}'
+            f'[tool.uv.workspace]\nmembers = ["packages/{_MEMBER}"]\n'
+            f"[tool.uv.sources]\n{_MEMBER} = {{ workspace = true }}\n"
+        ),
+    )
+    member = root / "packages" / _MEMBER
+    (member / "src" / "member_pkg").mkdir(parents=True)
+    (member / "src" / "member_pkg" / "__init__.py").write_text(
+        f'__version__ = "{_RELEASE}"\n'
+    )
+    (member / "pyproject.toml").write_text(
+        f'[project]\nname = "{_MEMBER}"\nversion = "{_RELEASE}"\n{_BACKEND}'
+    )
+    return root
+
+
+@dataclass
+class _WorkspaceProbe(_Probe):
+    """A ``_Probe`` whose ``uv build`` also writes the member's wheel."""
+
+    builds: list[list[str]] = field(default_factory=list[list[str]])
+
+    def __call__(
+        self,
+        cmd: list[str],
+        *,
+        cwd: str | None = None,
+        timeout: int = timeouts.DEFAULT_RUN,
+        check: bool = True,
+        capture: bool = True,
+        errors: str = "strict",
+    ) -> subprocess.CompletedProcess[str]:
+        if cmd[:2] == ["uv", "build"]:
+            self.builds.append(cmd)
+            assert cwd is not None
+            (Path(cwd) / "dist").mkdir(exist_ok=True)
+            if "--all-packages" in cmd:
+                _wheel(
+                    Path(cwd) / "dist",
+                    {"member_pkg/__init__.py": ""},
+                    name="member_pkg",
+                )
+        return super().__call__(
+            cmd, cwd=cwd, timeout=timeout, check=check, capture=capture, errors=errors
+        )
+
+
+def test_phase3_builds_every_workspace_member(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    probe = _WorkspaceProbe(_version(_RELEASE))
+
+    _phase3(_workspace(tmp_path), probe, skips).run()
+
+    assert probe.builds == [["uv", "build", "--all-packages"]]
+
+
+def test_a_workspace_probe_resolves_members_from_the_releases_own_dist(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    root = _workspace(tmp_path)
+    probe = _WorkspaceProbe(_version(_RELEASE))
+
+    _phase3(root, probe, skips).run()
+
+    [(argv, _, _)] = probe.calls
+    at = argv.index("--find-links")
+    assert argv[at + 1] == str(root / "dist")
+
+
+def test_a_workspace_probes_only_the_root_wheel(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    probe = _WorkspaceProbe(_version(_RELEASE))
+
+    _phase3(_workspace(tmp_path), probe, skips).run()
+
+    [(argv, _, _)] = probe.calls
+    assert Path(argv[argv.index("--with") + 1]).name.startswith("test_pkg-")
+
+
+def test_a_single_package_build_and_probe_are_unchanged(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    probe = _WorkspaceProbe(_version(_RELEASE))
+
+    _phase3(_project(tmp_path, ""), probe, skips).run()
+
+    assert probe.builds == [["uv", "build"]]
+    [(argv, _, _)] = probe.calls
+    assert "--find-links" not in argv
+
+
+def test_a_workspace_dry_run_reports_the_member_build(
+    tmp_path: Path, skips: SkipRecorder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _workspace(tmp_path)
+    Phase3Build(
+        detect(root), _RELEASE, dry_run=True, ops=fault_ops(), skips=skips
+    ).run()
+
+    out = flat(capsys.readouterr().out)
+    assert "uv build --all-packages" in out
+    assert "--with dist/test_pkg-*.whl --find-links dist/" in out
+
+
+def test_a_single_package_dry_run_imports_any_wheel_in_dist(
+    tmp_path: Path, skips: SkipRecorder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _project(tmp_path, "")
+    Phase3Build(
+        detect(root), _RELEASE, dry_run=True, ops=fault_ops(), skips=skips
+    ).run()
+
+    out = flat(capsys.readouterr().out)
+    assert "--with dist/*.whl python" in out
+    assert "--find-links" not in out
+
+
+@pytest.mark.usefixtures("isolated_uv")
+def test_a_real_workspace_release_passes_phase3_with_its_member_unpublished(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    """Real uv builds and probes a workspace whose member is on no index.
+
+    uv runs offline, so the member can only come from the release's own
+    build. Before the fix Phase 3 built the root alone and the probe could
+    not resolve the pinned member.
+    """
+    root = _workspace(tmp_path)
+    shutil.rmtree(root / "dist")
+    twine = FaultRule(match=["uvx", "twine", "check"], response=CompletedProcessSpec())
+    ops = fault_ops([twine], passthrough=[_PROBE, ["uv", "build"]])
+
+    Phase3Build(detect(root), _RELEASE, dry_run=False, ops=ops, skips=skips).run()
+
+    wheels = sorted(p.name for p in (root / "dist").glob("*.whl"))
+    assert wheels == [
+        f"member_pkg-{_RELEASE}-py3-none-any.whl",
+        f"test_pkg-{_RELEASE}-py3-none-any.whl",
+    ]
+
+
+def test_a_workspace_build_without_the_root_wheel_fails_naming_what_was_built(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    root = _workspace(tmp_path)
+    _wheel(root / "dist", {"member_pkg/__init__.py": ""}, name="member_pkg")
+    probe = _Probe(_version(_RELEASE))
+
+    with pytest.raises(ReleaseError, match=r"no wheel of the workspace root test-pkg"):
+        _check(root, probe.ops(), skips).verify(root / "dist")
+
+    assert probe.calls == []
+
+
+@pytest.mark.usefixtures("isolated_uv")
+def test_a_workspace_root_without_a_build_system_fails_saying_to_declare_one(
+    tmp_path: Path, skips: SkipRecorder
+) -> None:
+    """``uv build --all-packages`` skips a root that declares no build backend.
+
+    Real uv builds only the member, so the check names the missing
+    ``[build-system]`` table rather than only listing what was built.
+    """
+    root = _workspace(tmp_path, root_backend="")
+    shutil.rmtree(root / "dist")
+    twine = FaultRule(match=["uvx", "twine", "check"], response=CompletedProcessSpec())
+    ops = fault_ops([twine], passthrough=[_PROBE, ["uv", "build"]])
+
+    with pytest.raises(ReleaseError, match=r"declares no \[build-system\]"):
+        Phase3Build(detect(root), _RELEASE, dry_run=False, ops=ops, skips=skips).run()

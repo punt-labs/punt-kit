@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `punt release run` releases a uv workspace whose root pins its members at
+  the release version, such as lux. Phase 3 builds every member
+  (`uv build --all-packages`) and the root wheel's `__version__` probe
+  resolves the members from that build (`--find-links dist`), so it no
+  longer fails looking for unpublished members on PyPI. Only the root's
+  wheel is probed. A single-package project builds and probes as before.
+
 - `punt release run` phase 8 installs the published package with the extras
   the project's installer uses, and restores the editable install with them.
   A project declares them in `pyproject.toml` as

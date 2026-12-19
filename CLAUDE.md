@@ -204,7 +204,7 @@ All main-branch changes go through PRs (zero bypass actors).
 |-------|------|-------------|
 | 1 | preflight | Verify on main, clean tree, up to date with origin/main, release scripts present (hybrid), changelog has unreleased entries, quality gates |
 | 2 | bump | Create `release/vX.Y.Z` branch, bump versions (pyproject.toml / \_\_init\_\_.py / plugin.json / install.sh), stamp CHANGELOG, `uv lock` |
-| 3 | build | `uv build` + `twine check` on branch |
+| 3 | build | `uv build` (`--all-packages` in a uv workspace) + `twine check` + root wheel `__version__` probe on branch |
 | 4 | release-pr | Plugin swap (hybrid), push branch, create PR, wait for CI, squash-merge |
 | 5 | tag | Tag main HEAD with `vX.Y.Z`, push tag |
 | 6 | ci | Wait for tag-triggered `release.yml` (build → candidate smoke → PyPI → published smoke) |
