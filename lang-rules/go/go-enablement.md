@@ -66,17 +66,16 @@ file and skip the write when nothing changes. Check the opt-out before any
 write. Test repeated `enable` and `disable` with `git status --porcelain`
 empty afterwards.
 
-Run TED-38's plugin step last, after the repo steps succeed and never after a
-refusal. Find `claude` with `exec.LookPath`, run it with `exec.CommandContext`
-and a timeout, decode `plugin list --json` with `encoding/json`, and follow the
-table's rows in order; turn the plugin on only with
-`claude plugin enable <plugin>@punt-labs --scope user`. `doctor` reports the
-same rows (TED-40). Test each row of the TED-38 table with a stub `claude` on
-`PATH` that records its arguments and prints a chosen `plugin list --json`,
-checking the commands run and the exit status. Test that `disable` and
-`disable --scope project --opt-out` run no `claude plugin` command (TED-39),
-and that an `enable` refused under an opt-out, and one refused because a
-personal target is not ignored, run no `claude` command.
+Run the plugin step last, after the repo steps succeed and never after a
+refusal: `enable` runs `claude plugin enable <plugin>@punt-labs --scope <scope>`
+and `disable` runs `claude plugin disable` the same way (TED-38, TED-39). Find
+`claude` with `exec.LookPath` and run it with `exec.CommandContext` and a
+timeout. `doctor` reads `enabled` from `claude plugin list --json` with
+`encoding/json` (TED-40). Test with a stub `claude` on `PATH` that records its arguments: `enable`
+and `disable` in each scope run the matching command with that `--scope`; a
+missing `claude` or plugin prints the fix and succeeds; a failing command exits
+non-zero; a refused `enable` runs no `claude` command; no verb passes
+`--scope user`.
 
 ## GO-TED-3: Merge settings entries in sorted position
 
