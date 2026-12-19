@@ -24,6 +24,15 @@ All notable changes to this project will be documented in this file.
   phase: uv only warns about a missing extra. No declaration installs no
   extras, as before.
 
+### Changed
+
+- `standards/pr-review.md`: agents call Qodo only through its MCP server,
+  `qodo-managed-tools`, never the `qodo` CLI, whose login token keeps
+  expiring. The local review is `start-pre-pr-review`; a local or PR finding
+  is closed with `pr-review-mark-implemented` or `pr-review-dismiss`;
+  `qodo_in(N)` reads `get-pr-review-findings`. Rules, rounds and limits are
+  unchanged.
+
 ### Removed
 
 - Removed the unused internal `Phase` protocol. The release pipeline continues to run the callables carried by `PhaseStep`.
