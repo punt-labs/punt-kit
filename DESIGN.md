@@ -2200,9 +2200,10 @@ before it is pushed, and let the remote bots review once.
 
 `standards/pr-review.md` is the full specification. In short:
 
-1. **Local review before the PR and before every fix push:** `qodo review` +
-   silent-failure-hunter + code-reviewer on the full diff and on fix diffs of
-   20+ lines; `qodo review` alone under 20 lines; the security reviewer on
+1. **Local review before the PR and before every fix push:** Qodo's
+   `start-pre-pr-review` (Qodo MCP server) + silent-failure-hunter +
+   code-reviewer on the full diff and on fix diffs of 20+ lines; the Qodo
+   review alone under 20 lines; the security reviewer on
    credential diffs. From round 2 the scope is regressions and Highs in the
    diff. At most four fix rounds plus a verifying review.
 2. **Remote review:** Qodo once at open (`.pr_agent.toml` from

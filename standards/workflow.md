@@ -449,8 +449,9 @@ function poll_tick(pr):
             # handled now, never on a later tick; never re-litigated; no
             # deferral issues; the latest ruling governs. A fix answers a
             # finding only once its commit is on the PR head and passed
-            # local_review. A Qodo finding closes through the Qodo CLI,
-            # mark-implemented naming the fix sha. Any other finding closes
+            # local_review. A Qodo finding closes through the Qodo MCP
+            # tool pr-review-mark-implemented, its explanation naming the
+            # fix sha. Any other finding closes
             # by a landed commit or a ledger comment with the exact
             # finding, the specific reason, and the code reference. After
             # a force-push or rebase, a finding of any source answered by
