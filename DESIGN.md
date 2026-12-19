@@ -2959,3 +2959,15 @@ a daemon; and opencode and pi are described from their documentation, which
 shows opencode needs a plugin for session identity, pi's extension is
 TypeScript with no client class, and neither documents client certificates for
 MCP.
+
+## DES-053: Agents use the Qodo MCP server for reviews
+
+**Decision.** Use the managed MCP tools for local and remote reviews.
+Keep the operation ID, honor the polling interval, and report an incomplete
+review after 15 minutes. Retrieve and verify every result page.
+
+**Alternatives.** The CLI requires repeated interactive sign-in. Reading
+rendered comments loses the reviewed commit and finding state.
+
+**Outcome.** The local and remote review procedures use the same server.
+The review standard defines the tools and the workflow names their results.

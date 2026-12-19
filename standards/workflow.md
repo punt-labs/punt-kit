@@ -478,7 +478,7 @@ function poll_tick(pr):
         push once                         # each push restarts CI, not review
     answer each finding fixed this tick, or fix-ruled, whose fix commit is
         now on the PR head and passed local_review — a Qodo id by
-        `mark-implemented` (a reopened one by a ledger line naming its
+        `pr-review-mark-implemented` (a reopened one by a ledger line naming its
         Qodo id and the new fix sha), any other source by that commit,
         named in its ledger entry
         # whatever the source: answered earlier, a stopped fix would merge

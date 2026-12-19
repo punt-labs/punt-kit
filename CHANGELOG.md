@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Keep Typer below 0.29.5. Its changed `TypeDescriptor` constructor prevents
+  the installed `punt` executable from starting.
+
 - `punt release run` releases a uv workspace whose root pins its members at
   the release version, such as lux. Phase 3 builds every member
   (`uv build --all-packages`) and the root wheel's `__version__` probe
