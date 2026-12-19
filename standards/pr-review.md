@@ -194,10 +194,13 @@ Agents call Qodo only through its MCP server, `qodo-managed-tools`
 (`https://sdk.qodo.ai/v1/tools/mcp/`), never through the `qodo` CLI, whose
 login token keeps expiring. The Qodo local review (`qodo_local` above) is the
 `start-pre-pr-review` tool: the worktree's diff is sent inline against a
-pushed base SHA, and the tool returns an operation ID. Poll
-`get-managed-agent-operation` until the operation completes, then read the
-findings with `get-managed-agent-result`, following `next_cursor` to the last
-page. Each finding carries an `id` and a `local_review_id`.
+pushed base SHA, and the tool returns an operation ID. Check that ID with
+`get-managed-agent-operation` at the returned `poll_interval_seconds` or
+longer. Stop at a terminal state or after 15 minutes. On timeout preserve the
+ID and report incomplete coverage. Never submit a new review to check progress.
+On success read `get-managed-agent-result` through the last `next_cursor`
+page and verify the byte count and digest. Match finding IDs to local review
+IDs using `meta.local_review_ids`.
 
 The Qodo local review is the engine that later reviews the PR, so what it
 finds locally does not come back as a PR round. Close each local Qodo finding
