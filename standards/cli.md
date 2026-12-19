@@ -97,6 +97,10 @@ Document the product-to-binary mapping when the repository and entry points
 differ. Expose machine setup as `install`; repository integration is a
 separate operation governed by
 [Tool Enable/Disable](tool-enable-disable.md#23-the-enable--disable-convention).
+One machine-level step belongs to `enable`: turning on the tool's Claude Code
+plugin when it is installed and off
+([TED-38](tool-enable-disable.md#ted-38-make-enable-turn-the-tools-claude-code-plugin-on)),
+because without it the repository integration does nothing.
 
 ### CLI-8: Distinguish installation health from operating state
 

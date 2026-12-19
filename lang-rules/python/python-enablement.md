@@ -54,6 +54,15 @@ any write. Test repeated `enable` and `disable` with `git status --porcelain`
 empty afterwards, enabling under an opt-out, and `--refresh` against an
 unlisted occupied path.
 
+Run TED-38's plugin step last, after the repo steps succeed and never after a
+refusal. Find `claude` with `shutil.which`, run it with `subprocess.run`
+(argument list, no shell, a timeout), parse `plugin list --json` with
+`json.loads`, and follow the table's rows in order; turn the plugin on only with
+`claude plugin enable <plugin>@punt-labs --scope user`. `doctor` reports the
+same rows. Test each row with a stub `claude` on `PATH` that records its
+arguments, and test that `disable`, `disable --opt-out` and a refused `enable`
+call no `claude plugin` command.
+
 ## PY-TED-3: Merge settings entries in sorted position
 
 **Implements:** TED-25, TED-26, TED-27, PERM-12, PERM-13, PERM-14, PERM-15, PERM-16, PERM-17, PERM-18, PERM-19, PERM-20, PERM-21, PERM-22 · **Gate:** `review` (permissions evaluator)

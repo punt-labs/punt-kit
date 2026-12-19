@@ -407,6 +407,10 @@ scope leaks credentials, creates confusion, or fails silently.
    URL, database name), prompting for project-specific settings. `enable` turns
    the tool on in the repo: it deposits `.punt-labs/<tool>/` (user guide +
    `enabled` marker), adds the `@`-import line, and registers repo-scoped hooks.
+   It also turns on the tool's Claude Code plugin at user scope when it is
+   installed and off
+   ([tool-enable-disable.md TED-38](tool-enable-disable.md#ted-38-make-enable-turn-the-tools-claude-code-plugin-on)),
+   its one change outside the repo.
    `enable` may call `init` when enabling requires config, but the two concerns
    stay separate.
 
@@ -414,7 +418,7 @@ scope leaks credentials, creates confusion, or fails silently.
 |-----------|-------|-------------|
 | `install` | Global (one-time) | Register marketplace, install plugin, verify dependencies |
 | `init` | Per-repo | Create the repo-level config file in the tool's config zone (`.punt-labs/<tool>/config.*`), prompt for project-specific settings |
-| `enable` / `disable` | Per-repo | Deposit/withdraw `.punt-labs/<tool>/` (guide + `enabled` marker), the `@`-import line, and additive `.claude/settings.json` entries ([tool-enable-disable.md § 2.3](tool-enable-disable.md#23-the-enable--disable-convention)) |
+| `enable` / `disable` | Per-repo; `enable` also turns the plugin on at user scope | Deposit/withdraw `.punt-labs/<tool>/` (guide + `enabled` marker), the `@`-import line, and additive `.claude/settings.json` entries ([tool-enable-disable.md § 2.3](tool-enable-disable.md#23-the-enable--disable-convention)); `enable` runs `claude plugin enable <plugin>@punt-labs --scope user` when the plugin is installed and off, and `disable` never turns it off ([TED-38](tool-enable-disable.md#ted-38-make-enable-turn-the-tools-claude-code-plugin-on)) |
 
 ### Per-repo config files
 
@@ -609,6 +613,7 @@ handles all cleanup:
 | Artifact | Created by | Cleaned up by |
 |----------|-----------|---------------|
 | Plugin registration | `claude plugin install` | `claude plugin uninstall` |
+| Plugin turned on at user scope | `claude plugin install`, or `<tool> enable` when it was off ([TED-38](tool-enable-disable.md#ted-38-make-enable-turn-the-tools-claude-code-plugin-on)) | `claude plugin uninstall` removes it with the registration; no verb turns it off without uninstalling |
 | Deployed commands in `~/.claude/commands/` | SessionStart hook | Project `uninstall` |
 | Permission rules in `<repo>/.claude/settings.json` | `<tool> enable` | `<tool> disable`, per repo |
 | Legacy user-scope `@~/.punt-labs/<tool>/CLAUDE.md` import line in `~/.claude/CLAUDE.md` | An earlier `install`; `install` never writes it ([tool-enable-disable.md § 2.6](tool-enable-disable.md#26-scope-shared-and-personal-both-in-the-repo)) | Stripped on next `<tool> enable` or `uninstall` under the [tool-enable-disable.md § 2.4](tool-enable-disable.md#24-import-line-rules) write contract |

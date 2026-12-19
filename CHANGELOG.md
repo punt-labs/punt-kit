@@ -11,8 +11,10 @@ All notable changes to this project will be documented in this file.
   marker, guide, import and grants and reported success while the plugin was
   off, leaving the repo with no slash commands or MCP tools. `enable` now runs
   `claude plugin enable <plugin>@punt-labs --scope user` when the plugin is
-  installed and off, and exits non-zero if it stays off. `disable` never turns
-  the plugin off, and `status` and `doctor` report its state.
+  installed and off, and exits non-zero if it stays off, naming a managed lock
+  or the repo setting that holds it off. `disable` never turns the plugin off,
+  and `doctor` reports its state. `distribution.md`, `cli.md` (CLI-7) and the
+  Python and Go enablement rules match.
 
 - Keep Typer below 0.29.5. Its changed `TypeDescriptor` constructor prevents
   the installed `punt` executable from starting.
