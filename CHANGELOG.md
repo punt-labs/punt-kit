@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Installer acceptance cases and a comparison command for the Biff pilot
+  cover all 16 host selections, discovery, exclusions, proxy compatibility
+  and recovery after a failed install (PL-2015).
+
 ### Fixed
 
 - The tool enable/disable standard makes `enable` and `disable` turn the
