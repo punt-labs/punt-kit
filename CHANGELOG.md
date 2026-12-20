@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Installer acceptance cases and a comparison command for the Biff pilot
+  cover all 16 host selections, discovery, exclusions, proxy compatibility
+  and recovery after a failed install (PL-2015). The checker requires native
+  inventory, detects unexpected mutations and rejects duplicate JSON keys.
+  Cases exercise saved choices across processes, combined proxy minima and
+  evidence that an injected fault occurred before rollback.
+
 ### Fixed
 
 - The tool enable/disable standard makes `enable` and `disable` turn the

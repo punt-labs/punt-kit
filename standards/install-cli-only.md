@@ -1,201 +1,159 @@
-# CLI-Only Install Standard
+# CLI-Only Install and Plugin Selection
 
-**Introduced:** 2026-07-24
+**Introduced:** 2026-07-24 · **Updated:** 2026-12-19
 
-How a tool's `install.sh` installs the CLI while skipping the Claude Code
-plugin. Every punt tool whose installer does two jobs in one run — installs a
-**harness-neutral CLI** (binary, PATH, tool directories, seed content, per-repo
-`enable`, health check) and registers a **Claude-Code-only plugin**
-(marketplace add, `claude plugin install`) — MUST offer a way to do the first
-job and skip the second. It is implemented identically across tools so an
-operator learns it once.
+`install.sh` installs the core tool and optionally integrates it with local
+AI tools (hosts). `--plugins none` is the core-only path, including on
+machines where policy forbids plugins. See [distribution](distribution.md)
+for packaging and [plugins](plugins.md) for marketplace requirements.
 
-For where each surface is shipped, see
-[distribution.md](distribution.md); for the plugin channel itself, see
-[plugins.md](plugins.md).
+## Selection
 
-**Reference implementation:** ethos `install.sh` (`--no-plugin`, forthcoming
-v-next). The design and its rejected alternatives are recorded in the ethos
-design doc `docs/install-cli-only.md` and ratified as ethos ADR DES-063.
+### INST-1: Accept an exact selection before doing any work
 
----
-
-## Who this is for
-
-Two audiences want the CLI without the plugin:
-
-- **Non-Claude harnesses** — Codex, Cursor, a plain terminal. There is no
-  plugin surface to install; the tool is used via the CLI, MCP (`<tool>
-  serve`), and the filesystem.
-- **Enterprise-policy Claude users** — `claude` is present and working, but org
-  policy blocks plugin/marketplace installation. The CLI works fine.
-
-The capability-absent case (no `claude`, no `git`) is already an auto-skip
-signal (below). The gap this standard closes is the **operator-driven** skip:
-the enterprise user has `claude` present, so the auto-skip never fires, and a
-piped `curl … | sh` has nowhere to put a flag.
-
----
-
-## The standard
-
-### Flag
-
-The flag is `--no-plugin`. It skips **only** the Claude Code
-marketplace-register and plugin-install steps. Every other step — binary
-download/build, PATH setup, tool directories, seed content, per-repo `enable`,
-and the final health check — runs unchanged. Unknown flags are a usage error
-(exit 2) with a one-line usage string: a piped installer must not silently
-ignore a misspelled `--no-plguin` and install the plugin the user asked to
-skip.
-
-`--no-plugin` is preferred over `--cli-only` and `--skip-plugin`.
-`--cli-only` overclaims — hooks, the identity dir, PATH edits, seed, and
-`enable` all still run, so "CLI only" is inaccurate; it names the audience, not
-the action. `--skip-plugin` names the internal implementation verb, not the
-user intent. `--no-plugin` is the GNU/POSIX `--no-<feature>` idiom for turning
-off a default-on feature (`--no-color`, `--no-verify`, `--no-cache`): plugin
-installation *is* a default-on feature of the installer, and `--no-plugin`
-turns it off. It states exactly what is disabled and nothing more.
-
-### Environment variable
-
-The env var is `<TOOL>_NO_PLUGIN` (uppercased tool name, e.g. `ETHOS_NO_PLUGIN`,
-`VOX_NO_PLUGIN`). It skips the plugin when set to exactly `1`. Any other value —
-including empty, `0`, `true`, `yes` — is ignored. One accepted value matches the
-installer's existing internal `0/1` convention; document `=1` as the only
-accepted form. Do not implement a truthy-string parser (`true`/`yes`/`on`/
-non-empty): it is locale- and convention-dependent and inconsistent with the
-internal flag.
-
-The env var exists because some contexts are argument-hostile: CI that templates
-a bare `curl … | sh`, corporate proxies that mangle the pipeline, config systems
-that set env but cannot append operands.
-
-### Piped invocation
-
-Because the tool is installed via `curl … | sh`, the installer MUST parse
-arguments so both forms work over a pipe:
+Accept one `--plugins LIST` or `<TOOL>_PLUGINS=LIST` on the shell reading
+the script. Use the uppercase tool name. A list contains distinct lowercase
+names separated by commas, in any order, or the single word `none`. The
+pilot names are `claude`, `devin`, `opencode`, `pi`. A flag takes precedence
+over the list environment variable. Omission requests detection.
 
 ```sh
-curl -fsSL …/install.sh | sh -s -- --no-plugin      # flag form
-curl -fsSL …/install.sh | <TOOL>_NO_PLUGIN=1 sh     # env form
+sh install.sh
+sh install.sh --plugins pi,opencode
+sh -s -- --plugins none < install.sh
+BIFF_PLUGINS=claude,devin sh < install.sh
 ```
 
-`sh` reads a script from stdin when given `-s`; `--` ends `sh`'s own option
-parsing; everything after `--` becomes the script's positional parameters
-(`$1`, `$2`, …). This is POSIX and works identically in `dash`, `bash --posix`,
-and BusyBox `sh`. The installer parses `"$@"` with a POSIX `case` loop before
-doing any work:
+Document both piped forms: `curl -fsSL URL | sh -s -- --plugins none` and
+`curl -fsSL URL | BIFF_PLUGINS=none sh`. Publish the default one-liner too.
+Reject missing or empty values, empty elements, duplicates, repeated flags,
+unknown options or names and mixed `none` with usage and exit 2 before any
+writes. Help exits 0 without changes.
 
-```sh
-for arg in "$@"; do
-  case "$arg" in
-    --no-plugin) SKIP_PLUGIN_REQUESTED=1 ;;
-    -h|--help)   usage; exit 0 ;;
-    *)           printf '%s: unknown option: %s\n' "install.sh" "$arg" >&2; usage >&2; exit 2 ;;
-  esac
-done
-```
+### INST-2: Preserve the legacy opt-out
 
-The default one-liner is unchanged:
+During transition accept `--no-plugin` and exactly `<TOOL>_NO_PLUGIN=1`
+as deprecated aliases for `--plugins none`. Ignore other legacy environment
+values, including `true`, `yes`, `0` and empty. Explain the replacement.
+Reject a legacy opt-out combined with a nonempty host selection as a usage
+error. A legacy invocation must never start installing additional plugins.
+Keep the published single-host contract on installers awaiting migration:
+skip Claude marketplace registration and installation on opt-out or absent
+Claude or Git. Preserve their existing core steps and separately requested
+`enable` hooks. The selection flags belong only to `install.sh`.
 
-```sh
-curl -fsSL …/install.sh | sh
-```
+### INST-3: Respect exclusions on repeat installs
 
-### Skip resolution
+On a fresh default run select all eligible local hosts. On upgrades subtract
+saved exclusions from detection. A successful explicit selection saves the
+omitted hosts as exclusions, including all four for `none`. A later explicit
+selection replaces those preferences after verification. Never infer opt-out
+from absence, failed probes, policy, dry runs or failures. Never uninstall or
+disable an omitted host. With no selected host run core installation and the
+health check; report CLI next steps and how to add a plugin later. Suppress
+instructions to restart a host that received no plugin.
 
-A single internal boolean gates the plugin steps. It is set to "skip" when the
-flag is present, OR the env var equals `1`, OR a required capability (`claude`,
-`git`) is absent:
+## Preflight
 
-```text
-SKIP_PLUGIN = 1  if  --no-plugin present
-                 or  <TOOL>_NO_PLUGIN = 1
-                 or  claude absent            (capability auto-skip)
-                 or  git absent               (capability auto-skip)
-             = 0  otherwise
-```
+### INST-4: Verify the executable and version
 
-The flag and the env var express the same intent (skip), so resolution is a
-simple OR. There is deliberately **no** counter-flag to force the plugin on:
-explicit request and capability-absence cannot conflict — both drive the
-variable to 1 — and you cannot install a plugin without `claude`, so a
-force-on flag would have no correct behavior.
+Resolve the host's executable on PATH or use the operator's documented
+absolute executable override for that host, even outside PATH. Pin the
+resolved path for both probes and installation. An invalid override fails
+closed without searching for another executable. Never evaluate a command
+string from configuration. Ignore config directories as evidence of presence.
 
-### Skip semantics
+Use bounded, read-only native identity and version probes outside the project.
+Match the product identifier and supported version range in the release
+catalog. For ambiguous version-only output require independent native help
+or package metadata identifying Claude Code, Devin CLI, OpenCode or the Pi
+coding agent. Reject a calculator named `pi` even when it emits a valid
+version number. A timeout, unrecognized identity or unparseable version
+cannot qualify a host. Check prerequisites such as Git separately.
 
-Skipping is scoped to the marketplace-register and plugin-install steps. It MUST
-NOT skip the binary, PATH edits, tool directories, seed content, per-repo
-enablement, or the health check. A tool's per-repo `enable`/`setup` verbs are
-unaffected and gain no parallel flag — those verbs never install the plugin, so
-the flag has no home on them. It lives solely on `install.sh`.
+### INST-5: Report independent evidence for each state
 
-The per-repo `enable` verb's git hooks (audit seal, commit trailer) are
-harness-neutral and are the audit backbone the tool exists to provide; they MUST
-run in CLI-only mode. Skipping them would strip the audit trail.
+| State | Evidence |
+| --- | --- |
+| Present | Verified host identity, including an unsupported release |
+| Installable | Supported version, prerequisites, permitted scope, policy and required sign-in |
+| Installed | Native inventory confirms package, scope and version |
+| Active | Host confirms the integration loaded in the intended session |
+| Authenticated | Native sign-in or authenticated session check succeeds |
 
-### Success messaging
+Report unknown when evidence is unavailable. Check daemon authentication
+separately from host login. Report missing, wrong identity, unsupported,
+policy blocked, logged out and excluded separately. Use authoritative policy
+and login checks. A failed install command is an error; never interpret a
+network failure as policy. Default detection skips ineligible hosts with
+reasons. Explicit ineligible targets fail the whole request before mutation
+with exit 1, even alongside an eligible target. Show the plan before applying;
+`--dry-run` writes nothing. A piped, noninteractive run cannot prompt, sign
+in or obtain wider permissions to make an operation succeed.
 
-On skip, the final message MUST state that the CLI is installed and works, and
-MUST NOT print plugin-specific instructions (e.g. "Restart Claude Code to
-activate the plugin"). The message names the next CLI steps (`<tool> setup`,
-session start) and how to add the plugin later.
+### INST-6: Keep machine installation independent of trust
 
-The message is gated on the skip boolean, not on the reason for skipping, so the
-capability-absent auto-skip and the explicit skip print the same accurate block.
-A common bug this rule prevents: the capability-absent path emitting a
-"restart to activate the plugin" line when no plugin was ever installed.
+Preserve core binary, PATH, tool directories, seeds and final health checks.
+Never infer project trust, enable a repository, authorize automatic replies,
+edit managed policy or export host credentials. Repository enablement and
+its audit hooks require a separate request. Preserve custom status lines,
+unrelated extensions, JSONC comments and other MCP registrations.
 
-The default (plugin-installed) success block is unchanged.
+## Native installation and recovery
 
-### No policy auto-detection
+### INST-7: Preserve native packages and scopes
 
-The installer MUST NOT probe the plugin command to guess an enterprise policy
-block and skip on failure. A plugin-command error (`claude plugin marketplace
-add` returning non-zero) is indistinguishable from a transient network failure,
-a marketplace-repo outage, an auth hiccup, or a genuine bug. Auto-skipping on
-any such failure masks real install failures as "probably policy."
+- Claude Code: install the marketplace plugin over HTTPS without SSH rewrites.
+  For installers supporting `--plugins`, this requirement supersedes the
+  SSH fallback in [distribution](distribution.md), including delegated setup.
+  Fail if the native channel cannot use HTTPS directly.
+  Verify version and scope. Check optional mods, Channels and MCP independently.
+- Devin: use the native plugin locally. Personal, cloud and organization
+  installations each require explicit scope selection and policy approval.
+- OpenCode: install one pinned V2 package containing server and TUI. Identify
+  a legacy fixed-user entry before attempting any owned migration.
+- Pi: install the pinned native extension using the client class. Respect
+  project and global scope. Disable only the owned legacy `pi-tools` resource
+  after verifying its replacement.
 
-Capability-absence (`command -v claude`, `command -v git`) is the only auto-skip
-signal — it is a clean binary present/absent test with unambiguous meaning. A
-policy block requires the explicit flag or env var: the operator who works under
-a plugin-blocking policy knows it and says so with one reviewable word, which is
-strictly better than the installer guessing from an error code.
+### INST-8: Resolve the proxy minimum by transport
 
----
+Claude requires `mcp-proxy` via Homebrew. Devin and OpenCode may use direct
+HTTP only when the client satisfies daemon policy, including mutual TLS when
+required. Otherwise require a supported authenticated bridge. Pi's native
+client alone requires no proxy. Never weaken policy or silently downgrade.
 
-## Conformance checklist
+For selected bridges resolve the highest catalog minimum and the union of
+required capabilities. Compare numeric release versions, accepting equality.
+Check the independently versioned profile schema, discovery, authentication,
+transport and harness capabilities. Reject unknown versions, fields and
+incompatible combinations before daemon I/O. If no compatible package is
+available, fail preflight. Acquire any required upgrade through the native
+channel. Verify the actual executable visible to the host before registration.
+Never switch a consumer to an unverified binary or missing profile.
 
-- [ ] `--no-plugin` flag parsed from `"$@"`; unknown flags exit 2 with usage.
-- [ ] `<TOOL>_NO_PLUGIN=1` env var honored identically to the flag.
-- [ ] `sh -s -- --no-plugin` and `<TOOL>_NO_PLUGIN=1 sh` both work over `curl … | sh`.
-- [ ] Skip is scoped to marketplace + plugin steps only; binary, PATH, dirs, seed, enable, doctor all still run.
-- [ ] Single boolean OR-combines flag, env, and capability-absence auto-skip.
-- [ ] No counter-flag to force the plugin on.
-- [ ] On skip, success message is CLI-only accurate; no "restart to activate plugin" line.
-- [ ] Auto-skip (missing `claude`/`git`) prints the same CLI-only message as the explicit skip.
-- [ ] No auto-detection of policy block via probing the plugin command.
-- [ ] README/website document both the default and the `--no-plugin` one-liner.
+Use the versioned proxy contract for opaque named profiles. Register a
+private product-owned profile with credential references, verify it before
+switching consumers and isolate installed and per-worktree profiles. Verify
+per-call attribution with two concurrent sessions; a healthy connection alone
+is insufficient. Leave direct clients and user-owned profiles intact.
 
----
+### INST-9: Recover only owned changes
 
-## Rejected alternatives
+Record ownership, prior state and expected new contents before each mutation.
+Verify via native inventory and `biff doctor` for the pilot, including exact
+CLI and daemon version agreement. Repeat twice without duplicate changes.
+Repair a broken adapter or profile independently. On interruption, offline
+failure or failed verification, reverse owned steps in reverse order. Restore
+the prior working profile and registration. Never overwrite a concurrent edit.
+If rollback is incomplete, return failure, identify the retained resource and
+give exact recovery instructions. Partial removal must preserve other hosts,
+shared proxy binaries, services, certificates and user configuration.
 
-- **A separate `install-cli.sh` script.** Two scripts sharing ~90% of their
-  logic drift. One script with a boolean flag has one code path to test and
-  maintain.
-- **Post-install `<tool> plugin remove`.** Installs the plugin, then uninstalls
-  it — wasteful, racy, leaves the marketplace registered, and requires `claude
-  plugin install` to *succeed first*, which is exactly what fails for the
-  enterprise-blocked audience.
-- **Making CLI-only the default.** Breaks the happy path for the majority
-  (Claude Code users who want the plugin) and would force them to pass a flag
-  for the common case. Opting out is the minority action, so it takes the flag.
-- **Auto-detecting the policy block** by probing `claude plugin` and skipping on
-  error. Fragile, and masks real failures. Capability-absence is the only signal
-  clean enough to auto-skip on.
-- **A truthy env-var parser** (`true`/`yes`/`on`/non-empty). Locale- and
-  convention-dependent, and inconsistent with the installer's `0/1` internal
-  flag. One accepted value (`1`) is unambiguous.
+## Acceptance
+
+Run the [portable cases](../tests/fixtures/installer.jsonl) with the
+[consumer test protocol](../docs/installer-fixtures.md). Biff owns the pilot
+implementation. Its bootstrap must run without Punt Kit, a sibling checkout
+or a separately released installer library. Keep installer logic out of
+scaffolds. Require installed-artifact proof before extracting shared code.
