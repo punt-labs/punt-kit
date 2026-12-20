@@ -7,9 +7,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 VECTORS = ROOT / "tests/fixtures/installer.jsonl"
 HOSTS = ("claude", "devin", "opencode", "pi")
+NATIVE = {
+    "claude": ("biff@punt-labs", "user", "https-marketplace", ["plugin"]),
+    "devin": ("biff", "local", "devin-plugin", ["plugin"]),
+    "opencode": ("@fixture/biff-v2", "user", "npm", ["server", "tui"]),
+    "pi": ("@fixture/biff-pi", "global", "pi-package", ["extension"]),
+}
 
 
 def examples() -> dict[str, Any]:
@@ -26,12 +34,53 @@ def test_all_explicit_subsets() -> None:
             selection = ",".join(hosts) or "none"
             case = cases[f"explicit-{selection}"]
             assert case["input"] == {"argv": ["--plugins", selection]}
-            assert case["expect"] == {
-                "exit": 0,
-                "core": True,
-                "plugins": list(hosts),
-                "proxy": "claude" in hosts,
+            expected = case["expect"]
+            assert expected["exit"] == 0 and expected["core"] is True
+            assert expected["plugins"] == list(hosts)
+            assert expected["proxy"] is ("claude" in hosts)
+            assert list(expected["inventory"]) == list(hosts)
+
+
+def test_native_observations() -> None:
+    for name, case in examples().items():
+        result = case["expect"]
+        if "plugins" not in result:
+            continue
+        installed = HOSTS if name == "reselect" else result["plugins"]
+        assert list(result["inventory"]) == list(installed)
+        for host in installed:
+            package, scope, channel, components = NATIVE[host]
+            assert result["inventory"][host] == {
+                "package": package,
+                "scope": "cloud" if name == "devin-cloud" else scope,
+                "version": "2.3.4",
+                "channel": channel,
+                "components": components,
             }
+    assert examples()["devin-cloud"]["input"]["scope"] == {"devin": "cloud"}
+
+
+def test_persistence_and_joint_minimum() -> None:
+    cases = examples()
+    for selection, hosts in (("none", []), ("devin,pi", ["devin", "pi"])):
+        case = cases[f"persist-{selection}"]
+        assert case["input"] == {"argv": ["--plugins", selection], "next_argv": []}
+        first = case["expect"].copy()
+        second = first.pop("next")
+        assert second == first == cases[f"explicit-{selection}"]["expect"]
+        assert second["plugins"] == hosts
+    for name in ("combined-too-old", "combined-minimum"):
+        case = cases[name]
+        assert case["input"]["minimum"] == {"devin": "1.9.9", "opencode": "1.10.0"}
+        assert case["input"]["direct"] == []
+    assert cases["combined-too-old"]["expect"] == cases["proxy-too-old"]["expect"]
+    assert cases["combined-reversed"]["expect"] == cases["proxy-too-old"]["expect"]
+    assert cases["combined-reversed"]["input"]["minimum"] == {
+        "devin": "1.10.0",
+        "opencode": "1.9.9",
+    }
+    assert cases["combined-minimum"]["expect"]["proxyVersion"] == "1.10.0"
+    assert cases["combined-minimum"]["expect"]["bridges"] == ["devin", "opencode"]
 
 
 def test_preflight_and_rollback_vectors() -> None:
@@ -59,6 +108,9 @@ def test_preflight_and_rollback_vectors() -> None:
     assert cases["override"]["expect"]["plugins"] == ["pi"]
     assert cases["stale-config"]["expect"]["plugins"] == []
     for case in cases.values():
+        if "fault" in case["input"]:
+            assert case["expect"]["fault_reached"] == case["input"]["fault"]
+            assert case["expect"]["prior_mutation"] == "profile-replaced"
         assert set(case) == {"id", "input", "expect"}
         assert isinstance(case["input"]["argv"], list)
         assert case["expect"]["exit"] in {0, 1, 2}
@@ -75,10 +127,12 @@ def test_adapter_protocol(tmp_path: Path) -> None:
         str(adapter),
     ]
     for changes, expected in (([], 0), (["project-trust"], 1)):
-        observation = {
+        observation: dict[str, object] = {
             "exit": 0,
             "core": True,
             "plugins": [],
+            "inventory": {},
+            "unexpected_mutations": [],
             "proxy": False,
             "protected_changes": changes,
         }
@@ -92,3 +146,86 @@ def test_adapter_protocol(tmp_path: Path) -> None:
         if changes:
             assert result.stderr == "explicit-none: mismatch: protected_changes\n"
             assert "project-trust" not in result.stderr
+
+
+def observe(
+    tmp_path: Path, name: str, payload: str
+) -> subprocess.CompletedProcess[str]:
+    adapter = tmp_path / "fixture.py"
+    adapter.write_text(f"import sys\nsys.stdout.write({payload!r})\n")
+    return subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools/check_installer.py"),
+            "--case",
+            name,
+            sys.executable,
+            str(adapter),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_duplicate_keys_fail(tmp_path: Path, nested: bool) -> None:
+    name = "mixed"
+    record: dict[str, object] = {
+        **examples()[name]["expect"],
+        "protected_changes": [],
+        "unexpected_mutations": [],
+    }
+    payload = json.dumps(record)
+    assert observe(tmp_path, name, payload).returncode == 0
+    key = '"claude": "blocked"' if nested else '"exit": 0'
+    assert key in payload
+    duplicate = payload.replace(key, f"{key}, {key}", 1)
+    assert observe(tmp_path, name, duplicate).returncode == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "invalid"),
+    [
+        ("explicit-none", "inventory", {"pi": {}}),
+        ("explicit-none", "unexpected_mutations", ["claude"]),
+        ("verification-failed", "fault_reached", None),
+        ("interrupt", "prior_mutation", None),
+        ("persist-none", "next", {"plugins": ["claude"]}),
+    ],
+)
+def test_unexpected_effects_fail(
+    tmp_path: Path, name: str, field: str, invalid: object
+) -> None:
+    record: dict[str, object] = {
+        **examples()[name]["expect"],
+        "protected_changes": [],
+        "unexpected_mutations": [],
+    }
+    assert observe(tmp_path, name, json.dumps(record)).returncode == 0
+    record[field] = invalid
+    result = observe(tmp_path, name, json.dumps(record))
+    assert result.returncode == 1
+    assert result.stderr == f"{name}: mismatch: {field}\n"
+
+
+@pytest.mark.parametrize(
+    ("host", "field", "invalid"),
+    [
+        ("claude", "channel", "ssh"),
+        ("devin", "scope", "cloud"),
+        ("opencode", "components", ["server"]),
+        ("pi", "package", "pi-tools"),
+        ("pi", "version", "2.3.3"),
+    ],
+)
+def test_native_mismatch_fails(
+    tmp_path: Path, host: str, field: str, invalid: object
+) -> None:
+    name = f"explicit-{host}"
+    record = examples()[name]["expect"]
+    record.update(protected_changes=[], unexpected_mutations=[])
+    record["inventory"][host][field] = invalid
+    result = observe(tmp_path, name, json.dumps(record))
+    assert result.returncode == 1
+    assert result.stderr == f"{name}: mismatch: inventory\n"

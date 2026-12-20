@@ -10,6 +10,13 @@ from typing import Any, cast
 VECTORS = Path(__file__).resolve().parents[1] / "tests/fixtures/installer.jsonl"
 
 
+def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return fields
+
+
 def check(command: list[str], case: dict[str, Any]) -> bool:
     name = case["id"]
     try:
@@ -21,12 +28,16 @@ def check(command: list[str], case: dict[str, Any]) -> bool:
             timeout=120,
             check=True,
         )
-        observed: object = json.loads(result.stdout)
+        observed: object = json.loads(result.stdout, object_pairs_hook=unique_object)
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         sys.stderr.write(f"{name}: adapter failed ({type(error).__name__})\n")
         return False
 
-    expected: dict[str, object] = {**case["expect"], "protected_changes": []}
+    expected: dict[str, object] = {
+        **case["expect"],
+        "protected_changes": [],
+        "unexpected_mutations": [],
+    }
     # Compare JSON types too: Python treats False and exit status 0 as equal.
     if not isinstance(observed, dict):
         sys.stderr.write(f"{name}: expected a JSON object\n")
@@ -48,7 +59,10 @@ def check(command: list[str], case: dict[str, Any]) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    cases = [json.loads(line) for line in VECTORS.read_text().splitlines()]
+    cases = [
+        json.loads(line, object_pairs_hook=unique_object)
+        for line in VECTORS.read_text().splitlines()
+    ]
     parser.add_argument("--case", choices=[case["id"] for case in cases])
     parser.add_argument("adapter", nargs="+")
     args = parser.parse_args()
