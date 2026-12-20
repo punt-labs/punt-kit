@@ -41,6 +41,21 @@ def test_all_explicit_subsets() -> None:
             assert list(expected["inventory"]) == list(hosts)
 
 
+def test_inventory_and_identity_proofs() -> None:
+    cases = examples()
+    assert cases["explicit-claude"]["expect"]["attributed"] is True
+    assert (
+        cases["inactive"]["expect"]["inventory"]
+        == cases["explicit-devin"]["expect"]["inventory"]
+    )
+    assert cases["reordered"]["input"]["argv"] == ["--plugins", "pi,devin"]
+    assert cases["reordered"]["expect"] == cases["explicit-devin,pi"]["expect"]
+    for value in ("yes", "true", "0"):
+        case = cases[f"legacy-ignored-{value}"]
+        assert case["input"]["env"] == {"BIFF_NO_PLUGIN": value}
+        assert case["expect"] == cases["fresh"]["expect"]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
