@@ -2971,3 +2971,26 @@ rendered comments loses the reviewed commit and finding state.
 
 **Outcome.** The local and remote review procedures use the same server.
 The review standard defines the tools and the workflow names their results.
+
+## DES-054: Test plugin selection through the consumer installer
+
+**Date:** 2026-12-19
+
+**Decision.** Biff owns the first implementation. Punt Kit publishes the
+[selection contract](standards/install-cli-only.md) and compares observations
+from the consumer's test adapter. Extract reusable code after installed
+artifacts demonstrate the behavior. Duplicating detection in a template or
+requiring a separate release would create another version to coordinate
+before the first consumer can prove the contract.
+
+**Alternatives.** A boolean skip flag cannot express arbitrary subsets of
+four hosts. A separate `install-cli.sh` would duplicate core installation.
+Installing then removing a plugin fails on policy-blocked machines and can
+leave marketplace registrations behind. Making core-only the default drops
+integration for users expecting automatic setup. Inferring policy from an
+install failure would hide network and authentication errors. Accepting
+truthy strings would change what existing environment values mean.
+
+**Outcome.** One entry point takes a list or `none`. Legacy opt-outs remain
+safe during migration. The checker reports mismatched field names without
+printing potentially sensitive adapter output.
