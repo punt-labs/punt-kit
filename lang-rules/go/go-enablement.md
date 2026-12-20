@@ -55,7 +55,7 @@ lock's name for a linked host, and two parallel writers.
 
 ## GO-TED-2: Implement scoped enable and disable
 
-**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23 · **Gate:** `review` (enablement evaluator)
+**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23, TED-38, TED-39, TED-40 · **Gate:** `review` (enablement evaluator)
 
 Take the scope as a flag validated to `project` or `local`. Before a personal
 write or removal, resolve the target as GO-TED-1 does (an absent target
@@ -65,6 +65,17 @@ target is not ignored or is tracked. Use `bytes.Equal` against the current
 file and skip the write when nothing changes. Check the opt-out before any
 write. Test repeated `enable` and `disable` with `git status --porcelain`
 empty afterwards.
+
+Run the plugin step last, after the repo steps succeed and never after a
+refusal: `enable` runs `claude plugin enable <plugin>@punt-labs --scope <scope>`
+and `disable` runs `claude plugin disable` the same way (TED-38, TED-39). Find
+`claude` with `exec.LookPath` and run it with `exec.CommandContext` and a
+timeout. `doctor` reads `enabled` from `claude plugin list --json` with
+`encoding/json` (TED-40). Test with a stub `claude` on `PATH` that records its arguments: `enable`
+and `disable` in each scope run the matching command with that `--scope`; a
+missing `claude` or plugin prints the fix and succeeds; a failing command exits
+non-zero; a refused `enable` runs no `claude` command; no verb passes
+`--scope user`.
 
 ## GO-TED-3: Merge settings entries in sorted position
 

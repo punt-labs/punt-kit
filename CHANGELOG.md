@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- The tool enable/disable standard makes `enable` and `disable` turn the
+  tool's Claude Code plugin on and off in their own scope (TED-38, TED-39,
+  PL-2317): `--scope local` writes `.claude/settings.local.json`, `--scope
+  project` writes `.claude/settings.json`, through `claude plugin`. Before, a
+  conforming `enable` reported success while the plugin was off, leaving the
+  repo with no slash commands or MCP tools. `doctor` reports the plugin state
+  (TED-40).
+
 - Keep Typer below 0.29.5. Its changed `TypeDescriptor` constructor prevents
   the installed `punt` executable from starting.
 

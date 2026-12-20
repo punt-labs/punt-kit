@@ -43,7 +43,7 @@ writers.
 
 ## PY-TED-2: Implement scoped enable and disable
 
-**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23 · **Gate:** `review` (enablement evaluator)
+**Implements:** TED-5, TED-6, TED-7, TED-8, TED-9, TED-10, TED-11, TED-12, TED-17, TED-22, TED-23, TED-38, TED-39, TED-40 · **Gate:** `review` (enablement evaluator)
 
 Take the scope as a Typer option constrained to `project` or `local`. Before a
 personal write or removal, resolve the target with `Path.resolve()` and run
@@ -53,6 +53,17 @@ current bytes and skip the write when they are equal. Check the opt-out before
 any write. Test repeated `enable` and `disable` with `git status --porcelain`
 empty afterwards, enabling under an opt-out, and `--refresh` against an
 unlisted occupied path.
+
+Run the plugin step last, after the repo steps succeed and never after a
+refusal: `enable` runs `claude plugin enable <plugin>@punt-labs --scope <scope>`
+and `disable` runs `claude plugin disable` the same way (TED-38, TED-39). Find
+`claude` with `shutil.which` and run it with `subprocess.run` (argument list,
+no shell, a timeout). `doctor` reads `enabled` from `claude plugin list
+--json` (TED-40). Test with a stub `claude` on `PATH` that records its arguments: `enable`
+and `disable` in each scope run the matching command with that `--scope`; a
+missing `claude` or plugin prints the fix and succeeds; a failing command exits
+non-zero; a refused `enable` runs no `claude` command; no verb passes
+`--scope user`.
 
 ## PY-TED-3: Merge settings entries in sorted position
 
