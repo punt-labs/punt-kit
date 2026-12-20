@@ -165,6 +165,65 @@ def test_preflight_and_rollback_vectors() -> None:
         assert case["expect"]["exit"] in {0, 1, 2}
 
 
+def test_stdin_and_help_cases() -> None:
+    cases = examples()
+    assert cases["stdin-none"]["input"] == {
+        "argv": ["--plugins", "none"],
+        "stdin": True,
+    }
+    assert cases["stdin-none"]["expect"] == cases["explicit-none"]["expect"]
+    assert cases["help"]["input"] == {"argv": ["--help"]}
+    assert cases["help"]["expect"] == {"exit": 0, "writes": []}
+
+
+@pytest.mark.parametrize(
+    ("name", "payload", "error"),
+    [
+        ("help", '{"exit":0,"writes":[]}', None),
+        ("unknown", '{"exit":2,"writes":[]}', None),
+        (
+            "unknown",
+            '{"exit":0,"writes":["PRIVATE"],"PRIVATE":1}',
+            "mismatch: exit, writes, unexpected fields",
+        ),
+        ("unknown", "PRIVATE", "adapter failed (JSONDecodeError)"),
+    ],
+)
+def test_json_report(
+    tmp_path: Path, name: str, payload: str, error: str | None
+) -> None:
+    adapter = tmp_path / "observer.py"
+    if payload.startswith("{"):
+        payload = json.dumps(
+            dict(json.loads(payload), protected_changes=[], unexpected_mutations=[])
+        )
+    adapter.write_text(
+        f"import sys\nsys.stderr.write('PRIVATE')\nsys.stdout.write({payload!r})\n"
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools/check_installer.py"),
+            "--json",
+            "--case",
+            name,
+            sys.executable,
+            str(adapter),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == int(error is not None), result.stderr
+    assert result.stderr == ""
+    assert "PRIVATE" not in result.stdout
+    assert json.loads(result.stdout) == {
+        "total": 1,
+        "passed": int(error is None),
+        "cases": [{"id": name, "passed": error is None, "error": error}],
+    }
+
+
 def test_adapter_protocol(tmp_path: Path) -> None:
     adapter = tmp_path / "observe.py"
     command = [

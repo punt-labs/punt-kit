@@ -17,8 +17,8 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return fields
 
 
-def check(command: list[str], case: dict[str, Any]) -> bool:
-    name = case["id"]
+def check(command: list[str], case: dict[str, Any]) -> str | None:
+    """Return only trusted diagnostic labels, never adapter output."""
     try:
         result = subprocess.run(
             command,
@@ -29,9 +29,8 @@ def check(command: list[str], case: dict[str, Any]) -> bool:
             check=True,
         )
         observed: object = json.loads(result.stdout, object_pairs_hook=unique_object)
-    except (OSError, subprocess.SubprocessError, ValueError) as error:
-        sys.stderr.write(f"{name}: adapter failed ({type(error).__name__})\n")
-        return False
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as error:
+        return f"adapter failed ({type(error).__name__})"
 
     expected: dict[str, object] = {
         **case["expect"],
@@ -40,8 +39,7 @@ def check(command: list[str], case: dict[str, Any]) -> bool:
     }
     # Compare JSON types too: Python treats False and exit status 0 as equal.
     if not isinstance(observed, dict):
-        sys.stderr.write(f"{name}: expected a JSON object\n")
-        return False
+        return "expected a JSON object"
     actual = cast("dict[str, object]", observed)
     differences = [
         key
@@ -51,10 +49,7 @@ def check(command: list[str], case: dict[str, Any]) -> bool:
     ]
     if actual.keys() - expected.keys():
         differences.append("unexpected fields")
-    if differences:
-        sys.stderr.write(f"{name}: mismatch: {', '.join(differences)}\n")
-        return False
-    return True
+    return f"mismatch: {', '.join(differences)}" if differences else None
 
 
 def main() -> int:
@@ -64,13 +59,26 @@ def main() -> int:
         for line in VECTORS.read_text().splitlines()
     ]
     parser.add_argument("--case", choices=[case["id"] for case in cases])
+    parser.add_argument("--json", action="store_true", help="Report each case as JSON")
     parser.add_argument("adapter", nargs="+")
     args = parser.parse_args()
     selected = [c for c in cases if args.case is None or args.case == c["id"]]
     if not selected:
         parser.error("no installer cases selected")
-    passed = sum(check(args.adapter, case) for case in selected)
-    sys.stdout.write(f"{passed}/{len(selected)} installer cases passed\n")
+    results: list[dict[str, object]] = []
+    passed = 0
+    for case in selected:
+        error = check(args.adapter, case)
+        passed += int(error is None)
+        if args.json:
+            results.append({"id": case["id"], "passed": error is None, "error": error})
+        elif error:
+            sys.stderr.write(f"{case['id']}: {error}\n")
+    if args.json:
+        report = {"total": len(selected), "passed": passed, "cases": results}
+        sys.stdout.write(json.dumps(report) + "\n")
+    else:
+        sys.stdout.write(f"{passed}/{len(selected)} installer cases passed\n")
     return int(passed != len(selected))
 
 

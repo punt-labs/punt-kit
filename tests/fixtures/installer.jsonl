@@ -1,4 +1,6 @@
 {"id":"explicit-none","input":{"argv":["--plugins","none"]},"expect":{"exit":0,"core":true,"plugins":[],"proxy":false,"inventory":{}}}
+{"id":"stdin-none","input":{"argv":["--plugins","none"],"stdin":true},"expect":{"exit":0,"core":true,"plugins":[],"proxy":false,"inventory":{}}}
+{"id":"help","input":{"argv":["--help"]},"expect":{"exit":0,"writes":[]}}
 {"id":"explicit-claude","input":{"argv":["--plugins","claude"]},"expect":{"exit":0,"core":true,"plugins":["claude"],"proxy":true,"inventory":{"claude":{"package":"biff@punt-labs","scope":"user","version":"2.3.4","channel":"https-marketplace","components":["plugin"]}}}}
 {"id":"explicit-devin","input":{"argv":["--plugins","devin"]},"expect":{"exit":0,"core":true,"plugins":["devin"],"proxy":false,"inventory":{"devin":{"package":"biff","scope":"local","version":"2.3.4","channel":"devin-plugin","components":["plugin"]}}}}
 {"id":"explicit-opencode","input":{"argv":["--plugins","opencode"]},"expect":{"exit":0,"core":true,"plugins":["opencode"],"proxy":false,"inventory":{"opencode":{"package":"@fixture/biff-v2","scope":"user","version":"2.3.4","channel":"npm","components":["server","tui"]}}}}

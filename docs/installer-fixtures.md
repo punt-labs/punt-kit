@@ -7,6 +7,7 @@ consumer, pass its test adapter as a command, for example:
 
 ```sh
 python3 tools/check_installer.py --case explicit-none /path/to/adapter
+python3 tools/check_installer.py --json --case stdin-none /path/to/adapter
 python3 tools/check_installer.py -- python3 /path/to/adapter.py
 ```
 
@@ -24,6 +25,16 @@ Duplicate keys at any depth fail the comparison, even with identical values.
 Report the installer's exit status in `exit`. Reserve adapter failure for
 test infrastructure errors. The checker returns 1 on any failed comparison
 or adapter error, 2 on usage errors and 0 on complete success.
+
+`--json` writes one report to stdout with results in fixture order. A case
+passes when observations match, including an expected installer refusal.
+`error` is null on success. Failures identify expected field names, unexpected
+fields as a group, or an adapter error category. The report omits adapter
+output, unexpected key names and observed values.
+
+```json
+{"total":1,"passed":1,"cases":[{"id":"stdin-none","passed":true,"error":null}]}
+```
 
 For `explicit-none` the input is `{"argv":["--plugins","none"]}`. Return
 exactly the case's observation fields plus `protected_changes` and
@@ -62,6 +73,8 @@ comparisons deterministic. Never fetch `@fixture` packages from a registry.
 
 - Forward `argv` unchanged without a shell expansion. Apply `env` only to the
   installer. `stdin:true` runs `sh -s --` with the script on standard input.
+  For `stdin-none` invoke `sh -s -- --plugins none < install.sh`. For `help`
+  invoke `sh install.sh --help` and verify exit 0 without mutations.
   Pass conflicting `BIFF_PLUGINS` and `--plugins` values intact. The installer
   must resolve precedence itself. Preserve empty elements and repeated flags.
 - `path` replaces the available host set; `config` creates leftover host
