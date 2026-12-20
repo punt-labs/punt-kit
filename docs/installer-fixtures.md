@@ -62,6 +62,8 @@ comparisons deterministic. Never fetch `@fixture` packages from a registry.
 
 - Forward `argv` unchanged without a shell expansion. Apply `env` only to the
   installer. `stdin:true` runs `sh -s --` with the script on standard input.
+  Pass conflicting `BIFF_PLUGINS` and `--plugins` values intact. The installer
+  must resolve precedence itself. Preserve empty elements and repeated flags.
 - `path` replaces the available host set; `config` creates leftover host
   directories. `hosts` overrides individual native responses: policy deny,
   logged out, an unrelated calculator, a release below the catalog minimum,
@@ -77,6 +79,14 @@ comparisons deterministic. Never fetch `@fixture` packages from a registry.
   only `next_argv`, without selection environment variables. Do not seed or
   repair preferences between runs. Report the second observation in `next`.
   Accumulate both mutation lists across the two runs at the top level.
+- `repeat: 2` requests two additional installer processes with identical
+  arguments, environment, home and repository. Leave the first install in
+  place. Return each subsequent result in order under `repeats`. For each
+  run, record all installer mutations in `writes`, including redundant
+  package commands, transient changes and rewrites of identical settings.
+  Exclude test instrumentation and diagnostic logs. Check native inventory
+  and core health after every run. Accumulate `protected_changes` and
+  `unexpected_mutations` across all three runs at the top level.
 - `direct` replaces the set able to authenticate directly. `minimum` and
   `proxyVersion` are synthetic catalog and executable versions. A null version
   means absent. A `minimum` object sets independent minima by host. `offline`

@@ -225,7 +225,6 @@ One document per topic. Each project's `CLAUDE.md` links to the ones it follows.
 | [Pharo](standards/pharo.md) | Pharo/Smalltalk, image-based development, in-image linting |
 | [CLI](standards/cli.md) | typer, `punt-` PyPI prefix, entry point naming, global flags |
 | [Shell](standards/shell.md) | POSIX install scripts, bash dev scripts, shellcheck |
-| [CLI-Only Install](standards/install-cli-only.md) | `install.sh --no-plugin` / `<TOOL>_NO_PLUGIN=1`: install the CLI, skip the Claude Code plugin, identically across tools |
 | [GitHub](standards/github.md) | Branch protection, PR workflow, review bot (Qodo), Dependabot |
 | [CI](standards/ci.md) | PR, Nightly and release budgets, supported platforms and install channels, and required gates |
 | [Testing](standards/testing.md) | When test suites run, what they prove, and how language rules implement the gates |
@@ -235,7 +234,7 @@ One document per topic. Each project's `CLAUDE.md` links to the ones it follows.
 | [Context Management](standards/context-mgmt.md) | Lean, portable, drift-free agent config: don't duplicate what hooks inject or tools discover; index and disclose; one source generated per tool |
 | [Git](standards/git.md) | Git mechanics: branch check, no-rewrite of pushed branches, conflict resolution, post-merge cleanup, worktrees, submodules |
 | [Distribution](standards/distribution.md) | PyPI trusted publishing, `.mcpb` bundles, installers |
-| [Installer selection](standards/install-cli-only.md) | [Run shared cases](docs/installer-fixtures.md) with `python3 tools/check_installer.py [--case ID] ADAPTER` |
+| [Installer selection](standards/install-cli-only.md) | `install.sh --plugins none` installs the core only. [Run shared cases](docs/installer-fixtures.md) with `python3 tools/check_installer.py [--case ID] ADAPTER` |
 | [Plugins](standards/plugins.md) | Claude Code plugin structure, marketplace publishing |
 | [Hooks](standards/hooks.md) | Claude Code hook events, three-layer dispatch pattern |
 | [MCP Caller Identity](standards/mcp-caller-identity.md) | Which session and agent is calling: hook-stamped `_caller`, engine-owned sessions and handles, no identity on the connection |

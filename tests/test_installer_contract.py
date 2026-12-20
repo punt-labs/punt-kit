@@ -41,6 +41,55 @@ def test_all_explicit_subsets() -> None:
             assert list(expected["inventory"]) == list(hosts)
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--plugins", "pi,pi"],
+        ["--plugins", ",pi"],
+        ["--plugins", "pi,,devin"],
+        ["--plugins", "pi,"],
+        ["--plugins", "pi", "--plugins", "devin"],
+        ["--plugins"],
+        ["--plguins", "none"],
+    ],
+)
+def test_malformed_selection(argv: list[str]) -> None:
+    matches = [c for c in examples().values() if c["input"] == {"argv": argv}]
+    assert len(matches) == 1
+    assert matches[0]["expect"] == {"exit": 2, "writes": []}
+
+
+@pytest.mark.parametrize(("flag", "env"), [("none", "pi"), ("pi", "none")])
+def test_flag_beats_environment(flag: str, env: str) -> None:
+    cases = examples()
+    case = cases[f"flag-wins-{flag}"]
+    assert case["input"] == {"argv": ["--plugins", flag], "env": {"BIFF_PLUGINS": env}}
+    assert case["expect"] == cases[f"explicit-{flag}"]["expect"]
+
+
+def test_repeat_install_has_no_duplicate_writes(tmp_path: Path) -> None:
+    cases = examples()
+    case = cases["repeat-install"]
+    full = cases["explicit-claude,devin,opencode,pi"]
+    assert case["input"] == {**full["input"], "repeat": 2}
+    expected = case["expect"]
+    repeat: dict[str, object] = {**full["expect"], "writes": []}
+    assert expected == {**full["expect"], "repeats": [repeat, repeat]}
+    expected.update(protected_changes=[], unexpected_mutations=[])
+    assert observe(tmp_path, case["id"], json.dumps(expected)).returncode == 0
+    expected["repeats"][1]["writes"].append("pi install")
+    result = observe(tmp_path, case["id"], json.dumps(expected))
+    assert result.returncode == 1
+    assert result.stderr == "repeat-install: mismatch: repeats\n"
+
+
+def test_readme_has_one_installer_row() -> None:
+    lines = (ROOT / "README.md").read_text().splitlines()
+    rows = [line for line in lines if "(standards/install-cli-only.md)" in line]
+    assert len(rows) == 1
+    assert "--plugins none" in rows[0] and "docs/installer-fixtures.md" in rows[0]
+
+
 def test_native_observations() -> None:
     for name, case in examples().items():
         result = case["expect"]
