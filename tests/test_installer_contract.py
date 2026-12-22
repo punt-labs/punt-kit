@@ -1,5 +1,7 @@
 """Check the portable installer examples and the consumer test protocol."""
 
+from __future__ import annotations
+
 import itertools
 import json
 import subprocess
@@ -272,7 +274,7 @@ def test_adapter_protocol(tmp_path: Path) -> None:
 
 
 def observe(
-    tmp_path: Path, name: str, payload: str
+    tmp_path: Path, name: str, payload: str, *options: str
 ) -> subprocess.CompletedProcess[str]:
     adapter = tmp_path / "fixture.py"
     adapter.write_text(f"import sys\nsys.stdout.write({payload!r})\n")
@@ -280,6 +282,7 @@ def observe(
         [
             sys.executable,
             str(ROOT / "tools/check_installer.py"),
+            *options,
             "--case",
             name,
             sys.executable,
@@ -289,6 +292,23 @@ def observe(
         text=True,
         check=False,
     )
+
+
+@pytest.mark.parametrize(
+    "name", ["persist-none", "persist-devin,pi", "saved-exclusion"]
+)
+def test_rediscover_requires_all_hosts_on_next_default(
+    tmp_path: Path, name: str
+) -> None:
+    cases = examples()
+    old = dict(cases[name]["expect"], protected_changes=[], unexpected_mutations=[])
+    fresh = cases["fresh"]["expect"]
+    new = {**old, "next": fresh} if "next" in old else {**old, **fresh}
+    for observed, default, rediscover in [(old, 0, 1), (new, 1, 0)]:
+        payload = json.dumps(observed)
+        assert observe(tmp_path, name, payload).returncode == default
+        result = observe(tmp_path, name, payload, "--rediscover")
+        assert result.returncode == rediscover, result.stderr
 
 
 @pytest.mark.parametrize("nested", [False, True])

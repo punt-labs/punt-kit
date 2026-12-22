@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `tools/check_installer.py --rediscover` checks that a plain installation
+  detects all eligible hosts after an earlier subset or core-only install.
+
 - Installer acceptance cases and a comparison command for the Biff pilot
   cover all 16 host selections, discovery, exclusions, proxy compatibility
   and recovery after a failed install (PL-2015). The checker requires native

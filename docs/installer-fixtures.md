@@ -9,7 +9,14 @@ consumer, pass its test adapter as a command, for example:
 python3 tools/check_installer.py --case explicit-none /path/to/adapter
 python3 tools/check_installer.py --json --case stdin-none /path/to/adapter
 python3 tools/check_installer.py -- python3 /path/to/adapter.py
+python3 tools/check_installer.py --rediscover -- python3 /path/to/adapter.py
 ```
+
+Use `--rediscover` for a product whose selection applies to one invocation.
+The `saved-exclusion` case and the second observation of `persist-none` and
+`persist-devin,pi` must match `fresh`, including inventory and proxy checks.
+The runner keeps every other expectation and sends the same inputs in both
+modes. Without the flag the runner requires the saved selection to persist.
 
 The paths are placeholders for consumer test code. Never pass `install.sh`
 directly. The adapter creates a disposable environment and drives the actual
