@@ -1,6 +1,6 @@
 # CLI-Only Install and Plugin Selection
 
-**Introduced:** 2026-07-24 · **Updated:** 2026-12-19
+**Introduced:** 2026-07-24 · **Updated:** 2026-12-21
 
 `install.sh` installs the core tool and optionally integrates it with local
 AI tools (hosts). `--plugins none` is the core-only path, including on
@@ -42,12 +42,21 @@ skip Claude marketplace registration and installation on opt-out or absent
 Claude or Git. Preserve their existing core steps and separately requested
 `enable` hooks. The selection flags belong only to `install.sh`.
 
-### INST-3: Respect exclusions on repeat installs
+### INST-3: Document the scope of a plugin selection
 
-On a fresh default run select all eligible local hosts. On upgrades subtract
-saved exclusions from detection. A successful explicit selection saves the
-omitted hosts as exclusions, including all four for `none`. A later explicit
-selection replaces those preferences after verification. Never infer opt-out
+On a fresh default run select all eligible local hosts. Document and test
+one repeat-install policy for the product:
+
+- **Per invocation** (Biff): detect all eligible hosts on every plain run.
+  Ignore prior selections, including `none` and legacy saved exclusions.
+  Users can set `<TOOL>_PLUGINS` for a persistent preference. Run the shared
+  acceptance suite with `--rediscover`.
+- **Saved selection**: on upgrades subtract saved exclusions from detection.
+  A successful explicit selection saves omitted hosts as exclusions, including
+  all four for `none`. A later explicit selection replaces those preferences
+  after verification. Use the default acceptance suite.
+
+Never infer opt-out
 from absence, failed probes, policy, dry runs or failures. Never uninstall or
 disable an omitted host. With no selected host run core installation and the
 health check; report CLI next steps and how to add a plugin later. Suppress

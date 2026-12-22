@@ -1,5 +1,7 @@
 """Compare a consumer's isolated installer observations with the shared cases."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import subprocess
@@ -60,8 +62,19 @@ def main() -> int:
     ]
     parser.add_argument("--case", choices=[case["id"] for case in cases])
     parser.add_argument("--json", action="store_true", help="Report each case as JSON")
+    parser.add_argument(
+        "--rediscover",
+        action="store_true",
+        help="Require each plain install to detect every eligible host again",
+    )
     parser.add_argument("adapter", nargs="+")
     args = parser.parse_args()
+    if args.rediscover:
+        by_id = {case["id"]: case for case in cases}
+        fresh = by_id["fresh"]["expect"]
+        by_id["saved-exclusion"]["expect"] = fresh
+        for name in ("persist-none", "persist-devin,pi"):
+            by_id[name]["expect"]["next"] = fresh
     selected = [c for c in cases if args.case is None or args.case == c["id"]]
     if not selected:
         parser.error("no installer cases selected")
