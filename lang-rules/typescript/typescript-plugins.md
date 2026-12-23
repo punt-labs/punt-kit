@@ -11,7 +11,7 @@ paths:
 
 ## TS-HOST-1: Check the complete package
 
-**Implements:** HOST-1, HOST-2, HOST-13 · **Gate:** `make check-plugins`
+**Implements:** HOST-1, HOST-2, HOST-13 · **Gate:** `make check-plugins` and `npm run test:installed`
 
 Give each package a manifest, lockfile and checked-in compiler configuration.
 Declare supported Node and host versions and test the minimum. Install with
@@ -87,3 +87,15 @@ per package. Reject drops against the reviewed baseline, missing source and
 zero tests. Exclude generated output only with a generator parity test.
 Run isolated artifact and real-host suites at the triggers in the product's
 testing contract. Record host, versions and whether the provider was scripted.
+
+## TS-HOST-7: Exercise upgrade and diagnostics in the target host
+
+**Implements:** HOST-3, HOST-4, HOST-14, HOST-15 · **Gate:** `npm run test:installed` and review (release evaluator)
+
+Install the packed adapter in a disposable host profile outside the checkout.
+Compare the host's loaded package path and bytes with the candidate. Exercise
+upgrade, rollback and selective removal with another host installed. Test
+missing peers, disabled projects and unsupported engine versions separately.
+Check the reported owner and delivery mode without reading messages. Record
+the highest cumulative tier supported by these results, including any missing
+real-host evidence.

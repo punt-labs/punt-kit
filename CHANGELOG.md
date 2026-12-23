@@ -6,8 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Cross-host plugin requirements and TypeScript checks cover artifact
-  boundaries, owner isolation, automatic wake and installed evidence (PL-2428).
+- Document the cross-host plugin contract and required Python and TypeScript
+  checks for package boundaries, owner isolation and wake (PL-2428).
 
 - `tools/check_installer.py --rediscover` checks that a plain installation
   detects all eligible hosts after an earlier subset or core-only install.

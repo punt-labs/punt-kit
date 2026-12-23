@@ -13,6 +13,8 @@ continues to govern the marketplace package. See also
 
 ### HOST-1: Inventory each independently installable artifact
 
+**Applies to:** markdown, python, typescript
+
 Maintain one machine-readable catalog per product. For each host record the
 authoring root, published root, build inputs, version authority, installer,
 transport, runtime and host requirements, engine compatibility, advertised
@@ -20,19 +22,33 @@ capabilities and the tests that prove them. Include generated packages and
 optional helpers. A catalog entry is a claim to check against the built
 artifact. An absent or contradictory entry fails the artifact check.
 
-### HOST-2: Preserve published roots
+### HOST-2: Use one source tree and preserve published roots
 
-Claude Code uses `plugin/` in every project, including development. Preserve
-its development and production namespaces and tagged marketplace source.
-Use `plugins/<host>/` for other new hosts. Keep established paths such as
-`devin-plugin/` where consumers resolve them. Give each
-file one authoring location. Shared contracts and conformance cases belong
+**Applies to:** markdown, python, typescript
+
+Organize host source under `plugins/<host>/` with one `plugins/catalog.json`.
+Use `claude`, `devin`, `opencode` and `pi` as the directory names for those
+hosts. Record the source and distribution paths separately. Give each file
+one authoring location. Shared contracts and conformance cases belong
 outside host packages. Generate or bundle shared resources at build time.
+
+Treat an established path as a consumer contract during migration. Claude
+Code's `plugin/` remains the development load and tagged marketplace root
+under [Plugin Standards](plugins.md). A project moving its authoring tree
+must materialize that self-contained root before development loads and
+release, and verify it matches the source. Preserve dev and production
+namespaces. Keep `devin-plugin/` wherever direct URL consumers use it.
+Never require manual edits to both source and compatibility copies.
+Moving a required root itself requires updating the governing host standard
+and completing HOST-3 first.
+
 Test each published root alone. Its runtime imports, hooks and file references
 must resolve there or through a declared installed dependency. The presence
 of the repository or a sibling package must never be required.
 
 ### HOST-3: Migrate installed consumers before retiring a path
+
+**Applies to:** markdown, python, typescript
 
 List consumers first: marketplace and direct URLs, local development loads,
 release and restore scripts, installers, generated catalogs, hooks and docs.
@@ -44,6 +60,8 @@ cannot establish that an archive or sparse checkout works.
 
 ### HOST-4: Keep installation, activation and delivery separate
 
+**Applies to:** markdown, python, typescript
+
 Discovery reports availability. Installation registers only selected hosts.
 Activation follows the product's checkout policy. Delivery follows the user's
 session choices. Each step reports its own failure and preserves unrelated
@@ -54,6 +72,8 @@ uninstall, conflicting registrations and rollback after a later host fails.
 ## Authority and lifecycle
 
 ### HOST-5: Have one authority for account and resource ownership
+
+**Applies to:** markdown, python, typescript
 
 Follow [caller identity](mcp-caller-identity.md) for caller facts and routing.
 A session handle identifies a route. Account access additionally requires an
@@ -67,6 +87,8 @@ safe diagnostics available. Stateless operations need no artificial session.
 
 ### HOST-6: Retire a run without disturbing its successor
 
+**Applies to:** markdown, python, typescript
+
 Bind tools, commands, hooks, notifications and cleanup to the same owner.
 Define behavior for fork, resume, project change, interruption, disconnect,
 disable, reload and expiry. Revalidate after asynchronous work and before
@@ -78,6 +100,8 @@ mailbox, bind the controlling profile atomically and reject competing claims.
 
 ### HOST-7: Keep product decisions in the engine
 
+**Applies to:** markdown, python, typescript
+
 Use the same engine operations and refusal semantics through every adapter.
 The host owns command syntax, rendering, permission requests and local
 interaction. Share versioned schemas, examples and test vectors. An adapter
@@ -87,6 +111,8 @@ label a model-mediated skill as such. Recording a command must never run it
 a second time.
 
 ### HOST-8: Reconcile state changed outside the adapter
+
+**Applies to:** markdown, python, typescript
 
 Identify the authority for every displayed value. Update after external
 changes as well as local calls. A user ending a scene or another client
@@ -102,6 +128,8 @@ supported keyboard and pointer actions, narrow layouts and Unicode text.
 
 ### HOST-9: Distinguish manual receive, next-prompt notice and idle wake
 
+**Applies to:** markdown, python, typescript
+
 Declare each supported mode separately. A notice identifies readiness using
 the minimum data needed for routing. Only the authorized read returns private
 contents. Treat event data as untrusted. A notification grants no authority
@@ -109,6 +137,8 @@ to act or reply. A passive indicator, prompt hook, scheduled model check or
 synthetic test injection cannot establish native idle wake.
 
 ### HOST-10: Make automatic turns explicit and bounded
+
+**Applies to:** markdown, python, typescript
 
 Default wake to off. Explain model cost. Require an explicit user action on
 a trusted host control. A direct toggle suffices where host policy permits.
@@ -122,6 +152,8 @@ an uncertain submission blindly. Keep manual receive available on failure.
 
 ### HOST-11: Compare outcomes with installed evidence
 
+**Applies to:** markdown, python, typescript
+
 For each host and environment publish a capability matrix with separate
 columns for target, implementation, evidence and limitations. Distinguish
 unsupported, disabled, unverified, failed and verified. Record the tested
@@ -131,6 +163,8 @@ Only a successful test in the claimed environment can establish that claim.
 Desktop, local CLI and cloud are separate environments.
 
 ### HOST-12: Exercise isolation and interoperability
+
+**Applies to:** markdown, python, typescript
 
 Run common cases against each installed adapter. Include two owners, two
 sessions of one account, a mismatched account, a forged caller with the
@@ -145,6 +179,8 @@ updates and teardown. Record unsupported directions explicitly.
 
 ### HOST-13: Apply the repository quality gates to every shipped adapter
 
+**Applies to:** markdown, python, typescript
+
 Cover production code, helpers, generators and tests. Require reproducible
 dependency resolution, formatting, lint, strict static checks, behavior tests,
 coverage with a non-regression gate and isolated package tests. Run them from
@@ -157,6 +193,8 @@ Real-host and signed-in checks follow the trusted triggers in
 support claim and promotion at that trigger.
 
 ### HOST-14: Report cumulative support tiers
+
+**Applies to:** markdown, python, typescript
 
 Set a target and a separately verified tier per host, version, environment
 and delivery mode. Leave the verified tier unset until every requirement
@@ -177,6 +215,8 @@ test cannot satisfy a requirement for idle wake. A generic CLI consumer
 can qualify for tier 1 without entering native plugin discovery.
 
 ### HOST-15: Diagnose each host independently
+
+**Applies to:** markdown, python, typescript
 
 Report installed source and version, checkout activation, transport health,
 observed account or resource owner, and delivery availability separately.
