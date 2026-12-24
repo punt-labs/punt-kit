@@ -1,6 +1,6 @@
 # Plugins across hosts
 
-**Introduced:** 2026-12-23
+**Introduced:** 2026-12-23 · **Updated:** 2026-12-24
 
 This standard governs a product's integrations with coding hosts. A host
 adapter translates host actions and lifecycle events into product operations.
@@ -140,13 +140,18 @@ synthetic test injection cannot establish native idle wake.
 
 **Applies to:** markdown, python, typescript
 
-Default wake to off. Explain model cost. Require an explicit user action on
+Apply [user intent](architecture.md#user-intent-across-punt-labs-products)
+to wake and every other host control. Default wake to off only before the
+user chooses. Explain model cost. Require an explicit user action on
 a trusted host control. A direct toggle suffices where host policy permits.
 Neither model calls, untrusted input nor replayed requests may enable wake.
-Report the actual state and allow immediate revocation.
-Bind consent to a run and an engine-confirmed boundary. Older input alone
+Persist the choice for the authorized owner and scope. Report both the
+choice and actual state and allow immediate revocation. Bind each active
+grant to a run and an engine-confirmed boundary. Revalidate the saved choice
+on reconnect and restart without asking again. Older input alone
 cannot trigger a turn; fresh input behind a backlog must still be signaled.
-Coalesce bursts, bound retries and reads, defer while busy, and recheck the
+Retry recovery indefinitely with capped exponential delays. Coalesce bursts,
+bound individual reads, defer while busy, and recheck the
 owner, permissions and pending work immediately before submission. Never retry
 an uncertain submission blindly. Keep manual receive available on failure.
 

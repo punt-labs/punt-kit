@@ -28,6 +28,8 @@ Document the trusted identity source and authority for private state. State
 what survives a disconnect and how an external change reaches an open view.
 Identify direct commands, model-mediated skills, prompts and automatic turns.
 Document opt-in, revocation, cost, offline behavior and manual recovery.
+Describe the scope and lifetime of saved choices, how to turn them off
+during an outage and when authorization must be restored.
 Check these descriptions against the installed artifact's failure paths.
 
 ## MD-HOST-3: Report comparable evidence

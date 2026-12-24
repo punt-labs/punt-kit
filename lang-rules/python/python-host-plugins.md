@@ -36,7 +36,9 @@ Run isolated owner and peer clients against the same service. Change state
 from another client and verify the visible result. Count notifications,
 model turns and reads separately. For automatic delivery, test denial,
 backlog, a delayed notice, a new event behind older input, interrupted
-submission, revocation and reconnect. Verify manual recovery. Run each
+submission, revocation and reconnect. Restart the host against the same
+isolated settings. Assert on and off both survive, retries continue past
+the delay cap and cancellation prevents a late reconnect. Run each
 advertised host direction through its actual entry point at the live trigger.
 
 ## PY-HOST-4: Require evidence for each support claim
