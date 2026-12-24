@@ -74,6 +74,11 @@ model calls, notifications and stale consent after revocation or replacement.
 Test duplicate and lost notices, delayed input across opt-in, new input behind
 a backlog, revocation during authorization and an uncertain submission. Count
 turns and receipts independently. Prove zero unintended turns and reads.
+Reload the installed host with the same storage. Verify enabled and disabled
+preferences, offline changes, retry past the delay cap, restored permissions
+and cancellation of delayed work. Never reuse a retired run's grant.
+Fail an off write and verify immediate suspension, a visible warning,
+automatic persistence after recovery and no stale save after a newer choice.
 
 ## TS-HOST-6: Give the repository one required entry point
 

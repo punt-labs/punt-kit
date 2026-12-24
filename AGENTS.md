@@ -38,7 +38,7 @@ Each standard lives in its own document under `standards/`.
 | [Makefile](standards/makefile.md) | Required Makefile targets; `make check` as the quality-gate entry point |
 | [Shell](standards/shell.md) | POSIX sh vs bash, strict mode, shellcheck, install-script rules |
 | [Agent Engineering](standards/agent-engineering.md) | Operating defaults for AI coding agents: judgment, scope, verification |
-| [Architecture](standards/architecture.md) | The engine-and-clients model: one engine, thin library/CLI/MCP/REST client surfaces |
+| [Architecture](standards/architecture.md) | Durable user intent, automatic recovery and consistent controls across clients of one engine |
 | [OO](standards/oo.md) | The object-oriented stance shared by Python, Swift, and Pharo |
 | [Python](standards/python.md) | uv, ruff, mypy, pyright, pytest, typer + rich, FastMCP, the OO ratchet, release workflow |
 | [Go](standards/go.md) | Idiomatic Go: modules, small interfaces, explicit errors, go vet + staticcheck |

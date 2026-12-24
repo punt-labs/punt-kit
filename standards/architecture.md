@@ -1,11 +1,59 @@
 # Architecture Standards
 
-**Updated:** 2026-11-04
+**Updated:** 2026-12-24
 
 What a Punt Labs tool is: one engine, thin client surfaces. Language-agnostic;
 the per-language standards and distribution.md cross-reference this.
 
 ---
+
+## User intent across Punt Labs products
+
+These tenets apply to every user-controlled behavior, including connections,
+automatic wake, notifications and subscriptions. They apply equally to every
+client and to the engine that acts on a user's behalf.
+
+1. **The user is in charge.** An explicit choice remains authoritative within
+   its scope until the user changes it. Defaults apply only before a choice.
+2. **Preferences are durable.** Save the choice before starting an effect.
+   Preserve both enabled and disabled values across reloads, restarts,
+   upgrades, crashes and temporary outages. Migrate old settings. Report
+   failed writes and unreadable settings; never overwrite them with defaults.
+   Off takes effect immediately, even if saving fails. Cancel pending work,
+   retry saving until successful or superseded and warn that a restart may
+   restore the older choice until the save succeeds.
+3. **Track intent separately from observed state.** A lost connection means
+   disconnected. Only the user can request disconnection. Apply the same
+   distinction to an inactive subscription or a suspended feature.
+4. **Recover automatically.** On startup and whenever dependencies recover,
+   restore the requested state without another command. Reestablish required
+   subscriptions and callbacks. Reconcile settings idempotently; never replay
+   an uncertain send, payment or model turn to recover a connection.
+5. **Retry indefinitely.** Use exponential backoff. Cap the delay, never the
+   number of attempts. Bound each attempt. Stop retrying when the user turns
+   the feature off. Cancel pending work and reject stale completions so they
+   cannot undo a newer choice.
+6. **Preserve usability and enforce real authority.** Name the concrete threat
+   and use a proportionate safeguard. Recheck identity, permissions and
+   isolation when resuming. Lost authorization suspends the effect without
+   revoking the preference. Never transfer consent to a different principal
+   or repeatedly prompt during background recovery.
+7. **Controls are symmetric.** Connect means stay connected; disconnect means
+   stay disconnected. On means on; off means off. Accept explicit, repeatable
+   settings even during outages. A toggle must follow the saved choice.
+   Disconnecting pauses dependent features without erasing their settings.
+8. **Make failures visible and recoverable.** Explain what failed, the saved
+   choice, what is retrying, and whether the user must intervene. Give a
+   specific remedy when needed. Show recovery, avoid repeated alerts and
+   never expose credentials or private content.
+9. **Keep products consistent.** Apply established behavior across products.
+   Document a genuine technical difference, its user impact and the closest
+   supported behavior. A different implementation language is insufficient.
+
+Test both directions through the real controls. Exercise restart, upgrade,
+storage failure, permission loss and restoration, a prolonged outage beyond
+the backoff cap, and turning off during a retry or failed save. Verify that the last choice
+wins, recovery requires no repeat command and a second user stays isolated.
 
 ## The Projection Model (canonical)
 
