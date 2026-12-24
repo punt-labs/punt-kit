@@ -12,7 +12,7 @@ classifiers = [
 dependencies = [
     "punt-observe==0.1.1",
     # Typer 0.29.5 added a required TypeDescriptor argument.
-    "typer>=0.29.1,<0.29.5",
+    "typer>=0.29.1,<0.29.6",
     "rich>=13.0.0",
     "tomli-w>=1.0.0",
     "tomlkit>=0.14.0",
