@@ -15,10 +15,13 @@ client and to the engine that acts on a user's behalf.
 
 1. **The user is in charge.** An explicit choice remains authoritative within
    its scope until the user changes it. Defaults apply only before a choice.
-2. **Preferences are durable.** Save the choice before attempting the effect.
+2. **Preferences are durable.** Save the choice before starting an effect.
    Preserve both enabled and disabled values across reloads, restarts,
    upgrades, crashes and temporary outages. Migrate old settings. Report
    failed writes and unreadable settings; never overwrite them with defaults.
+   Off takes effect immediately, even if saving fails. Cancel pending work,
+   retry saving until successful or superseded and warn that a restart may
+   restore the older choice until the save succeeds.
 3. **Track intent separately from observed state.** A lost connection means
    disconnected. Only the user can request disconnection. Apply the same
    distinction to an inactive subscription or a suspended feature.
@@ -49,7 +52,7 @@ client and to the engine that acts on a user's behalf.
 
 Test both directions through the real controls. Exercise restart, upgrade,
 storage failure, permission loss and restoration, a prolonged outage beyond
-the backoff cap, and turning off during a retry. Verify that the last choice
+the backoff cap, and turning off during a retry or failed save. Verify that the last choice
 wins, recovery requires no repeat command and a second user stays isolated.
 
 ## The Projection Model (canonical)

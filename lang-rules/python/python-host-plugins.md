@@ -38,7 +38,9 @@ model turns and reads separately. For automatic delivery, test denial,
 backlog, a delayed notice, a new event behind older input, interrupted
 submission, revocation and reconnect. Restart the host against the same
 isolated settings. Assert on and off both survive, retries continue past
-the delay cap and cancellation prevents a late reconnect. Run each
+the delay cap and cancellation prevents a late reconnect. Inject an off
+write failure; assert immediate suspension, a visible warning and recovery
+of the latest choice when storage returns. Run each
 advertised host direction through its actual entry point at the live trigger.
 
 ## PY-HOST-4: Require evidence for each support claim

@@ -77,6 +77,8 @@ turns and receipts independently. Prove zero unintended turns and reads.
 Reload the installed host with the same storage. Verify enabled and disabled
 preferences, offline changes, retry past the delay cap, restored permissions
 and cancellation of delayed work. Never reuse a retired run's grant.
+Fail an off write and verify immediate suspension, a visible warning,
+automatic persistence after recovery and no stale save after a newer choice.
 
 ## TS-HOST-6: Give the repository one required entry point
 
