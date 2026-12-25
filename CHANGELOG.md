@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `punt release run` pulls the `.github` checkout before it reads
+  `install-all.sh`. Before, a pin that another release merged in the meantime
+  was put back to its old value (PL-2542).
+
 ## [0.22.0] - 2026-12-25
 
 ### Added

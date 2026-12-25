@@ -101,6 +101,11 @@ class InstallAllPropagator:
         tag = f"v{version}"
         install_sha = ops.project(info).install_sh_sha()
 
+        # Pull before reading: another release may have merged its own pin since
+        # this checkout was last updated, and the write below replaces the file.
+        if not dry_run:
+            github_sibling.validate()
+
         content = TextFile(install_all).read()
         currency = PinCurrency(install_sha, cwd=info.root, ops=ops)
         new_content, count = ShaPin.install_all_entry(project_name).repinned(
@@ -115,7 +120,6 @@ class InstallAllPropagator:
                 f"for {tag}. Add the entry, pinned to {install_sha}, manually."
             )
             if not dry_run:
-                github_sibling.validate()
                 self._sync_profile_readme(sibling, version, project_name, merge_sibling)
             return
 
@@ -128,25 +132,36 @@ class InstallAllPropagator:
             ops.dry("../.github/profile/README.md: pin post-merge install-all.sh SHA")
             return
 
-        github_sibling.validate()
-
         if new_content == content:
             ops.ok(f"install-all.sh: {project_name} SHA already current")
         else:
             TextFile(install_all).write(new_content)
-            branch = f"propagate/v{version}-{project_name}-github"
-            if merge_sibling(
-                sibling,
-                branch,
-                ["install-all.sh"],
-                f"chore: update {project_name} install SHA to {tag}",
-                ".github",
-                dry_run=False,
-            ):
-                ops.ok(f"install-all.sh: {project_name} SHA → {install_sha} ({tag})")
+            self._merge_installer(
+                sibling, version, project_name, install_sha, merge_sibling
+            )
 
         # Pin the merged installer; the pre-merge commit serves stale content.
         self._sync_profile_readme(sibling, version, project_name, merge_sibling)
+
+    def _merge_installer(
+        self,
+        sibling: Path,
+        version: str,
+        project_name: str,
+        install_sha: str,
+        merge_sibling: Callable[..., bool],
+    ) -> None:
+        """Merge the rewritten install-all.sh through a PR in the sibling."""
+        tag = f"v{version}"
+        if merge_sibling(
+            sibling,
+            f"propagate/v{version}-{project_name}-github",
+            ["install-all.sh"],
+            f"chore: update {project_name} install SHA to {tag}",
+            ".github",
+            dry_run=False,
+        ):
+            self._ops.ok(f"install-all.sh: {project_name} SHA → {install_sha} ({tag})")
 
     def _sync_profile_readme(
         self,
@@ -318,22 +333,7 @@ class MarketplacePropagator:
         marketplace_name = ops.project(info).marketplace_name()
         matcher = EntryMatcher.for_marketplace(slug, marketplace_name)
 
-        found = False
-        for plugin in plugins:
-            if matcher.claims_plugin(plugin):
-                src = cast("dict[str, str]", plugin.get("source", {}))
-                plugin["version"] = version
-                if "source" not in plugin:
-                    plugin["source"] = src
-                src["ref"] = tag
-                found = True
-                break
-
-        if not found:
-            ops.fail(
-                f"No marketplace entry for {project_name} in marketplace.json "
-                "— required for plugin/hybrid releases"
-            )
+        self._pin_entry(plugins, matcher, project_name, version)
 
         marketplace_file.save(data)
 
@@ -349,6 +349,25 @@ class MarketplacePropagator:
             ops.ok(f"marketplace: {project_name} version={version}, ref={tag}")
         else:
             ops.ok(f"marketplace: {project_name} already current")
+
+    def _pin_entry(
+        self,
+        plugins: list[dict[str, object]],
+        matcher: EntryMatcher,
+        project_name: str,
+        version: str,
+    ) -> None:
+        """Pin the project's entry to ``version``; fail when it has none."""
+        for plugin in plugins:
+            if matcher.claims_plugin(plugin):
+                plugin["version"] = version
+                src = cast("dict[str, str]", plugin.setdefault("source", {}))
+                src["ref"] = f"v{version}"
+                return
+        self._ops.fail(
+            f"No marketplace entry for {project_name} in marketplace.json "
+            "— required for plugin/hybrid releases"
+        )
 
 
 @final
