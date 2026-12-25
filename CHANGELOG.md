@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 ### Added
 
 - The tool enable/disable standard requires every tool's MCP server to send
