@@ -108,11 +108,20 @@ instructions=...)` in 2.x). Never pass them positionally: in 2.x a second
 positional argument becomes `title`, and the server stops sending
 instructions. Keep the enabled text and one off text per deciding state as
 module constants, and pick one at startup from the same effective-state
-function the tools use (PY-TED-4). Test through a real client initialize
-call, for every TED-24 state. A second test lists the server's registered
-tools and checks each is named in the instructions or the packaged guide, and
-each tool those name is registered. The packaged guide opens with the MCP
-tools and their command-line fallbacks.
+function the tools use (PY-TED-4). Write the three TED-41 tests with pytest:
+
+- For every TED-24 state, start the server in that state, read
+  `instructions` from a real client initialize call, and check it equals
+  that state's constant. An off text names what turned the tool off, and the
+  opt-out text never names `enable`.
+- Call the enablement tool to `enable`, then `disable`, in one session, and
+  check each result says the state changed.
+- List the server's registered tools and check each is named in the
+  instructions or the packaged guide, and each tool those name is
+  registered.
+
+The packaged guide opens with the MCP tools and their command-line
+fallbacks; the check for that order is review.
 
 ## PY-INT-1: Integrate with peers without importing them
 

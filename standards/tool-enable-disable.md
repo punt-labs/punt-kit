@@ -1064,9 +1064,23 @@ says when an in-session `enable` or `disable` has changed the state: the
 tools are now live, or now skip their work, and the startup instructions no
 longer describe this checkout.
 
-A test checks that every tool the server registers is named in the
-instructions or the guide the installed version ships, and that every tool
-either names is registered, so neither text drifts from the server.
+Three tests verify this rule:
+
+- **Text per state.** For each TED-24 state, a test starts the server in
+  that state and reads `instructions` from a real client's initialize call.
+  It checks the text is that state's text. For an off state it checks the
+  text names what turned the tool off: the `enable` verb for an absent
+  marker or a personal disable, and the opt-out file, with no `enable`, under
+  an opt-out.
+- **State-change notice.** A test calls the enablement tool to `enable` and
+  then `disable` in one session. It checks each result says the state
+  changed and the startup instructions no longer describe this checkout.
+- **Registered tools named.** A test lists the tools the server registers.
+  It checks each is named in the instructions or the guide the installed
+  version ships, and each tool either names is registered.
+
+Whether the text is short, says what the tool is for and puts the MCP tools
+before the command line has no mechanical check; the check is review.
 
 ### TED-42: Teach the MCP tools first in the deposited guide
 
@@ -1081,3 +1095,8 @@ vox's guide ("Pick your surface") is the reference. A guide that teaches only
 the command line steers every agent away from the MCP server, whatever the
 server offers. A deposited guide is pinned (TED-17); `enable --refresh`
 brings a repo's copy up to the installed version's tools.
+
+The TED-41 registered-tools test checks that the guide names only registered
+tools. That the guide puts each MCP tool first, with its command-line
+fallback, and covers the common needs has no mechanical check; the check is
+review.
