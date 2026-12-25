@@ -1,6 +1,8 @@
 # Native OpenCode and pi support for the Punt Labs toolkit
 
-Updated: 2026-09-13 · OpenCode P1 · pi P2 · Codex deferred
+**Current scope (2026-12-25):** Punt Labs no longer supports Codex, including through Guided CLI. The September plan below records the earlier deferral. Its Codex research and backlog are historical.
+
+Plan dated 2026-09-13 · OpenCode P1 · pi P2 · Codex deferred
 
 Build native, first-class OpenCode support for all nine Punt Labs products first, then native pi coding-agent support on the same repaired product foundations. Technical and design debt that makes this cleaner is part of the implementation scope. Existing Claude integrations remain a regression requirement.
 

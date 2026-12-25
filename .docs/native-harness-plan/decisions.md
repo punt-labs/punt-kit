@@ -1,6 +1,8 @@
 # Decisions and scope history
 
-Updated: 2026-09-13
+**Current decision (2026-12-25):** Punt Labs dropped Codex support at every tier, including Guided CLI. This supersedes the September deferral. The generic CLI remains available.
+
+Decisions as of 2026-09-13
 
 This document separates operator decisions from engineering recommendations and unresolved implementation choices. Research observations are dated September 12; the priority decision below is September 13. A planned remedy is not proof that a feature works.
 

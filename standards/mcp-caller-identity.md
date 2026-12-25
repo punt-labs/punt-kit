@@ -1,6 +1,6 @@
 # MCP Caller Identity Standards
 
-**Introduced:** 2026-11-04
+**Introduced:** 2026-11-04 · **Updated:** 2026-12-25
 
 Decision record: [DESIGN.md DES-037](../DESIGN.md).
 
@@ -451,7 +451,7 @@ quarry becomes a layer-2 engine the moment its daemon holds state per session
 asks — and then owns its sessions under § 4. Which state the daemon holds is
 quarry's own decision.
 
-### 8.5 biff — one engine path, four harnesses
+### 8.5 biff — one engine path, three harnesses
 
 biff resolves the caller's `session_id` and `agent_id` to route messages, track
 presence, and gate the plan. The engine is the `biff mcp` process over stdio,
@@ -471,16 +471,10 @@ refuse an unidentified call, resolve:
 
 - **Claude Code** — the PreToolUse hook stamps `_caller` via `updatedInput`
   under the matcher `mcp__(plugin_biff(-dev)?_)?tty__.*`.
-- **codex** — the same hook. codex's `ClaudeHooksEngine` is Claude-hooks-compatible
-  (`CLAUDE_PLUGIN_ROOT`), so the Claude stamping hook runs near-verbatim.
 - **OpenCode** — MCP `params._meta["ai.opencode/sessionID"]`.
 - **pi** — in-process: the extension passes `session_id` and `agent_id`
   directly to biff's thin-client calls (§ 3.3, hooks and applets are session
   clients too).
-
-Four harnesses, three producer mechanisms: the hook stamp serves Claude Code and
-codex, OpenCode uses MCP `_meta`, and pi (and any applet) passes the facts
-in-process.
 
 ---
 
