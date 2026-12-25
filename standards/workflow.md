@@ -862,8 +862,8 @@ that declares, before any work starts:
   overlapping write sets between open missions, except between missions that
   carry the same pipeline id. Stages of one run share that id, so they skip
   the check. The leader runs them in `depends_on` order; Ethos does not
-  enforce that order. The store also rejects self-review (evaluator same as
-  worker or leader)
+  enforce that order. The store also rejects self-review: an evaluator that
+  is also the worker, or that shares the worker's role on a team
 - **success criteria** — testable statements, verified before close
 - **budget** — a bounded number of rounds, with a reflection recorded
   between rounds
