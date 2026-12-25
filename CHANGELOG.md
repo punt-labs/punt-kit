@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Removed Codex from biff's caller identity guidance and marked the native
+  harness plan's Codex deferral as historical. Generic CLI use is unchanged.
+
 ## [0.22.0] - 2026-12-25
 
 ### Added
