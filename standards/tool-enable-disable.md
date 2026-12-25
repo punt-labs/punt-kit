@@ -410,7 +410,9 @@ tool's agent-facing manual — how an agent or user *drives* the tool: slash
 commands, auto-behaviors, tips, gotchas. It is not the tool repo's developer
 `CLAUDE.md` and not a reference dump. Precedent: vox's deposited
 `<repo>/.punt-labs/vox/CLAUDE.md`, whose opening line is "how an *agent* drives
-vox — not how to develop vox itself."
+vox — not how to develop vox itself." A tool with an MCP server teaches its MCP
+tools first (TED-42) and sends a short form of the guide as server
+instructions (TED-41).
 
 The doc is **static content shipped with the tool**. It needs no per-repo
 localization or rendering — the same guide is deposited everywhere. How the tool
@@ -1030,3 +1032,37 @@ the repo. `disable` never changes user scope.
 `enabled` field of its entry in `claude plugin list --json` run in the repo, and
 names the command that turns it on when it is off. `status` leaves this to
 `doctor` (CLI-8).
+
+## 2.17 What the model is told about the MCP server
+
+A harness may list a tool's MCP tools by name only until the model asks for
+them; Claude Code does this. The deposited guide and the server's own
+instructions are then the only text that tells an agent the tools exist and
+when to use them. A tool that ships neither is used through its command line
+or not at all.
+
+### TED-41: Send server instructions from the MCP server
+
+**Applies to:** python, go
+
+**Every tool's MCP server MUST send `instructions` in its initialize
+response.** They say, in a few sentences, what the tool is for, which tool
+to call for each common need, and that the MCP tools come before the command
+line. They are the short form of the deposited guide (TED-16), not a copy of
+it: the harness loads them into every session, enabled or not.
+
+The server decides its text once, at startup, from the effective state
+(§2.7). When the tool is off in the checkout, the text says so in one
+sentence and names the `enable` verb (TED-37), so an agent does not call
+tools that will skip their work.
+
+### TED-42: Teach the MCP tools first in the deposited guide
+
+**Applies to:** python, go
+
+**The guide a tool deposits (TED-16) MUST name its MCP tools and give them
+first, with the command line as the fallback** for a harness without the
+plugin. A table that maps each common need to the MCP tool and method and to
+the command-line equivalent is the expected form. vox's guide ("Pick your
+surface") is the reference. A guide that teaches only the command line steers
+every agent away from the MCP server, whatever the server offers.

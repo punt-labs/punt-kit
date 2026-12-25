@@ -284,7 +284,8 @@ require asking.
 
 Selection also decides how much workflow a unit gets. The deciding factor is
 **design ambiguity**, not size. Each tier maps to an ethos pipeline template
-(§6); the pipeline determines which mission stages the work passes through.
+(§6). The leader starts a unit's missions by instantiating that pipeline, so
+the pipeline determines which mission stages the work passes through.
 
 | Tier | Scope | Pipeline | Tracking |
 |------|-------|----------|----------|
@@ -374,17 +375,23 @@ hygiene one:
 ```text
 function pr_loop(unit):
 
-    # A. BUILD — missions, one at a time
+    # A. BUILD — the unit's pipeline, stages as soon as they are ready
     branch from main                      # feat/ fix/ refactor/ docs/
                                           #   release/ chore/
+    run = instantiate(pipeline for unit)  # §4 tier or nature; one mission
+                                          #   per stage; the pipeline MCP
+                                          #   tool, or ethos mission pipeline
+                                          #   instantiate; dry run first
     if unit is architectural (new contract, new types, cross-cutting flow —
                               each repo's WORKFLOW.md names its classes):
-        design mission first, with no prescribed write-set
+        the design stage runs first, with no prescribed write-set
         leader reviews the design end-to-end
         substantive issues go to the operator as concrete decisions (§7)
-        implementation waits for the operator's ratification
-    for mission in unit:
-        mission_loop(mission)             # Level 3
+        implementation stages wait for the operator's ratification
+    while run has a stage not passed:
+        for each stage whose depends_on have all passed:
+            mission_loop(stage's mission) # Level 3; ready stages run at
+                                          #   once, each in its own worktree
         # bug fixes are TDD: a failing test reproduces the defect first
         # coverage rises with every mission
 
@@ -688,8 +695,9 @@ recipient) — every merge, unprompted.
 
 One iteration is one delegated mission: a single piece of design,
 implementation, test, or review work executed by a specialist sub-agent
-under an ethos mission contract. The next mission does not start until this
-loop completes on the current one.
+under an ethos mission contract. A stage's mission starts when every stage it
+depends on has passed; missions with no dependency between them run at once,
+each in its own worktree.
 
 The mission loop is a do-while: the work runs at least once, and the
 review-and-fix cycle repeats until a round comes back clean.
@@ -699,8 +707,10 @@ function mission_loop(mission):
     contract = write_contract(mission)   # problem, invariants, quality bar,
                                          #   commit discipline — never a
                                          #   write-set for design work
-    dispatch(contract)                   # mission create + background spawn;
-                                         #   verify the worker is running
+    dispatch(contract)                   # the stage's mission from the
+                                         #   pipeline, or mission dispatch for
+                                         #   one-step work, + background
+                                         #   spawn; verify the worker runs
     do:
         worker designs / codes / tests   # tests lead; TDD for bug fixes
         worker commits locally           # each commit passes make check
@@ -763,8 +773,11 @@ in the ethos documentation — reference them, do not restate them:
   — contract fields, built-in archetypes, pipeline templates, worked examples
 - [Audited Delegation](https://github.com/punt-labs/ethos/blob/main/docs/audited-delegation.md)
   — Tier A (ad-hoc) vs Tier B (contract-bound) spawns, audit records
-- `ethos mission --help` — the CLI surface (create, dispatch, claim, show,
-  log, results, reflect, advance, close)
+- The ethos MCP tools — `pipeline` (list, show, instantiate) and `mission`
+  (dispatch, show, list, result, reflect, advance, close, log). Agents use
+  these first; the ethos MCP server's instructions say when.
+- `ethos mission --help` — the CLI fallback (create, dispatch, claim, show,
+  log, results, reflect, advance, close, pipeline)
 
 ### When a mission is required
 
@@ -925,8 +938,9 @@ targets and ratchet files to its own):
 
 ### Dispatch is two operations
 
-`ethos mission create` (or `dispatch`) only writes the contract. The worker
-is spawned by a separate
+Instantiating a pipeline, `mission` dispatch, and their CLI equivalents
+(`ethos mission pipeline instantiate`, `dispatch`, `create`) only write
+contracts. Each worker is spawned by a separate
 `Agent(subagent_type=<worker>, run_in_background=true)` call. After every
 dispatch, verify the worker is actually running before considering the
 mission active. Forgetting the spawn leaves the contract orphaned — nothing

@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The tool enable/disable standard requires every tool's MCP server to send
+  instructions in its initialize response, with an off-state text, and every
+  deposited guide to teach the MCP tools before the command line (TED-41,
+  TED-42; GO-TED-6, PY-TED-6). Ethos shipped neither, and agents used its
+  MCP server 28 times in six weeks against 111 command-line mission calls
+  (PL-2511).
+
+- The workflow standard's PR loop starts a unit's missions by instantiating
+  its pipeline, and runs a stage as soon as the stages it depends on have
+  passed. The mission loop no longer waits for one mission to finish before
+  the next starts, which contradicted the parallel-waves rule (PL-2511).
+
 - Document the cross-host plugin contract and required Python and TypeScript
   checks for package boundaries, owner isolation and wake (PL-2428).
 
