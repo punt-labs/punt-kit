@@ -298,15 +298,7 @@ class MarketplacePropagator:
         project_name = slug.name
         tag = f"v{version}"
 
-        claude_plugins_sibling = SiblingRepo.resolve(
-            info.root, "claude-plugins", ops=ops
-        )
-        if claude_plugins_sibling is None:
-            ops.fail(
-                "Sibling claude-plugins not found — required for marketplace "
-                "propagation"
-            )
-
+        claude_plugins_sibling = self._required_sibling()
         sibling = claude_plugins_sibling.path
         marketplace_path = sibling / ".claude-plugin" / "marketplace.json"
         if not marketplace_path.exists():
@@ -349,6 +341,15 @@ class MarketplacePropagator:
             ops.ok(f"marketplace: {project_name} version={version}, ref={tag}")
         else:
             ops.ok(f"marketplace: {project_name} already current")
+
+    def _required_sibling(self) -> SiblingRepo:
+        """Return the claude-plugins checkout; fail when it is absent."""
+        sibling = SiblingRepo.resolve(self._info.root, "claude-plugins", ops=self._ops)
+        if sibling is not None:
+            return sibling
+        self._ops.fail(
+            "Sibling claude-plugins not found — required for marketplace propagation"
+        )
 
     def _pin_entry(
         self,

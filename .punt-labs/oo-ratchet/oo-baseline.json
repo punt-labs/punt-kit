@@ -538,9 +538,9 @@
   },
   "src/punt_kit/phases/phase10_propagate.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 4.0,
+    "avg_params": 3.6,
     "max_complexity": 11.0,
-    "avg_complexity": 4.0,
+    "avg_complexity": 3.7,
     "module_size": 322.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
