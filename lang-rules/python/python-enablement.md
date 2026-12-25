@@ -98,6 +98,31 @@ commands, and give the MCP enablement tool `action: Literal["enable",
 "disable"]` and `scope: Literal["project", "local"] = "local"`. Keep personal
 preferences in `*.local.*` files. Implement TED-30's checks in `punt repo audit`.
 
+## PY-TED-6: Tell the model about the MCP server
+
+**Implements:** TED-41, TED-42 · **Gate:** `review` (enablement evaluator)
+
+Pass the instructions by keyword when the server is built
+(`FastMCP(name, instructions=...)` in mcp 1.x, `MCPServer(name,
+instructions=...)` in 2.x). Never pass them positionally: in 2.x a second
+positional argument becomes `title`, and the server stops sending
+instructions. Keep the enabled text and one off text per deciding state as
+module constants, and pick one at startup from the same effective-state
+function the tools use (PY-TED-4). Write the three TED-41 tests with pytest:
+
+- For every TED-24 state, start the server in that state, read
+  `instructions` from a real client initialize call, and check it equals
+  that state's constant. An off text names what turned the tool off, and the
+  opt-out text never names `enable`.
+- Call the enablement tool to `enable`, then `disable`, in one session, and
+  check each result says the state changed.
+- List the server's registered tools and check each is named in the
+  instructions or the packaged guide, and each tool those name is
+  registered.
+
+The packaged guide opens with the MCP tools and their command-line
+fallbacks; the check for that order is review.
+
 ## PY-INT-1: Integrate with peers without importing them
 
 **Implements:** INT-1, INT-2, INT-4, INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-14 · **Gate:** `review` (integration evaluator)

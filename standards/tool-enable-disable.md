@@ -410,7 +410,9 @@ tool's agent-facing manual — how an agent or user *drives* the tool: slash
 commands, auto-behaviors, tips, gotchas. It is not the tool repo's developer
 `CLAUDE.md` and not a reference dump. Precedent: vox's deposited
 `<repo>/.punt-labs/vox/CLAUDE.md`, whose opening line is "how an *agent* drives
-vox — not how to develop vox itself."
+vox — not how to develop vox itself." A tool with an MCP server teaches its MCP
+tools first (TED-42) and sends a short form of the guide as server
+instructions (TED-41).
 
 The doc is **static content shipped with the tool**. It needs no per-repo
 localization or rendering — the same guide is deposited everywhere. How the tool
@@ -1030,3 +1032,71 @@ the repo. `disable` never changes user scope.
 `enabled` field of its entry in `claude plugin list --json` run in the repo, and
 names the command that turns it on when it is off. `status` leaves this to
 `doctor` (CLI-8).
+
+## 2.17 What the model is told about the MCP server
+
+A harness may list a tool's MCP tools by name only until the model asks for
+them; Claude Code does this. The deposited guide and the server's own
+instructions are then the only text that tells an agent the tools exist and
+when to use them. A tool that ships neither is used through its command line
+or not at all.
+
+### TED-41: Send server instructions from the MCP server
+
+**Applies to:** python, go
+
+**Every tool's MCP server MUST send `instructions` in its initialize
+response.** They say, in a few sentences, what the tool is for, which tool
+to call for each common need, and that the MCP tools come before the command
+line. They are the short form of the guide the installed version ships
+(TED-16), not a copy of it: the harness loads them into every session,
+enabled or not.
+
+The server decides its text once, at startup, from the effective state
+(§2.7), with one text per deciding state (TED-24). When the tool is off,
+the text says so in one sentence and names what turned it off. For an absent
+marker or a personal disable it names the `enable` verb. Under a committed
+opt-out (TED-23) it names the opt-out file and says only a person lifts it;
+it never suggests `enable`, which refuses there.
+
+Because the text is fixed at startup, the enablement tool's result (§2.14)
+says when an in-session `enable` or `disable` has changed the state: the
+tools are now live, or now skip their work, and the startup instructions no
+longer describe this checkout.
+
+Three tests verify this rule:
+
+- **Text per state.** For each TED-24 state, a test starts the server in
+  that state and reads `instructions` from a real client's initialize call.
+  It checks the text is that state's text. For an off state it checks the
+  text names what turned the tool off: the `enable` verb for an absent
+  marker or a personal disable, and the opt-out file, with no `enable`, under
+  an opt-out.
+- **State-change notice.** A test calls the enablement tool to `enable` and
+  then `disable` in one session. It checks each result says the state
+  changed and the startup instructions no longer describe this checkout.
+- **Registered tools named.** A test lists the tools the server registers.
+  It checks each is named in the instructions or the guide the installed
+  version ships, and each tool either names is registered.
+
+Whether the text is short, says what the tool is for and puts the MCP tools
+before the command line has no mechanical check; the check is review.
+
+### TED-42: Teach the MCP tools first in the deposited guide
+
+**Applies to:** python, go
+
+**A tool with an MCP server MUST deposit a guide (TED-16) that names the MCP
+tool for each common need, first, with the command line as the fallback**
+for a harness without the plugin. A table that maps each common need to the
+MCP tool and method and to the command-line equivalent is the expected form;
+it lists needs, not every tool, so the guide stays usage guidance (TED-16).
+vox's guide ("Pick your surface") is the reference. A guide that teaches only
+the command line steers every agent away from the MCP server, whatever the
+server offers. A deposited guide is pinned (TED-17); `enable --refresh`
+brings a repo's copy up to the installed version's tools.
+
+The TED-41 registered-tools test checks that the guide names only registered
+tools. That the guide puts each MCP tool first, with its command-line
+fallback, and covers the common needs has no mechanical check; the check is
+review.

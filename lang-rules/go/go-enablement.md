@@ -108,6 +108,28 @@ commands, and give the MCP enablement tool an `action` enum of `enable` and
 `disable` and a `scope` enum of `project` and `local`, default `local`. Keep
 personal preferences in `*.local.*` files.
 
+## GO-TED-6: Tell the model about the MCP server
+
+**Implements:** TED-41, TED-42 · **Gate:** `review` (enablement evaluator)
+
+Pass the instructions to the server constructor (`server.WithInstructions` in
+mark3labs/mcp-go). Keep the enabled text and one off text per deciding state
+as constants in one file, and pick one at startup from the same effective-state
+function the tools use (GO-TED-4). Write the three TED-41 tests in Go:
+
+- For every TED-24 state, start the server in that state, read
+  `instructions` from a real client initialize call, and check it equals
+  that state's constant. An off text names what turned the tool off, and the
+  opt-out text never names `enable`.
+- Call the enablement tool to `enable`, then `disable`, in one session, and
+  check each result says the state changed.
+- List the server's registered tools and check each is named in the
+  instructions or the embedded guide, and each tool those name is
+  registered.
+
+The embedded guide opens with the MCP tools and their command-line
+fallbacks; the check for that order is review.
+
 ## GO-HOOK-1: Keep hook handlers pure and fast
 
 **Implements:** HOOK-1, HOOK-2, HOOK-6, HOOK-7, HOOK-9, HOOK-25 · **Gate:** `review` (hook evaluator)

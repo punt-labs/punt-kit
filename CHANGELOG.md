@@ -6,6 +6,24 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The tool enable/disable standard requires every tool's MCP server to send
+  instructions in its initialize response, with one off text per deciding
+  state, and every deposited guide to teach the MCP tools before the command
+  line (TED-41, TED-42; GO-TED-6, PY-TED-6). Three named tests verify the
+  text per state, the state-change notice in the enablement result and that
+  every registered tool is named; the guide's order is checked in review.
+  Ethos shipped neither, and agents used its MCP server 28 times in six weeks
+  against 111 command-line mission calls (PL-2511).
+
+- The workflow standard's PR loop starts a unit's missions by instantiating
+  its pipeline, or for an architectural unit by dispatching through the
+  design stage. A stage runs once each stage it depends on, or that stage's
+  successor, has passed and is committed. A successor is the mission that
+  replaces a failed or abandoned stage. Any unit whose design review sent
+  issues to the operator waits for the ruling, and stages the ruling changes
+  are abandoned and replaced. The predicates the doorway schemas use are
+  defined in §2 (PL-2511).
+
 - Document the cross-host plugin contract and required Python and TypeScript
   checks for package boundaries, owner isolation and wake (PL-2428).
 
