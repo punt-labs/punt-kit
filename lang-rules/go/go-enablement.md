@@ -113,10 +113,13 @@ personal preferences in `*.local.*` files.
 **Implements:** TED-41, TED-42 · **Gate:** `review` (enablement evaluator)
 
 Pass the instructions to the server constructor (`server.WithInstructions` in
-mark3labs/mcp-go). Keep the enabled and the off text as two constants in one
-file, and pick one at startup from the same effective-state function the tools
-use (GO-TED-4). Test through a real client initialize call, for each state.
-The embedded guide opens with the MCP tools and their command-line fallbacks.
+mark3labs/mcp-go). Keep the enabled text and one off text per deciding state
+as constants in one file, and pick one at startup from the same effective-state
+function the tools use (GO-TED-4). Test through a real client initialize call,
+for every TED-24 state. A second test lists the server's registered tools and
+checks each is named in the instructions or the embedded guide, and each tool
+those name is registered. The embedded guide opens with the MCP tools and
+their command-line fallbacks.
 
 ## GO-HOOK-1: Keep hook handlers pure and fast
 

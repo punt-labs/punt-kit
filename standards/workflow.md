@@ -79,7 +79,7 @@ LoopState
   closed        : ℙ ISSUE   -- closed in Linear at ship time; merged at
                             --   every batch exit (reopened if their PR is
                             --   abandoned)
-  activeWorkers : ℙ WORKER  -- sub-agents editing a shared worktree
+  activeWorkers : ℙ WORKER  -- sub-agents editing the units' worktrees
   testCount     : ℕ         -- tests collected by the suite
   ------------------------------------------------------------------
   validated ⊆ open
@@ -180,8 +180,8 @@ function backlog_loop():
 
     # 4. SELECT AND EXECUTE
     batch = claim a realistic set from the top of the order
-    for unit in rollback_coherent_units(batch):
-        pr_loop(unit)                      # Level 2
+    for each unit in rollback_coherent_units(batch), at once:
+        pr_loop(unit)                      # Level 2; own worktree each
 
     # 5. CLOSE OUT
     close GitHub issues resolved by the merged PRs, linking each PR
@@ -291,7 +291,7 @@ the pipeline determines which mission stages the work passes through.
 |------|-------|----------|----------|
 | **T1** | Epics, cross-cutting work, competing design approaches | `full` | Issues with dependencies |
 | **T2** | Features: multi-file, clear goal, needs exploration | `standard` | Issues + missions |
-| **T3** | Tasks and bugs with an obvious implementation path, worth tracking | `quick` | Issues + one mission |
+| **T3** | Tasks and bugs with an obvious implementation path, worth tracking | `quick` | Issues + the `quick` pipeline's missions |
 | **T4** | Trivial: typo, single-line fix, mechanical refactor with no design choice | none — direct change | No issue; the commit is the record |
 
 T4 is the one exit from the funnel: work too trivial to track skips the issue
@@ -375,23 +375,39 @@ hygiene one:
 ```text
 function pr_loop(unit):
 
-    # A. BUILD — the unit's pipeline, stages as soon as they are ready
+    # A. BUILD — the unit's pipeline, stage by stage
     branch from main                      # feat/ fix/ refactor/ docs/
                                           #   release/ chore/
-    run = instantiate(pipeline for unit)  # §4 tier or nature; one mission
-                                          #   per stage; the pipeline MCP
-                                          #   tool, or ethos mission pipeline
-                                          #   instantiate; dry run first
+    pipeline = choose(unit)               # §4 tier or nature; an
+                                          #   architectural unit uses one
+                                          #   with a design stage
     if unit is architectural (new contract, new types, cross-cutting flow —
                               each repo's WORKFLOW.md names its classes):
-        the design stage runs first, with no prescribed write-set
-        leader reviews the design end-to-end
+        dispatch the stages up to and including design, in order
+                                          # mission dispatch carrying the
+                                          #   run's pipeline id; the design
+                                          #   has no prescribed write-set
+        leader reviews the design end-to-end (§7)
         substantive issues go to the operator as concrete decisions (§7)
-        implementation stages wait for the operator's ratification
-    while run has a stage not passed:
-        for each stage whose depends_on have all passed:
-            mission_loop(stage's mission) # Level 3; ready stages run at
-                                          #   once, each in its own worktree
+        no later stage's contract exists until the operator ratifies
+        dispatch the remaining stages     # same pipeline id and depends_on;
+                                          #   write sets from the design
+    else:
+        instantiate(pipeline)             # the pipeline MCP tool, or ethos
+                                          #   mission pipeline instantiate;
+                                          #   dry run first; per-stage workers
+                                          #   and evaluators, shared context,
+                                          #   ticket and time box
+    for each stage in depends_on order:   # ready when every stage it depends
+                                          #   on closed with verdict accept
+                                          #   and its work is committed on the
+                                          #   unit's branch; after a design
+                                          #   stage, also after the leader's
+                                          #   review (§7)
+        outcome = mission_loop(stage's mission)  # Level 3
+        if outcome is failed: a re-scoped successor, dispatched with the
+            run's pipeline id and the failed stage's depends_on; its accept
+            releases the failed stage's dependents
         # bug fixes are TDD: a failing test reproduces the defect first
         # coverage rises with every mission
 
@@ -550,7 +566,10 @@ EnterPR ≙ [ LoopState; unit : ℙ ISSUE |
   ∧ rollbackCoherent(unit)                -- reverts together sensibly
   ∧ inThroughputBand(unit)                -- above transaction cost,
                                           --   below reviewer degradation
-  ∧ (architectural(unit) ⇒ designRatified(unit)) ]  -- operator has ruled
+  ∧ (architectural(unit) ⇒ designStagePlanned(unit)) ]
+                                          -- the operator rules after the
+                                          --   design stage, before the next
+                                          --   stage starts (EnterMission)
 
 ExitPR ≙ [ Δ LoopState; pr : PR |
   merged(pr)
@@ -696,8 +715,10 @@ recipient) — every merge, unprompted.
 One iteration is one delegated mission: a single piece of design,
 implementation, test, or review work executed by a specialist sub-agent
 under an ethos mission contract. A stage's mission starts when every stage it
-depends on has passed; missions with no dependency between them run at once,
-each in its own worktree.
+depends on has closed with verdict accept and its work is committed on the
+unit's branch. The seeded pipelines are straight chains, so a unit's stages
+run one after another; parallel work comes from running several units at
+once, each in its own worktree.
 
 The mission loop is a do-while: the work runs at least once, and the
 review-and-fix cycle repeats until a round comes back clean.
@@ -707,10 +728,11 @@ function mission_loop(mission):
     contract = write_contract(mission)   # problem, invariants, quality bar,
                                          #   commit discipline — never a
                                          #   write-set for design work
-    dispatch(contract)                   # the stage's mission from the
-                                         #   pipeline, or mission dispatch for
-                                         #   one-step work, + background
-                                         #   spawn; verify the worker runs
+    dispatch(contract)                   # the contract already written by
+                                         #   instantiate or mission dispatch,
+                                         #   + a background spawn of a fresh
+                                         #   worker each round; verify the
+                                         #   worker runs
     do:
         worker designs / codes / tests   # tests lead; TDD for bug fixes
         worker commits locally           # each commit passes make check
@@ -734,6 +756,14 @@ EnterMission ≙ [ LoopState; m : MISSION |
   ∧ soleWriter(m)                         -- one writer per worktree; a second
                                           --   concurrent writer gets its own
                                           --   git worktree
+  ∧ (∀ d : dependsOn(m) • accepted(d) ∧ committed(d))
+                                          -- earlier stages closed with
+                                          --   accept, their work on the
+                                          --   unit's branch
+  ∧ (afterDesign(m) ⇒ designReviewed(unitOf(m)))
+                                          -- the leader's review (§7)
+  ∧ (afterDesign(m) ∧ architectural(unitOf(m))
+       ⇒ designRatified(unitOf(m)))      -- the operator has ruled
   ∧ (formalClass(m) ⇒ modelChecked(m)) ]  -- each repo's WORKFLOW.md names the
                                           --   classes that require a model
                                           --   check before implementation (§7)
@@ -758,8 +788,9 @@ that declares, before any work starts:
   content-hash-pinned at creation so review criteria cannot drift
   mid-mission
 - **write set** — the files the worker may modify; the store refuses
-  overlapping write sets between open missions and rejects self-review
-  (evaluator same as worker or leader)
+  overlapping write sets between open missions of different pipeline runs
+  (stages of one run are exempt, because they run in order) and rejects
+  self-review (evaluator same as worker or leader)
 - **success criteria** — testable statements, verified before close
 - **budget** — a bounded number of rounds, with a reflection recorded
   between rounds
@@ -774,7 +805,7 @@ in the ethos documentation — reference them, do not restate them:
 - [Audited Delegation](https://github.com/punt-labs/ethos/blob/main/docs/audited-delegation.md)
   — Tier A (ad-hoc) vs Tier B (contract-bound) spawns, audit records
 - The ethos MCP tools — `pipeline` (list, show, instantiate) and `mission`
-  (dispatch, show, list, result, reflect, advance, close, log). Agents use
+  (dispatch, create, show, list, result, reflect, advance, close and more). Agents use
   these first; the ethos MCP server's instructions say when.
 - `ethos mission --help` — the CLI fallback (create, dispatch, claim, show,
   log, results, reflect, advance, close, pipeline)
@@ -999,8 +1030,8 @@ error is fixed or escalated, never suppressed autonomously.
 
 ### The design → implementation gate
 
-Between a design mission closing and an implementation mission dispatching,
-the leader **must** review the design for substantive issues and escalate
+Between a design stage closing and the next stage's worker spawning, for
+every unit, the leader **must** review the design for substantive issues and escalate
 them to the operator. A **substantive issue** is anything that deviates from
 the operator's stated structure or goals, introduces a layering violation,
 breaks a documented invariant, creates a naming conflict, or would cost more
@@ -1012,9 +1043,10 @@ Required pattern:
 2. For each issue, write a concrete "recommend X" alternative.
 3. Present to the operator with an explicit ask per issue: "Decision needed
    on each before implementation dispatches."
-4. Wait for the operator's ruling. Do not create the implementation
-   contract, dispatch a worker, create branches, or write code in the
-   interim.
+4. Wait for the operator's ruling. Do not spawn the next stage's worker,
+   create branches, or write code in the interim. For an architectural
+   unit, do not create the implementation contract either: its stages are
+   dispatched after the ruling, with write sets from the design (§5).
 5. If the operator says "proceed as designed," that is ratification —
    dispatch.
 6. If the operator wants amendments, amend the design first, then dispatch

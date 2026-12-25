@@ -1048,21 +1048,36 @@ or not at all.
 **Every tool's MCP server MUST send `instructions` in its initialize
 response.** They say, in a few sentences, what the tool is for, which tool
 to call for each common need, and that the MCP tools come before the command
-line. They are the short form of the deposited guide (TED-16), not a copy of
-it: the harness loads them into every session, enabled or not.
+line. They are the short form of the guide the installed version ships
+(TED-16), not a copy of it: the harness loads them into every session,
+enabled or not.
 
 The server decides its text once, at startup, from the effective state
-(§2.7). When the tool is off in the checkout, the text says so in one
-sentence and names the `enable` verb (TED-37), so an agent does not call
-tools that will skip their work.
+(§2.7), with one text per deciding state (TED-24). When the tool is off,
+the text says so in one sentence and names what turned it off. For an absent
+marker or a personal disable it names the `enable` verb. Under a committed
+opt-out (TED-23) it names the opt-out file and says only a person lifts it;
+it never suggests `enable`, which refuses there.
+
+Because the text is fixed at startup, the enablement tool's result (§2.14)
+says when an in-session `enable` or `disable` has changed the state: the
+tools are now live, or now skip their work, and the startup instructions no
+longer describe this checkout.
+
+A test checks that every tool the server registers is named in the
+instructions or the guide the installed version ships, and that every tool
+either names is registered, so neither text drifts from the server.
 
 ### TED-42: Teach the MCP tools first in the deposited guide
 
 **Applies to:** python, go
 
-**The guide a tool deposits (TED-16) MUST name its MCP tools and give them
-first, with the command line as the fallback** for a harness without the
-plugin. A table that maps each common need to the MCP tool and method and to
-the command-line equivalent is the expected form. vox's guide ("Pick your
-surface") is the reference. A guide that teaches only the command line steers
-every agent away from the MCP server, whatever the server offers.
+**A tool with an MCP server MUST deposit a guide (TED-16) that names the MCP
+tool for each common need, first, with the command line as the fallback**
+for a harness without the plugin. A table that maps each common need to the
+MCP tool and method and to the command-line equivalent is the expected form;
+it lists needs, not every tool, so the guide stays usage guidance (TED-16).
+vox's guide ("Pick your surface") is the reference. A guide that teaches only
+the command line steers every agent away from the MCP server, whatever the
+server offers. A deposited guide is pinned (TED-17); `enable --refresh`
+brings a repo's copy up to the installed version's tools.

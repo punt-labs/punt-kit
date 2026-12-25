@@ -106,11 +106,13 @@ Pass the instructions by keyword when the server is built
 (`FastMCP(name, instructions=...)` in mcp 1.x, `MCPServer(name,
 instructions=...)` in 2.x). Never pass them positionally: in 2.x a second
 positional argument becomes `title`, and the server stops sending
-instructions. Keep the enabled and the off text as two module
-constants, and pick one at startup from the same effective-state function the
-tools use (PY-TED-4). Test through a real client initialize call, for each
-state. The packaged guide opens with the MCP tools and their command-line
-fallbacks.
+instructions. Keep the enabled text and one off text per deciding state as
+module constants, and pick one at startup from the same effective-state
+function the tools use (PY-TED-4). Test through a real client initialize
+call, for every TED-24 state. A second test lists the server's registered
+tools and checks each is named in the instructions or the packaged guide, and
+each tool those name is registered. The packaged guide opens with the MCP
+tools and their command-line fallbacks.
 
 ## PY-INT-1: Integrate with peers without importing them
 
