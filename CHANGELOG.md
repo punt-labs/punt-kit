@@ -22,6 +22,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- The deployed Python rules no longer give instructions that fail outside
+  punt-kit. `make check-standards` is marked as punt-kit only, PL-OA-2 tells a
+  repository to keep its own oo-ratchet pin instead of naming 0.11.1, and the
+  example workflow is linked by its full address.
 - `punt release run` pulls the `.github` checkout before it reads
   `install-all.sh`. Before, a pin that another release merged in the meantime
   was put back to its old value (PL-2542).
