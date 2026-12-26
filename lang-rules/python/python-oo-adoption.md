@@ -5,7 +5,7 @@ paths:
 
 # OO Standards Adoption
 
-**Updated:** 2026-12-08
+**Updated:** 2026-12-25
 
 ## PL-OA-1: Ratchet — Every Commit Improves OO Quality
 
@@ -155,17 +155,18 @@ consumer configuration and the package README for gate-specific flags.
 
 | Metric | Target | What it catches |
 |--------|--------|----------------|
-| method_ratio | >= 0.80 | Procedural modules (functions not in classes) |
 | encapsulation_ratio | == 1.0 | Public attributes (missing _ prefix) |
 | avg_params | <= 4.0 | Parameter bloat (should be an object) |
 | max_complexity | <= 10 | God functions (worst single function) |
 | avg_complexity | <= 5.0 | Sustained complexity (many moderately-complex functions) |
 | module_size | <= 300 | God modules |
-| classes_per_module | <= 3 | Unfocused modules |
-| class_to_func_ratio | >= 0.5 | Procedural code disguised as a module |
 | init_violations | == 0 | **init** used instead of **new** |
 | public_attr_violations | == 0 | self.name without underscore |
 | future_annotations | == 1 | Missing from **future** import annotations |
+
+`oo show --json` also reports `method_ratio`, `class_to_func_ratio` and
+`classes_per_module`. They describe a module's shape and have no target: a
+target on them pays for wrapping functions in classes (PY-OO-7).
 
 **Criterion**:
 

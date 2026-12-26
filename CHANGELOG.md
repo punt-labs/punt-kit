@@ -6,6 +6,17 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The Python rules ask a class to earn its place. PY-OO-7 no longer demands zero
+  free functions beside a class: state with behavior is a class, code without
+  state is a function, and each has a short list of conditions. PY-OO-2 drops the
+  limit of three classes per module; a class with one user belongs in its user's
+  module. `method_ratio`, `class_to_func_ratio` and `classes_per_module` have no
+  target, as in oo-ratchet. The refactoring catalog gains Inline Class, Move
+  Class to Its User and Move Function. PY-CC-1 says how to write an exception
+  that carries fields.
+- New rule PY-OO-8: a design finding is evidence, not an order. It maps each
+  oo-ratchet finding to the code smell it points at, with when to act and when
+  to leave it.
 - Removed Codex from biff's caller identity guidance and marked the native
   harness plan's Codex deferral as historical. Generic CLI use is unchanged.
 

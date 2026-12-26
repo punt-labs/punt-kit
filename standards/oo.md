@@ -58,6 +58,14 @@ own work. The correction is to move the behavior onto the class — `to_dict`
 becomes an instance method, `from_dict` a class method — so the element serializes
 itself instead of being serialized by an outside function.
 
+The opposite mistake is a function wearing a class's clothes. A class that is
+built, called once and thrown away holds no state between calls; a class of
+static methods holds none at all. Neither is an object. In Pharo such code would
+still need a home, and a class would be the only one on offer. Python and Swift
+have modules and functions, so there it is a function. The test is the same in
+both directions: is there state, and does the behavior that uses it live with
+it? Where there is no state to own, there is no object to make.
+
 In Pharo the question never arises, because there is nowhere to put the loose
 function. An object that needs to print itself implements `printOn:`; the
 knowledge of how the object appears lives with the object. When you find yourself
