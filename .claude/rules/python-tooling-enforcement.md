@@ -56,17 +56,18 @@ committed baseline's must-improve contract on touched files.
 
 | Metric | Threshold | What It Catches |
 |--------|-----------|----------------|
-| method_ratio | >= 0.80 | Procedural modules (functions not in classes) |
 | encapsulation_ratio | == 1.0 | Public attributes (missing _ prefix) |
 | avg_params | <= 4.0 | Parameter bloat (should be an object) |
 | max_complexity | <= 10 | God functions (worst single function) |
 | avg_complexity | <= 5.0 | Sustained complexity (many moderately-complex functions) |
 | module_size | <= 300 | God modules |
-| classes_per_module | <= 3 | Unfocused modules |
-| class_to_func_ratio | >= 0.5 | Procedural code disguised as a module |
 | init_violations | == 0 | **init** used instead of **new** |
 | public_attr_violations | == 0 | self.name without underscore |
 | future_annotations | == 1 | Missing from **future** import annotations |
+
+`oo show --json` also reports `method_ratio`, `class_to_func_ratio` and
+`classes_per_module`. They describe a module's shape and have no target: a
+target on them pays for wrapping functions in classes (PY-OO-7).
 
 **Usage**:
 
@@ -101,9 +102,6 @@ Key thresholds:
 
 - CC per function: A (1-5) good, B (6-10) moderate, C+ = flag for refactoring
 - MI per file: >= 20 maintainable, < 10 unmaintainable
-
-radon CC JSON includes `"type": "method"` vs `"type": "function"` — agent can
-independently verify method_ratio.
 
 ### ruff PLR6301 — Methods That Don't Use self
 
@@ -260,9 +258,8 @@ These checks produce warnings, not hard failures. They flag code smell.
 
 | Rule | Check | Command |
 |------|-------|---------|
-| PY-OO-1 | Function:class ratio | `grep -c "^def " mod.py` vs `grep -c "^class " mod.py` — flag ratio > 5:1 |
+| PY-OO-1, PY-OO-7 | Class and function placement | `oo-ratchet design list <src>` — judge each finding by PY-OO-8 |
 | PY-OO-2 | Module size | `wc -l mod.py` — flag if > 300 |
-| PY-OO-2 | Classes per module | AST: count `ClassDef` nodes — flag if > 3 |
 | PY-OO-3 | Parameter count | `ruff check --select PLR0913` (set max-args=4) |
 
 ## Tier 4: LLM Review Required

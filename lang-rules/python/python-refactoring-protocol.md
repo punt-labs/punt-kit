@@ -106,8 +106,36 @@ Each transformation is one atomic step. Apply one at a time.
 **Trigger**: 3+ top-level functions share a parameter (operate on same data).
 **Action**: Create a class. Move the shared parameter to `__new__`. Convert
 functions to methods. Update all call sites. Delete the old functions.
+**Do not apply** when the shared parameter is one primitive with no rule of its
+own, or when the class would be built and called once per use (PY-OO-7).
 **Completion test**: grep for the old function names — zero hits outside tests.
-**Metric improved**: method_ratio (% of functions that are methods)
+**Metric improved**: `data-clump` and `feature-envy` findings, avg_params
+
+### Inline Class (class → function)
+
+**Trigger**: Every use is `Name(...).method(...)`, or every method is static and
+there is no class-level state.
+**Action**: Make the public method a module function that takes what the
+constructor took. Private methods become private functions. Update all call
+sites. Delete the class.
+**Do not apply** when the class validates a value, is passed as a value, or has
+sibling implementations.
+**Metric improved**: `hollow-class` and `stateless-function-bag` findings
+
+### Move Class to Its User
+
+**Trigger**: A class alone in its module has one importing module, and the two
+files change in the same commits.
+**Action**: Move the class into the importing module and delete the old module.
+**Do not apply** when the merged module would exceed the size or complexity
+limit, or the class sits in another layer.
+**Metric improved**: `misplaced-class` findings
+
+### Move Function
+
+**Trigger**: A function reads three or more fields of one of its arguments.
+**Action**: Make it a method or property of that argument's class.
+**Metric improved**: `feature-envy` findings
 
 ### Extract Method
 
@@ -132,7 +160,7 @@ functions to methods. Update all call sites. Delete the old functions.
 **Trigger**: A `dict` or `TypedDict` is passed through 3+ functions and
 accessed by string keys.
 **Action**: Convert to a class with typed attributes and methods.
-**Metric improved**: method_ratio, encapsulation_ratio
+**Metric improved**: encapsulation_ratio
 
 ### Seal Leaf Class
 
@@ -148,9 +176,10 @@ accessed by string keys.
 
 ### Split Module
 
-**Trigger**: Module > 300 lines or > 3 classes.
-**Action**: Extract one class and its helpers into a new module. Update imports.
-**Metric improved**: module_size, classes_per_module
+**Trigger**: Module > 300 lines that holds more than one concept.
+**Action**: Extract one concept, with its helpers, into a new module. Update
+imports. The number of classes is not a trigger (PY-OO-2).
+**Metric improved**: module_size
 
 ### Internalize Attribute
 
@@ -165,7 +194,7 @@ When multiple metrics are bad, fix in this order (each unlocks the next):
 1. **Missing test coverage** → create behavioral snapshot first
 2. **Public attributes** → internalize (PY-EN-1 violations block other refactors)
 3. **God modules** → split (can't reason about 1000-line files)
-4. **Procedural functions** → extract class (the core OO transformation)
+4. **Misplaced behavior** → move function, extract class, or inline class
 5. **High complexity** → extract method
 6. **Parameter bloat** → push down state into classes
 7. **Missing patterns** → apply Factory/State/PubSub as identified
@@ -187,8 +216,8 @@ After a refactoring session (multiple steps), summarize:
 
 ```text
 TOTAL STEPS: N
-SCORES BEFORE: { method_ratio: X, encapsulation: Y, complexity: Z, ... }
-SCORES AFTER:  { method_ratio: X, encapsulation: Y, complexity: Z, ... }
+SCORES BEFORE: { design_findings: X, encapsulation: Y, complexity: Z, ... }
+SCORES AFTER:  { design_findings: X, encapsulation: Y, complexity: Z, ... }
 REVERTED: M steps (list which and why)
 ```
 
