@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-25
+
 ### Changed
 
 - The Python rules ask a class to earn its place. PY-OO-7 no longer demands zero
