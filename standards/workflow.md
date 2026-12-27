@@ -1,6 +1,6 @@
 # Workflow Standards
 
-**Updated:** 2026-12-08
+**Updated:** 2026-12-26
 
 How Punt Labs teams track work, delegate it, develop code, and ship it. All
 work runs as **three nested loops**. The outermost loop owns the backlog:
@@ -496,6 +496,13 @@ function pr_loop(unit):
                                           # verification and its human-judged part
 
     # D. SHIP
+    publish the unit's mission records    # ethos mission publish, one commit,
+                                          #   the last before the push; the
+                                          #   leader does it, unprompted
+                                          #   (git.md §7); skipped when the
+                                          #   unit had no mission or the repo
+                                          #   does not commit
+                                          #   .punt-labs/ethos/enabled
     close the unit's issue(s) in Linear   # set status Done. Close before
                                           #   push, once the unit is verified
                                           #   and merge-ready
@@ -519,7 +526,7 @@ function pr_loop(unit):
 # (round 2, only after a High fix; the last).
 
 function poll_tick(pr):
-    state = current reviews, threads, checks
+    state = current reviews, threads, checks, mission records
     N = round(pr)
     if CI failed: fix in this PR
     if not skipped(pr) and not qodo_in(N)
@@ -565,6 +572,14 @@ function poll_tick(pr):
             unanswered, and the next local_review starts fresh, not
             resumed, so the dropped fix's closures carry no weight);
             either ruling's ledger entry closes the escalation; stop
+    if no block escalation is open, every unpushed fix commit has passed
+            local_review, no mission of the PR is still running, and there
+            are commits to push or the mission records are stale:
+        if the PR has missions and the repo commits .punt-labs/ethos/enabled:
+            the leader, never a delegate (git.md §7):
+                closes or abandons each mission still open
+                merges origin/main if main changed a file this PR changes
+                publishes the PR's mission records as the last commit
         push once                         # each push restarts CI, not review
     answer each finding fixed this tick, or fix-ruled, whose fix commit is
         now on the PR head and passed local_review — a Qodo id by
@@ -599,7 +614,8 @@ function poll_tick(pr):
     cadence = 15m if not pending(pr) and no finding is unanswered, else 3m
                                           # reschedule the poll when it changes
     re-read state                         # the gate must see this tick's push
-    if merge_gate(state): merge (squash); close_out()
+    if merge_gate(state): merge (squash, pinned to the head, with the
+        provenance body when the head has a manifest: git.md §7); close_out()
 
 function merge_gate(state) -> bool:
     return CI green on the latest commit
@@ -617,7 +633,12 @@ function merge_gate(state) -> bool:
 
 function close_out():
     cancel the poll loop
+    ethos provenance verify <merge sha>   # when the squash body carried
+                                          #   Ethos-Provenance; on failure keep
+                                          #   the branch (git.md §7)
     delete the branch; checkout main; pull
+                                          # pull refuses over mission records:
+                                          #   git.md §7
     send the merge recap                  # every merge, unprompted, with the
                                           #   review-metrics block (pr-review.md)
     start the next unit immediately       # no stopping to report
@@ -658,6 +679,10 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
                                           --   on the head, or an explicit
                                           --   no-verification declaration
   ∧ issuesOf(pr) ⊆ closed′
+  ∧ (ethosEnabled ⇒ ∀ m : missionsOf(pr) • recordMerged(m))
+                                          -- each mission listed in the PR has
+                                          --   its record in the merge commit,
+                                          --   whatever its verdict (git.md §7)
   ∧ mergeRecapSent(pr) ]
 ```
 
@@ -723,6 +748,24 @@ already-clean code, at most two rounds — sequencing, dismissal rules, and the
 round-2 trigger are owned by [PR and Review](pr-review.md). The `merge_gate` predicate above
 is the whole merge decision: when it returns true, merge — do not ask, do
 not wait for one more empty round.
+
+### Mission records in the diff
+
+A PR carries the records of the missions that built it: contract, results,
+delegations and corrections. Committing them is the leader's step, taken every
+time without being asked. [Git](git.md) §7 owns the commands, the merge body
+and the recovery when a pull or a publish refuses.
+
+- **List the missions.** The PR description names every mission id of the unit.
+- **Before the push that opens the PR**, publish every mission of the unit as
+  the branch's last commit. The records are then part of what is reviewed.
+- **On every later push**, publish again in the same push. This covers fixes,
+  merges of `main` and missions closed since.
+- **Stale records are a finding** ([PR and Review](pr-review.md), Terms), so
+  the merge gate does not pass while a record is missing or out of date. Never
+  collect records for a later catch-up PR.
+- **Nothing to publish** when the PR had no mission at all (T4 work) or the repo
+  does not commit `.punt-labs/ethos/enabled`.
 
 ### Documentation in the diff
 
@@ -934,9 +977,9 @@ is strict in both directions.
 **The leader owns the workflow.** The backlog, the mission contract,
 dispatch, monitoring, the local review agents (run on each mission's diff
 and on the full diff), the verification, and every git and GitHub operation:
-creating branches, pushing, opening the PR, driving remote review, resolving
-threads, merging, and closing out. The leader does not write production
-code, with one exception: a ratchet session, one the oo-ratchet improve
+creating branches, publishing mission records, pushing, opening the PR, driving
+remote review, resolving threads, merging, and closing out. The leader does not
+write production code, with one exception: a ratchet session, one the oo-ratchet improve
 guide drives (`oo-ratchet goal guide`, run as `/oo-ratchet:improve`). There
 the leader writes each change, because the ratchet's output after each
 change decides the next one and that loop does not survive a handoff
@@ -955,8 +998,8 @@ inside its own implementation mission is not a ratchet session.
 the design decisions its contract leaves open, the tests, the
 implementation, and local commits on the current branch, inside its write
 set, on its own timeline. A worker never creates branches, never pushes,
-never opens PRs, and never touches review threads — a worker that finishes
-its write set reports a result; it does not ship. Putting workflow
+never opens PRs, never commits mission records, and never touches review
+threads — a worker that finishes its write set reports a result; it does not ship. Putting workflow
 operations into a worker's prompt is a contract defect.
 
 **The evaluator** — always a different specialist from the worker, per the
@@ -1189,6 +1232,8 @@ state machine and model-check it.
    direction — never diffs or sequencing.**
 7. **Close-out is inside the loop.** The recap email, branch hygiene, and
    starting the next unit are steps of the loop, not afterthoughts.
+8. **Mission records merge with the work.** The PR that merges a mission's work
+   carries that mission's record. The operator never has to ask for it.
 
 ---
 
@@ -1212,7 +1257,7 @@ consuming repo's owner before either side merges.
 ## Related Standards
 
 - [PR and Review](pr-review.md) — PR boundaries, review sequencing, installed semantics
-- [Git](git.md) — git mechanics: branch check, no-rewrite rule, conflict resolution, post-merge cleanup, worktrees, submodules
+- [Git](git.md) — git mechanics: branch check, no-rewrite rule, conflict resolution, post-merge cleanup, worktrees, submodules, ethos files and mission records
 - [Agent Engineering](agent-engineering.md) — judgment defaults for AI coding agents
 - [Makefile](makefile.md) — quality-gate composition
 - [GitHub](github.md) — branch protection, CI, review-bot configuration

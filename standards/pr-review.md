@@ -1,6 +1,6 @@
 # PR and Review Standard
 
-**Updated:** 2026-12-07
+**Updated:** 2026-12-26
 
 ## Philosophy
 
@@ -116,13 +116,17 @@ local review:
    gate"). The agent records the output and verifies the changed code was
    actually exercised by checking that expected behavior changed in the expected
    way. The certification is bound to the commit SHA it ran against; that SHA is
-   the branch head when the PR opens.
+   the branch head when the PR opens, or its ancestor with only `verify_exempt`
+   files changed since.
 6. Every fix diff goes through `local_review` again before it is pushed,
    including fixes made for PR findings
+7. The leader publishes the PR's ethos mission records as the last commit
+   before the push ([Git](git.md) §7)
 
-Only open the PR after step 6 passes and the QA agent has certified the branch
-head. A PR opened before local review is clean, or before that certification, is
-a procedural violation. The certification is recorded on the PR at open (the
+Only open the PR after step 7 and once the QA agent has certified the branch.
+The records commit changes no behavior, so it needs no new certification. A PR
+opened before local review is clean, or before that certification, is a
+procedural violation. The certification is recorded on the PR at open (the
 leader's `verified: <sha>` comment names the certified commit); a later push
 re-certifies the new head before merge. Verification is a check on observed
 behavior at a commit, not a diff review, and it does not change the review
@@ -244,7 +248,8 @@ The model holds only when these settings are in place:
 
 #### Terms
 
-All terms are read from GitHub; Qodo's login is `qodo-code-review[bot]`.
+All terms are read from GitHub, except mission records, which [Git](git.md) §7
+says how to check; Qodo's login is `qodo-code-review[bot]`.
 The review markers, Qodo sessions, findings, rulings, and `merge_gate` are
 model-checked in [pr-review-model.tex](pr-review-model.tex).
 
@@ -269,9 +274,12 @@ pending(pr)  = (not skipped(pr) and not qodo_in(round(pr)))
                # a requested Copilot review counts on a skipped
                # (bot-authored) PR too
 finding      = any unresolved review thread, from any author, any Medium
-               in Qodo's summary, or a finding reopened after a force-push
-               or rebase (answered(f)) — whenever it arrives, late ones
-               included
+               in Qodo's summary, a finding reopened after a force-push
+               or rebase (answered(f)), or stale mission records —
+               whenever it arrives, late ones included.
+               Mission records are stale when `.punt-labs/ethos/enabled` is
+               committed in the repo and the PR's records are not current
+               as git.md §7 defines it. A PR with no mission has none
 answered(f)  = one path per source, never both:
                - a finding with a Qodo id (from get-pr-review-findings):
                  its attribution_status is closed (implemented, dismissed,
@@ -284,6 +292,11 @@ answered(f)  = one path per source, never both:
                  a human, the local outage fallback: fixed by a commit on
                  the PR head, or a ledger comment gives the reason and
                  file:line.
+               - stale mission records: answered exactly while the records
+                 are current on the present PR head and `main`. Checked
+                 again on every tick and right before the merge; an earlier
+                 answer never carries over, and the publish commit needs no
+                 local_review. The rest of this term does not apply to it.
                Whatever the source, and whether or not it was escalated, a
                finding answered by a fix is answered only once its fix
                commit is on the PR head and passed local_review. A finding
@@ -347,7 +360,7 @@ pending and 15 minutes after, when only CI or a late thread can change state.
 
 ```text
 function poll_tick(pr):
-    state = current reviews, threads, checks
+    state = current reviews, threads, checks, mission records
     N = round(pr)
     if CI failed: fix in this PR
     if not skipped(pr) and not qodo_in(N)
@@ -384,6 +397,14 @@ function poll_tick(pr):
                 and the next local_review starts fresh, not resumed, so
                 the dropped fix's closures carry no weight); either
                 ruling's ledger entry closes the escalation; stop
+    if no block escalation is open, every unpushed fix commit has passed
+            local_review, no mission of the PR is still running, and there
+            are commits to push or the mission records are stale:
+        if the PR has missions and the repo commits .punt-labs/ethos/enabled:
+            the leader, never a delegate (git.md §7):
+                closes or abandons each mission still open
+                merges origin/main if main changed a file this PR changes
+                publishes the PR's mission records as the last commit
         push once                          # every fix reaches the PR head
     answer each finding fixed this tick, or fix-ruled, whose fix commit is
         now on the PR head and passed local_review — a Qodo id by
@@ -428,7 +449,9 @@ function poll_tick(pr):
         cancel the poll job; schedule the poll at cadence in its place
     re-read state                          # the gate must see this tick's
                                            #   push and comment
-    if merge_gate(state): merge (squash); close_out()
+    if merge_gate(state): merge (squash, pinned to the head, with the
+        provenance body when the head has a manifest: git.md §7);
+        close_out()
 
 function merge_gate(state) -> bool:
     return CI green on the latest commit
@@ -485,7 +508,10 @@ verify_exempt(f) = f is a file the repo lists as not changing behavior (for
                  behavior that runs in CI. A PR changing .github/workflows/
                  states how the workflow was exercised (its own run on the PR
                  head, or the release workflow's build-only check where a full
-                 run cannot precede merge)
+                 run cannot precede merge). In every repo, listed or not,
+                 missions/, missions.jsonl, provenance/ and adrs/ under
+                 .punt-labs/ethos/ are verify_exempt: they are records that
+                 ethos writes, and nothing runs them
 verified_ok(pr) = the repo explicitly declares it has no verification (in its
                  docs/WORKFLOW.md or CLAUDE.md); or the repo defines a
                  verification and either every file the PR changes is
@@ -496,8 +522,9 @@ verified_ok(pr) = the repo explicitly declares it has no verification (in its
 verified_head  = the commit the QA agent has certified works, newer than any
                  "verification failed:" record; the leader records it on the PR
                  as a "verified: <sha>" comment (the first one captures the
-                 pre-open certification of the head the PR opened on; each later
-                 push adds one for the new head), with the operator's
+                 pre-open certification of the head the PR opened on, or of its
+                 ancestor per verified_ok; each later push that changes a
+                 file not verify_exempt adds one for the new head), with the operator's
                  confirmation only for a human-judged part the repo's
                  verification names
 ```
@@ -510,7 +537,11 @@ A plugin-only Markdown PR is therefore not docs-only, and an edit to
 ```text
 function close_out():
     cancel the poll loop
-    delete the branch; checkout main; pull
+    ethos provenance verify <merge sha>    # when the squash body carried
+                                           #   Ethos-Provenance; on failure
+                                           #   keep the branch (git.md §7)
+    delete the branch; checkout main; pull # refused over mission records:
+                                           #   git.md §7
     send the merge recap                   # every merge, unprompted, with the
                                            #   review data block below
     start the next unit immediately        # no stopping to report
@@ -563,6 +594,6 @@ is not a dismissal — it is a skipped finding.
 ## Related Standards
 
 - [Workflow](workflow.md) — development loop, branch discipline, commits
-- [Git](git.md) — git mechanics: no-rewrite rule, conflict resolution, post-merge cleanup, worktrees, submodules, stop-and-ask
+- [Git](git.md) — git mechanics: no-rewrite rule, conflict resolution, post-merge cleanup, worktrees, submodules, ethos files and mission records, stop-and-ask
 - [Agent Engineering](agent-engineering.md) — engineering principles including reversibility and test coverage
 - Destructive git operations (`git reset --hard`, `git push --force`, `git stash drop`, etc.) require explicit operator consent before execution — see org-level `CLAUDE.md` § Destructive Operations
