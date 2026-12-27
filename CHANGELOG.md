@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The workflow standard says how ethos mission records reach git. The leader
+  runs `ethos mission publish` as the last commit before every push, and a
+  missing or out-of-date record is a finding that holds the merge. `git.md` §7 has the
+  commands: publish, squash with the provenance body, verify the merge, and
+  bring the main checkout up to date when `git pull` refuses (PL-2595).
+
 ## [0.22.1] - 2026-12-25
 
 ### Changed

@@ -1,6 +1,6 @@
 # Git Standard
 
-**Introduced:** 2026-07-27 · **Updated:** 2026-12-07
+**Introduced:** 2026-07-27 · **Updated:** 2026-12-26
 
 The mechanical git operations between starting work and pushing it: which
 branch a commit lands on, how a branch's history is protected once it is
@@ -33,8 +33,8 @@ cross-reference them, never restate them:
 What remains — and what this document specifies — is the sequence of git
 commands an agent runs by hand: the branch check, the no-rewrite rule,
 conflict resolution, post-merge cleanup, worktree lifecycle, submodule
-handling, mission-traceability trailers, the stop-and-ask list, and the
-session-close push.
+handling, committing ethos files and mission records, the stop-and-ask list,
+and the session-close push.
 
 ---
 
@@ -81,7 +81,9 @@ git push
 ```
 
 Or click **Update branch** in the PR UI. Both add a merge commit and preserve
-every existing SHA, so open review threads stay attached. A conflict is
+every existing SHA, so open review threads stay attached. When the PR carries
+ethos mission records, use the local merge, and publish them again before the
+push (§7). A conflict is
 resolved the same way: merge `origin/main` into the branch, fix the conflict,
 commit, push. This is the mechanism behind the CHANGELOG-only conflict a recent
 session resolved correctly but recorded nowhere — merging the base in is
@@ -117,9 +119,10 @@ git log <branch> ^main        # empty output → safe to -D
 
 The `--delete-branch` flag on the merge already removed the *remote* branch;
 this sequence cleans up the local branch and stale remote-tracking refs, which
-git never removes on its own. A merged PR whose local branch is left behind is
-unfinished work — and a checkout left on that dead branch is how the next
-session commits into a stale base.
+git never removes on its own. When `git pull` refuses over ethos mission
+records, follow §7 "Bring the main checkout up to date". A merged PR whose
+local branch is left behind is unfinished work — and a checkout left on that
+dead branch is how the next session commits into a stale base.
 
 ---
 
@@ -157,8 +160,9 @@ not isolating scope (deployed practice, quarry `docs/WORKFLOW.md`).
 ## 6. Submodules
 
 A submodule is a **gitlink**: the parent repo records one commit SHA of the
-child, not its files. The team/identity registry mounted at `.punt-labs/ethos/`
-is the canonical instance (org-level `CLAUDE.md` § Team Registry).
+child, not its files. No repo in the fleet carries one: the ethos registry at
+`.punt-labs/ethos/` is ordinary tracked files (§7). These rules apply if a repo
+adds one.
 
 - **Detached HEAD is normal.** A submodule checks out a specific commit, not a
   branch. `git status` inside it showing detached HEAD is the expected state,
@@ -168,10 +172,10 @@ is the canonical instance (org-level `CLAUDE.md` § Team Registry).
   records a commit, staging the moved gitlink:
 
   ```bash
-  git -C .punt-labs/ethos fetch origin
-  git -C .punt-labs/ethos checkout origin/main   # detached checkout, no commit
-  git add .punt-labs/ethos                        # stages the new gitlink SHA
-  git commit -m "chore: update ethos submodule"   # the one commit
+  git -C <path> fetch origin
+  git -C <path> checkout origin/main     # detached checkout, no commit
+  git add <path>                         # stages the new gitlink SHA
+  git commit -m "chore: update <name>"   # the one commit
   ```
 
   That parent commit moves the pin; consuming repos see the change only after
@@ -185,28 +189,197 @@ is the canonical instance (org-level `CLAUDE.md` § Team Registry).
 
 ---
 
-## 7. Commit trailers for mission traceability
+## 7. Ethos files and mission records
+
+Ethos writes four kinds of file into a repo. Each has one way into git:
+
+| Files | How they are committed |
+|-------|------------------------|
+| **Team source**: `.punt-labs/ethos.yaml`; `identities/`, `roles/`, `teams/`, `personalities/`, `writing-styles/` and `talents/` under `.punt-labs/ethos/`; the `.claude/agents/*.md` generated from them | Ordinary `git add` by path, in the PR that changes them. Commit the generated agents with the source that produced them |
+| **Mission records**: `.punt-labs/ethos/missions/<id>/`, `missions.jsonl`, `provenance/`, and `adrs/` records linked to a mission | `ethos mission publish`, by the leader, on the branch that did the work (below) |
+| **Trace copies**, only where `.punt-labs/ethos.yaml` sets `record: full`: prompts, reflections, event and audit chunks | Ethos writes the copies into the record tree and stages the audit chunks at commit; stage the others by path. The default, `record: blame`, makes no copies |
+| **Private state**: `.punt-labs/local/` | Never. It is gitignored; never force-add it |
+
+Never stage the record tree in bulk: no `git add .punt-labs/ethos`, `git add -A`
+or `git commit -a` while it holds changes. It can hold other sessions' missions.
+Merging `main` into a branch is not bulk staging.
+
+This section applies where `.punt-labs/ethos/enabled` is committed. The storage
+rules behind it are in the ethos
+[storage contract](https://github.com/punt-labs/ethos/blob/main/docs/storage-layout.md).
+
+### Commit trailers
 
 Commit-message *format* — Conventional Commits, `type(scope): description` —
 is owned by [Workflow](workflow.md) § Branch discipline; do not restate the
 prefix table here.
 
-This standard adds one convention. A commit produced under an ethos mission
-**should** carry `Mission:` and `Delegation:` git trailers, so the chain
-`git blame → commit → trailer → mission contract` is reconstructable — a line
-of code leads back to the contract that authorized it, and from there to the
-prompt and the audit record.
+A commit produced under an ethos mission **should** carry `Mission:` and
+`Delegation:` git trailers, so the chain `git blame → commit → trailer →
+mission contract` is reconstructable: a line of code leads back to the contract
+that authorized it.
 
 ```text
 feat(release): pin org profile to post-merge installer SHA
 
 Mission: m-2026-07-27-020
-Delegation: claude → mdm (eval rop)
+Delegation: d-2026-07-27-031
 ```
 
-The commit-msg hook that `ethos enable` installs stamps the trailers from the
-active mission, so an agent never types them by hand. An un-stamped code
-commit in an ethos-enabled repo means the work skipped the mission process.
+The commit-msg hook that `ethos enable --scope project` installs stamps the
+trailers from the active mission, so an agent never types them by hand. The
+branch's trailers do not survive a squash merge; the published records do.
+
+### When a PR's records are current
+
+A PR may merge only while its records are **current**. All three must hold:
+
+1. Every mission of the PR is closed or abandoned.
+2. The PR head is the commit that published all of them.
+3. `main` has not changed a file this PR also changes (outside `.punt-labs/`)
+   since the branch last merged it. Verification compares those files, so a
+   clean GitHub merge still fails it.
+
+A PR with no mission has nothing to publish and is always current. "When
+`publish` refuses" below gives the one substitute for condition 2.
+
+**The PR's missions** are every mission created for its unit, whatever the
+verdict: design, failed, abandoned and replacement missions included. The PR
+description lists their ids. The leader adds each one when dispatching it, or
+when opening the PR for those that came before. Check the list before each
+publish: `ethos mission list --status all --pipeline <run id>` for each
+pipeline run, and the `Mission:` trailers in `git log origin/main..HEAD`.
+
+### Publish mission records with the work
+
+Ethos keeps every worktree's mission records in the **main checkout**. In a
+linked worktree, `git status` therefore shows nothing to commit, and the branch
+gets the records only when the leader publishes them. An empty `git status` is
+not evidence that they are committed.
+
+Close or abandon every mission of the PR first. A mission whose worker ran
+needs a submitted result before it can close. Then, with every other commit
+made, run this in the checkout that holds the PR branch:
+
+```bash
+git fetch origin main
+ethos mission publish <id>... --base "$(git merge-base origin/main HEAD)"
+git diff --cached --stat       # only the named missions, missions.jsonl,
+                               #   linked adrs/ and one provenance/ manifest
+git commit -m "chore(ethos): publish mission records"
+```
+
+- **Name every mission of the PR in one command.** `publish` checks only the
+  ids it is given and does not report one you left out.
+- **Pass the merge base.** `--base origin/main` is refused once `main` has
+  moved past the branch.
+- **Publish last.** The manifest describes the branch as it stood, and
+  `ethos provenance message` accepts only a head commit that adds one. A later
+  commit of any kind needs a new publish, including a fix, or a merge of
+  `main` (§3).
+- **Commit one publish before running the next.** A publish that is staged and
+  not committed makes the next one refuse with "selected indexed target
+  diverges".
+- **A `missions.jsonl` conflict** when merging `main` means two PRs each added
+  rows. Keep both sides: delete only the three conflict-marker lines, and leave
+  one row per mission id. Then `git add` the file, commit the merge and publish
+  again. Do not take one side whole. In the main checkout this file is also the
+  copy `publish` reads, so a dropped row makes it refuse.
+
+### Carry the records through the squash
+
+GitHub writes the squash commit, so local hooks do not run on it. Check
+condition 3, generate the body from the reviewed PR head, and pin the merge to
+that head:
+
+```bash
+git fetch origin main
+git diff --name-only HEAD...origin/main            # what main changed
+git diff --name-only origin/main...HEAD            # what this PR changed
+git rev-parse HEAD                                 # must be the PR head
+ethos provenance message HEAD > .tmp/squash-body.txt
+gh pr merge <N> --squash --match-head-commit <head sha> --body-file .tmp/squash-body.txt
+gh pr view <N> --json mergeCommit --jq .mergeCommit.oid
+git fetch origin main
+ethos provenance verify <merge sha>
+```
+
+If the two lists share a file outside `.punt-labs/`, stop: merge `main`,
+publish again and push.
+
+The GitHub MCP tool `merge_pull_request` is equivalent: pass the generated text
+as `commit_message` and the head as `expectedHeadSha`. Do not hand-write or
+trim the `Ethos-Provenance:` line. A merged commit's message cannot be
+repaired.
+
+A PR with no manifest on its head (no missions, or records committed by path)
+merges with an ordinary body, still pinned to the head, and has nothing to
+verify. If `verify` fails, keep the branch, report the exact message in the
+merge recap and file an ethos issue.
+
+### Bring the main checkout up to date
+
+The main checkout still holds its own copies of the records that just merged,
+so `git pull` there refuses, with "untracked working tree files would be
+overwritten" or "local changes to `missions.jsonl`". `git checkout main` and
+`git merge` can refuse for the same reason. Move the copies aside; do not
+reset, clean or stash:
+
+```bash
+git fetch origin main
+git ls-tree --name-only origin/main .punt-labs/ethos/missions/    # what merged
+B=.tmp/ethos-records-<merge sha>      # a new directory each time
+mkdir -p "$B"
+mv .punt-labs/ethos/missions.jsonl "$B/"
+mv .punt-labs/ethos/missions/<id> "$B/"      # each untracked one that merged
+git checkout HEAD -- .punt-labs/ethos/missions.jsonl
+git checkout main
+git pull --ff-only origin main
+diff -r "$B/<id>" .punt-labs/ethos/missions/<id>
+```
+
+Leave the directories of missions that have not merged where they are. Then put
+back those missions' summary rows, which belong to other PRs:
+
+```bash
+jq -c --slurpfile have .punt-labs/ethos/missions.jsonl \
+  'select(.id as $id | any($have[]; .id == $id) | not)' \
+  "$B/missions.jsonl" > "$B/unmerged.jsonl"
+cat "$B/unmerged.jsonl" >> .punt-labs/ethos/missions.jsonl
+```
+
+If another session is closing a mission in this repo at that moment, wait for
+it: the close appends to the same file. A `diff` that shows only redacted text
+or formatting needs nothing. If it shows a result, delegation or correction
+that is missing from the merged copy, publish that mission again in the next
+PR.
+
+### When `publish` refuses
+
+Read the message; it names the file or the mission.
+
+- **"changed binary source … has no supported line provenance"**: the PR adds
+  or changes an image, PDF or other binary file. Run the same command with
+  `--base HEAD`. The records are published, redacted and verifiable; the
+  manifest has no line links for this PR's files, so say so in a ledger
+  comment. Condition 3 does not apply to such a PR.
+- **It names something else in this PR.** Fix that and publish again. If a
+  record needs redaction, never commit it by hand to get past the check.
+- **It names only a mission this PR did not select, or says a selected mission
+  is "fenced from publication".** Copy this PR's `missions/<id>/` directories
+  and their `missions.jsonl` rows from the main checkout. `publish` would have
+  redacted them, so first check them for credentials, home paths and private
+  names; if there are any, stop and report to the operator. Otherwise stage
+  them by path and commit. Record the exact message in a ledger comment on the
+  PR, and file or link the ethos issue. The records are then current while
+  that commit holds every mission of the PR.
+
+### Regenerating agents
+
+`ethos enable --agents-only` run in a linked worktree reads the team files of
+the main checkout, not the worktree's, and still exits 0. After changing team
+source on a branch, generate from a standalone clone of that branch, and check
+that `git diff` shows the change.
 
 ---
 
