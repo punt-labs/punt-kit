@@ -17,8 +17,8 @@
     "efferent_coupling": 0.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.8,
-    "avg_lcom": 0.8
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/audit.py": {
     "efferent_coupling": 10.0,
@@ -52,22 +52,22 @@
     "efferent_coupling": 3.0,
     "public_names": 7.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.786,
-    "avg_lcom": 0.393
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/audit_markdown_lint.py": {
     "efferent_coupling": 1.0,
     "public_names": 6.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.3,
-    "avg_lcom": 0.3
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/audit_permissions.py": {
     "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.4,
-    "avg_lcom": 0.4
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/audit_readme_pins.py": {
     "efferent_coupling": 4.0,
@@ -98,7 +98,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_kit/claude_markers.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -108,18 +108,18 @@
     "efferent_coupling": 0.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.727,
-    "avg_lcom": 0.727
+    "max_lcom": 0.182,
+    "avg_lcom": 0.182
   },
   "src/punt_kit/claude_permissions.py": {
     "efferent_coupling": 0.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.833,
-    "avg_lcom": 0.666
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/cli.py": {
-    "efferent_coupling": 9.0,
+    "efferent_coupling": 10.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 0.356,
@@ -129,15 +129,15 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.833,
-    "avg_lcom": 0.833
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/cli_options.py": {
     "efferent_coupling": 1.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 1.0,
-    "avg_lcom": 0.833
+    "avg_lcom": 0.778
   },
   "src/punt_kit/cli_output.py": {
     "efferent_coupling": 1.0,
@@ -192,8 +192,8 @@
     "efferent_coupling": 3.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.493,
-    "avg_lcom": 0.493
+    "max_lcom": 0.083,
+    "avg_lcom": 0.083
   },
   "src/punt_kit/enablement_paths.py": {
     "efferent_coupling": 0.0,
@@ -213,8 +213,8 @@
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.7,
-    "avg_lcom": 0.7
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/init.py": {
     "efferent_coupling": 7.0,
@@ -227,8 +227,8 @@
     "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.952,
-    "avg_lcom": 0.952
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/install_git.py": {
     "efferent_coupling": 0.0,
@@ -315,7 +315,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_kit/phases/phase08_verify_pypi.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -360,15 +360,15 @@
     "efferent_coupling": 16.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.238,
-    "avg_lcom": 0.238
+    "max_lcom": 0.033,
+    "avg_lcom": 0.033
   },
   "src/punt_kit/phases/phase11_versions.py": {
     "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.286,
-    "avg_lcom": 0.286
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/__init__.py": {
     "efferent_coupling": 0.0,
@@ -388,8 +388,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.639,
-    "avg_lcom": 0.639
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/changelog_blocks.py": {
     "efferent_coupling": 0.0,
@@ -409,8 +409,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.513,
-    "avg_lcom": 0.513
+    "max_lcom": 0.41,
+    "avg_lcom": 0.41
   },
   "src/punt_kit/phases/shared/changelog_sections.py": {
     "efferent_coupling": 0.0,
@@ -423,22 +423,22 @@
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.5,
-    "avg_lcom": 0.5
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/check_window.py": {
     "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.048,
-    "avg_lcom": 0.048
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/ci_run.py": {
     "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.1,
-    "avg_lcom": 0.05
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/command_diagnostics.py": {
     "efferent_coupling": 0.0,
@@ -479,11 +479,11 @@
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.9,
-    "avg_lcom": 0.9
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/gh.py": {
-    "efferent_coupling": 5.0,
+    "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -507,22 +507,29 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.4,
-    "avg_lcom": 0.4
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/hook_firing.py": {
     "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.667,
-    "avg_lcom": 0.667
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_kit/phases/shared/install_extras.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/install_urls.py": {
     "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.8,
-    "avg_lcom": 0.8
+    "max_lcom": 0.267,
+    "avg_lcom": 0.267
   },
   "src/punt_kit/phases/shared/json_document.py": {
     "efferent_coupling": 0.0,
@@ -542,8 +549,8 @@
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.333,
-    "avg_lcom": 0.333
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/main_sync_git.py": {
     "efferent_coupling": 1.0,
@@ -556,8 +563,8 @@
     "efferent_coupling": 0.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.667,
-    "avg_lcom": 0.516
+    "max_lcom": 0.19,
+    "avg_lcom": 0.108
   },
   "src/punt_kit/phases/shared/ops.py": {
     "efferent_coupling": 1.0,
@@ -584,8 +591,8 @@
     "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.667,
-    "avg_lcom": 0.667
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/pin_rules.py": {
     "efferent_coupling": 0.0,
@@ -596,7 +603,7 @@
   },
   "src/punt_kit/phases/shared/pipeline.py": {
     "efferent_coupling": 3.0,
-    "public_names": 4.0,
+    "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 1.0,
     "avg_lcom": 0.834
@@ -626,8 +633,8 @@
     "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.318,
-    "avg_lcom": 0.318
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/project_remote.py": {
     "efferent_coupling": 2.0,
@@ -640,12 +647,19 @@
     "efferent_coupling": 6.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.267,
-    "avg_lcom": 0.267
+    "max_lcom": 0.156,
+    "avg_lcom": 0.156
   },
   "src/punt_kit/phases/shared/release_metadata.py": {
     "efferent_coupling": 1.0,
     "public_names": 6.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_kit/phases/shared/release_settings.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -728,18 +742,18 @@
     "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/user_service.py": {
-    "efferent_coupling": 0.0,
+    "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.6,
-    "avg_lcom": 0.6
+    "max_lcom": 0.467,
+    "avg_lcom": 0.467
   },
   "src/punt_kit/phases/shared/version_assignment.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.872,
-    "avg_lcom": 0.872
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/phases/shared/wheel_contents.py": {
     "efferent_coupling": 0.0,
@@ -759,15 +773,15 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.345,
-    "avg_lcom": 0.345
+    "max_lcom": 0.07,
+    "avg_lcom": 0.07
   },
   "src/punt_kit/phases/shared/workspace_versions.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.6,
-    "avg_lcom": 0.6
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "src/punt_kit/pii.py": {
     "efferent_coupling": 2.0,
@@ -780,15 +794,15 @@
     "efferent_coupling": 3.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.724,
-    "avg_lcom": 0.724
+    "max_lcom": 0.21,
+    "avg_lcom": 0.21
   },
   "src/punt_kit/pii_matcher.py": {
     "efferent_coupling": 1.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.7,
-    "avg_lcom": 0.7
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_kit/release.py": {
     "efferent_coupling": 31.0,
@@ -805,7 +819,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_kit/status.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
