@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The Python cohesion, coupling and module-design rules name the command that
+  exists, `oo-ratchet coupling`, not the retired `tools/oo_coupling.py` script
+  (PL-2658).
 - The Python rules state the targets `punt-oo-ratchet` 0.15.0 gates.
   `complexity_excess <= 5` replaces `avg_complexity <= 5.0`, and the module
   size limit is 400 code lines, not 300. The four ceiling metrics are named:
