@@ -327,25 +327,29 @@ reset, clean or stash:
 
 ```bash
 git fetch origin main
-git ls-tree --name-only origin/main .punt-labs/ethos/missions/    # what merged
-B=.tmp/ethos-records-<merge sha>      # a new directory each time
-mkdir -p "$B"
-mv .punt-labs/ethos/missions.jsonl "$B/"
-mv .punt-labs/ethos/missions/<id> "$B/"      # each untracked one that merged
-git checkout HEAD -- .punt-labs/ethos/missions.jsonl
+git ls-tree --name-only origin/main .punt-labs/ethos/missions/ .punt-labs/ethos/adrs/
+mkdir -p .tmp/ethos-records-<merge sha>
+mv .punt-labs/ethos/missions.jsonl .tmp/ethos-records-<merge sha>/
+mv .punt-labs/ethos/missions/<id> .tmp/ethos-records-<merge sha>/
+mv .punt-labs/ethos/adrs/<adr>.yaml .tmp/ethos-records-<merge sha>/
 git checkout main
 git pull --ff-only origin main
-diff -r "$B/<id>" .punt-labs/ethos/missions/<id>
+diff -r .tmp/ethos-records-<merge sha>/<id> .punt-labs/ethos/missions/<id>
+diff .tmp/ethos-records-<merge sha>/<adr>.yaml .punt-labs/ethos/adrs/<adr>.yaml
 ```
 
-Leave the directories of missions that have not merged where they are. Then put
+`git ls-tree` prints what has merged. Move each mission directory and ADR file
+that it lists and that is untracked here. Use a new backup directory each time,
+and write its path out in full: a shell variable does not survive between an
+agent's separate tool calls. Git puts `missions.jsonl` back from `main`. Leave
+the directories of missions that have not merged where they are. Then put
 back those missions' summary rows, which belong to other PRs:
 
 ```bash
 jq -c --slurpfile have .punt-labs/ethos/missions.jsonl \
   'select(.id as $id | any($have[]; .id == $id) | not)' \
-  "$B/missions.jsonl" > "$B/unmerged.jsonl"
-cat "$B/unmerged.jsonl" >> .punt-labs/ethos/missions.jsonl
+  .tmp/ethos-records-<merge sha>/missions.jsonl > .tmp/ethos-records-<merge sha>/unmerged.jsonl
+cat .tmp/ethos-records-<merge sha>/unmerged.jsonl >> .punt-labs/ethos/missions.jsonl
 ```
 
 If another session is closing a mission in this repo at that moment, wait for
