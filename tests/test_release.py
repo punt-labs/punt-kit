@@ -130,6 +130,9 @@ from tests.helpers import (
 from tests.helpers import (
     project_with_origin as _project_with_origin,
 )
+from tests.helpers import (
+    uv_receipt,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -7144,7 +7147,13 @@ def test_phase8_verify_pypi_install_timeout_mid_retry_loop(
         match=["uv", "tool", "install", "--force", "--editable", "."],
         response=CompletedProcessSpec(),
     )
-    ops = _fault_ops(rules=[first_attempt, second_attempt, restore])
+    linked = FaultRule(
+        match=["uv", "tool", "dir"],
+        response=CompletedProcessSpec(
+            stdout=str(uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"'))
+        ),
+    )
+    ops = _fault_ops(rules=[linked, first_attempt, second_attempt, restore])
 
     with pytest.raises(subprocess.TimeoutExpired):
         _run_phase8(info, ops)
@@ -7168,6 +7177,14 @@ def test_phase8_verify_pypi_editable_restore_failure_diagnoses(
 
     ops = _fault_ops(
         rules=[
+            FaultRule(
+                match=["uv", "tool", "dir"],
+                response=CompletedProcessSpec(
+                    stdout=str(
+                        uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"')
+                    )
+                ),
+            ),
             FaultRule(
                 match=["uv", "tool", "install", "--force", "--refresh"],
                 response=CompletedProcessSpec(returncode=0),
@@ -14318,7 +14335,7 @@ def test_phase8_runs_the_installed_cli_doctor_under_an_explicit_budget(
     ops = _fault_ops(
         rules=[
             FaultRule(
-                match=["uv", "tool", "install"],
+                match=["uv", "tool"],
                 times=None,
                 response=CompletedProcessSpec(),
             )
@@ -14642,7 +14659,7 @@ def test_phase8_doctor_timeout_warns_and_does_not_abort(
     ops = _fault_ops(
         rules=[
             FaultRule(
-                match=["uv", "tool", "install"],
+                match=["uv", "tool"],
                 times=None,
                 response=CompletedProcessSpec(),
             )
@@ -14656,7 +14673,7 @@ def test_phase8_doctor_timeout_warns_and_does_not_abort(
 
     out = _flat(capsys.readouterr().out)
     assert "doctor did not finish" in out
-    assert "Editable install restored" in out
+    assert "Keeping the published release" in out
 
 
 # --- Phase 2 keeps each file's line endings and BOM ---
@@ -15515,7 +15532,7 @@ def test_phase8_warns_when_the_installed_cli_doctor_exits_non_zero(
     ops = _fault_ops(
         rules=[
             FaultRule(
-                match=["uv", "tool", "install"],
+                match=["uv", "tool"],
                 times=None,
                 response=CompletedProcessSpec(),
             )

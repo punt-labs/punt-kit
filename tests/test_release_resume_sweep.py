@@ -356,8 +356,8 @@ def _scripted_release_rules() -> list[FaultRule]:
             for tool in ("ruff", "mypy", "pyright", "pytest")
         ),
         FaultRule(match=["uvx", "twine", "check"], times=None, response=ok),
-        # Phase 8's PyPI install and its editable-restore share the prefix.
-        FaultRule(match=["uv", "tool", "install"], times=None, response=ok),
+        # Phase 8's PyPI install, and its query for a linked checkout.
+        FaultRule(match=["uv", "tool"], times=None, response=ok),
         # Phase 11's index-presence resolve.
         FaultRule(match=["uv", "pip", "install"], times=None, response=ok),
         # The patched _get_github_repo answers "punt-labs/punt-kit" for
