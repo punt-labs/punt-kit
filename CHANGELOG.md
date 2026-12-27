@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The Python rules state the targets `punt-oo-ratchet` 0.15.0 gates.
+  `complexity_excess <= 5` replaces `avg_complexity <= 5.0`, and the module
+  size limit is 400 code lines, not 300. The four ceiling metrics are named:
+  a value at or under its target is neither a regression nor an improvement
+  (PL-2658).
 - The workflow standard says how ethos mission records reach git. The leader
   runs `ethos mission publish` as the last commit before every push, and a
   missing or out-of-date record is a finding that holds the merge. `git.md` §7 has the
