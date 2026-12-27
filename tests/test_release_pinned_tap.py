@@ -32,6 +32,7 @@ from tests.helpers import (
     make_release_project,
     make_sibling,
     project_with_origin,
+    uv_receipt,
 )
 
 if TYPE_CHECKING:
@@ -52,8 +53,8 @@ class Machine:
     load_rc: int = 0
     load_stderr: str = ""
     editable_rc: int = 0
-    required: str = ""
-    list_rc: int = 0
+    tools: Path | None = None
+    dir_rc: int = 0
     restored_in: list[str | None] = field(default_factory=list[str | None])
     calls: list[list[str]] = field(default_factory=list[list[str]])
     constraints_seen: list[str] = field(default_factory=list[str])
@@ -91,10 +92,9 @@ class Machine:
         elif cmd[-2:] == ["--editable", "."]:
             self.restored_in.append(cwd)
             return subprocess.CompletedProcess(cmd, self.editable_rc, "", "")
-        elif cmd[:3] == ["uv", "tool", "list"]:
-            found = f"test-pkg v0.1.0 [required: {self.required}]\n- test-pkg\n"
-            out = "other v1.0 [required: file:///]\n" + (found if self.required else "")
-            return subprocess.CompletedProcess(cmd, self.list_rc, out, "")
+        elif cmd == ["uv", "tool", "dir"]:
+            out = str(self.tools or "/absent")
+            return subprocess.CompletedProcess(cmd, self.dir_rc, out + "\n", "")
         elif cmd[:4] == SHOW and "--property=MainPID" in cmd:
             out = str(self._next_pid())
         elif cmd[:3] == ["uv", "tool", "install"]:
@@ -161,7 +161,8 @@ def _released_project(
 
 def _linked(root: Path, **fields: int) -> Machine:
     """A host whose tool is linked to *root*; the PID changes on restart."""
-    machine = Machine(pids=[100, 200], required=root.as_uri())
+    tools = uv_receipt(root.parent / "uv-tools", f'editable = "{root}"')
+    machine = Machine(pids=[100, 200], tools=tools)
     for name, value in fields.items():
         setattr(machine, name, value)
     return machine
@@ -233,19 +234,37 @@ def test_phase8_restores_the_checkout_that_was_linked_not_the_release_folder(
 
 
 @pytest.mark.parametrize(
-    ("required", "list_rc"),
-    [("==0.1.0", 0), ("", 0), ("file:///absent/checkout", 0), ("==0.1.0", 2)],
-    ids=["published", "not-installed", "checkout-gone", "query-failed"],
+    "source",
+    ['specifier = "==0.1.0"', "", 'editable = "/absent"', 'directory = "{root}"'],
+    ids=["published", "not-installed", "checkout-gone", "copied-from-a-folder"],
 )
 def test_phase8_leaves_the_release_when_no_checkout_was_linked(
-    tmp_path: Path, required: str, list_rc: int, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, source: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    machine = Machine(pids=[100, 200], required=required, list_rc=list_rc)
-    _phase8(_released_project(tmp_path, constraints=True), machine)
+    root = _released_project(tmp_path, constraints=True)
+    machine = Machine(pids=[100, 200])
+    if source:
+        record = source.replace("{root}", str(root))
+        machine.tools = uv_receipt(tmp_path / "uv-tools", record)
+    _phase8(root, machine)
 
     assert machine.uv_installs()[-1][-1] == "test-pkg==0.2.0"
     assert machine.restored_in == []
     assert "Keeping the published" in flat(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("fault", ["query-failed", "receipt-unreadable"])
+def test_phase8_installs_nothing_when_it_cannot_tell_what_is_linked(
+    tmp_path: Path, fault: str
+) -> None:
+    root = _released_project(tmp_path, constraints=True)
+    machine = _linked(root, dir_rc=2 if fault == "query-failed" else 0)
+    if fault == "receipt-unreadable":
+        uv_receipt(tmp_path / "uv-tools", "not toml")
+    with pytest.raises(ReleaseError, match="Cannot tell if the installed tool"):
+        _phase8(root, machine)
+
+    assert machine.uv_installs() == []
 
 
 # --- Phase 8: the daemon restart ---
@@ -270,7 +289,8 @@ def test_phase8_restores_the_editable_install_even_when_the_restart_fails(
     tmp_path: Path,
 ) -> None:
     root = _released_project(tmp_path, constraints=True)
-    machine = Machine(pids=[100], required=root.as_uri())
+    machine = _linked(root)
+    machine.pids = [100]
     with pytest.raises(ReleaseError, match="kept PID 100"):
         _phase8(root, machine)
 
@@ -297,7 +317,8 @@ def test_phase8_reports_a_failed_restore_as_secondary_without_masking_the_cause(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _released_project(tmp_path, constraints=True)
-    machine = Machine(pids=[100], editable_rc=1, required=root.as_uri())
+    machine = _linked(root, editable_rc=1)
+    machine.pids = [100]
     with pytest.raises(ReleaseError, match="kept PID 100"):
         _phase8(root, machine)
 

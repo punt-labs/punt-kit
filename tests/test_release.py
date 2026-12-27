@@ -130,6 +130,9 @@ from tests.helpers import (
 from tests.helpers import (
     project_with_origin as _project_with_origin,
 )
+from tests.helpers import (
+    uv_receipt,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -7145,9 +7148,9 @@ def test_phase8_verify_pypi_install_timeout_mid_retry_loop(
         response=CompletedProcessSpec(),
     )
     linked = FaultRule(
-        match=["uv", "tool", "list"],
+        match=["uv", "tool", "dir"],
         response=CompletedProcessSpec(
-            stdout=f"test-pkg v0.0.1 [required: {root.as_uri()}]\n"
+            stdout=str(uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"'))
         ),
     )
     ops = _fault_ops(rules=[linked, first_attempt, second_attempt, restore])
@@ -7175,9 +7178,11 @@ def test_phase8_verify_pypi_editable_restore_failure_diagnoses(
     ops = _fault_ops(
         rules=[
             FaultRule(
-                match=["uv", "tool", "list"],
+                match=["uv", "tool", "dir"],
                 response=CompletedProcessSpec(
-                    stdout=f"test-pkg v0.0.1 [required: {root.as_uri()}]\n"
+                    stdout=str(
+                        uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"')
+                    )
                 ),
             ),
             FaultRule(

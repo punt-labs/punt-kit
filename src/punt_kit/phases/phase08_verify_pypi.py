@@ -7,10 +7,9 @@ import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, final
-from urllib.parse import urlsplit
-from urllib.request import url2pathname
+from typing import TYPE_CHECKING, Self, cast, final
 
 from rich.console import Console
 
@@ -97,7 +96,7 @@ class Phase8VerifyPypi:
 
         pins = self._read_pins()
         # Restore the operator's linked checkout even if verification fails.
-        linked = self._linked_checkout(package_name)
+        linked = self._linked_checkout()
         primary: BaseException | None = None
         try:
             self._verify_published(f"{package_name}{extras}", pins)
@@ -162,24 +161,39 @@ class Phase8VerifyPypi:
 
         self._run_doctor()
 
-    def _linked_checkout(self, package_name: str) -> Path | None:
-        """Return the folder the installed tool is linked to, if it still exists."""
-        listed = self._ops.run(
-            ["uv", "tool", "list", "--show-version-specifiers"],
-            check=False,
-            timeout=UV,
-        )
-        if listed.returncode != 0:
-            self._ops.warn("Could not read how the tool was installed")
-            return None
-        name = re.escape(re.sub(r"[-_.]+", "-", package_name).lower())
-        found = re.search(
-            rf"^{name} v.*\[required: (file://\S+)\]", listed.stdout, re.MULTILINE
-        )
-        if not found:
-            return None
-        folder = Path(url2pathname(urlsplit(found[1]).path))
-        return folder if folder.is_dir() else None
+    def _linked_checkout(self) -> Path | None:
+        """Return the folder the installed tool is linked to, if it still exists.
+
+        uv's receipt names a linked folder ``editable``; ``uv tool list`` shows a
+        copy installed from a folder the same way as a link.
+        """
+        package_name = self._ops.project(self._info).package_name()
+        name = re.sub(r"[-_.]+", "-", package_name).lower()
+        links = [
+            Path(requirement["editable"])
+            for requirement in self._installed_requirements(name)
+            if requirement["name"] == name and "editable" in requirement
+        ]
+        return next((folder for folder in links if folder.is_dir()), None)
+
+    def _installed_requirements(self, name: str) -> list[dict[str, str]]:
+        """Read what uv recorded installing for the tool; nothing if absent.
+
+        An unreadable record stops the release: installing over a link without
+        knowing its folder leaves no way back.
+        """
+        unknown = "Cannot tell if the installed tool is linked to a checkout"
+        tools = self._ops.run(["uv", "tool", "dir"], check=False, timeout=UV)
+        if tools.returncode != 0:
+            self._ops.fail(f"{unknown}: uv tool dir failed")
+        receipt = Path(tools.stdout.strip()) / name / "uv-receipt.toml"
+        if not receipt.is_file():
+            return []
+        try:
+            record = tomllib.loads(receipt.read_text(encoding="utf-8"))
+            return cast("list[dict[str, str]]", record["tool"]["requirements"])
+        except (OSError, ValueError, KeyError) as exc:
+            self._ops.fail(f"{unknown}: {receipt}: {exc!r}")
 
     def _restore_editable(
         self, checkout: Path | None, extras: str, primary: BaseException | None
