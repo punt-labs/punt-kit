@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
   commands: publish, squash with the provenance body, verify the merge, and
   bring the main checkout up to date when `git pull` refuses (PL-2595).
 
+### Fixed
+
+- `punt release` leaves the published tool installed after its PyPI check. It
+  linked the tool to the release folder even when no checkout had been linked,
+  so removing that folder broke the tool. A tool that was linked is relinked to
+  its own checkout, not to the folder the release ran from (PL-2596).
+
 ## [0.22.1] - 2026-12-25
 
 ### Changed

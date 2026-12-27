@@ -26,7 +26,7 @@ the full design history.
 | 5 | Tag | Originating repo (tag main HEAD, push tag) |
 | 6 | CI Wait | Remote (tag-triggered `release.yml`) |
 | 7 | GitHub Release | Remote (create release with changelog notes) |
-| 8 | PyPI Verify | Remote (install from PyPI, run doctor, restore editable) |
+| 8 | PyPI Verify | Remote (install from PyPI, run doctor, relink a checkout if one was linked) |
 | 9 | Post-Release | Originating repo (dev restore + README SHA bump via PR) |
 | 10 | Propagate | Sibling repos (local edits → PRs) |
 | 11 | Verify | All repos (read-only checks) |

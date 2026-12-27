@@ -363,3 +363,14 @@ def fake_bd(directory: Path, script: str) -> str:
     bd.write_text(script)
     bd.chmod(0o755)
     return str(directory)
+
+
+def uv_receipt(tools: Path, source: str) -> Path:
+    """Record test-pkg in uv's tool folder *tools* as installed from *source*.
+
+    *source* is the receipt's own key and value, such as ``editable = "/repo"``.
+    """
+    receipt = tools / "test-pkg" / "uv-receipt.toml"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(f'[tool]\nrequirements = [{{ name = "test-pkg", {source} }}]\n')
+    return tools

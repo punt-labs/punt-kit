@@ -2473,8 +2473,9 @@ many releases.
    declared names that are available on this host, preferring the platform's
    native manager. If the manager cannot be queried, the phase fails. If the
    service is not loaded, the release records a manual-action skip. A
-   restart must yield a new nonzero PID. The editable install is restored in
-   a `finally`.
+   restart must yield a new nonzero PID. If the tool was linked
+   to a checkout, that checkout is relinked in a `finally`; otherwise the
+   published release stays installed.
 3. **The tap is propagated like any sibling.** A project opts in by having a
    `brew-formula` make target. Phase 10e regenerates
    `../homebrew-tap/Formula/<name>.rb` through that target, requires both the

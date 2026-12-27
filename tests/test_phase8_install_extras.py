@@ -19,7 +19,7 @@ from punt_kit.phases.phase08_verify_pypi import Phase8VerifyPypi
 from punt_kit.phases.shared.errors import ReleaseError
 from punt_kit.phases.shared.skips import SkipRecorder
 from tests.harness.fault_ops import CompletedProcessSpec, FaultRule
-from tests.helpers import fault_ops, make_release_project
+from tests.helpers import fault_ops, make_release_project, uv_receipt
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -54,7 +54,13 @@ def test_declared_extras_are_installed_and_restored(tmp_path: Path) -> None:
         match=["uv", "tool", "install", "--force", "--editable", ".[call]"],
         response=CompletedProcessSpec(),
     )
-    ops = fault_ops(rules=[install, restore])
+    linked = FaultRule(
+        match=["uv", "tool", "dir"],
+        response=CompletedProcessSpec(
+            stdout=str(uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"'))
+        ),
+    )
+    ops = fault_ops(rules=[linked, install, restore])
 
     Phase8VerifyPypi(
         detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)
@@ -82,7 +88,13 @@ def test_an_extra_spelled_another_pep_685_way_is_accepted(tmp_path: Path) -> Non
         match=["uv", "tool", "install", "--force", "--editable", ".[Call]"],
         response=CompletedProcessSpec(),
     )
-    ops = fault_ops(rules=[install, restore])
+    linked = FaultRule(
+        match=["uv", "tool", "dir"],
+        response=CompletedProcessSpec(
+            stdout=str(uv_receipt(tmp_path / "uv-tools", f'editable = "{root}"'))
+        ),
+    )
+    ops = fault_ops(rules=[linked, install, restore])
 
     Phase8VerifyPypi(
         detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)
