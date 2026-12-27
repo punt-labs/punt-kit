@@ -1,13 +1,16 @@
-"""Verify the PyPI install and restore the editable install."""
+"""Verify the PyPI install and restore a linked checkout."""
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from rich.console import Console
 
@@ -37,7 +40,7 @@ _PIN_FLAGS = {
 
 @final
 class Phase8VerifyPypi:
-    """Verify the PyPI install and restore the editable install."""
+    """Verify the PyPI install and restore the checkout the tool was linked to."""
 
     __slots__ = ("_dry_run", "_info", "_ops", "_skips", "_version")
 
@@ -66,10 +69,11 @@ class Phase8VerifyPypi:
         return self
 
     def run(self) -> None:
-        """Verify the PyPI install and restore the editable install.
+        """Verify the PyPI install and restore a tool linked to a checkout.
 
-        Skip non-Python projects. Attempt editable restoration after any install
-        failure without masking the primary error.
+        Skip non-Python projects. Attempt restoration after any install failure
+        without masking the primary error. A tool that was not linked keeps the
+        published release.
 
         Raises:
             ReleaseError: Release metadata, installation, or service restart
@@ -78,7 +82,6 @@ class Phase8VerifyPypi:
             OSError: Creating, writing, or cleaning temporary pin files fails.
         """
         info = self._info
-        version = self._version
         ops = self._ops
         if info.language != "python":
             return
@@ -92,6 +95,21 @@ class Phase8VerifyPypi:
             self._dry_run_plan(package_name, extras)
             return
 
+        pins = self._read_pins()
+        # Restore the operator's linked checkout even if verification fails.
+        linked = self._linked_checkout(package_name)
+        primary: BaseException | None = None
+        try:
+            self._verify_published(f"{package_name}{extras}", pins)
+        except BaseException as exc:
+            primary = exc
+            raise
+        finally:
+            self._restore_editable(linked, extras, primary)
+
+    def _read_pins(self) -> dict[str, str]:
+        """Read the pin files the release tag ships, by file name."""
+        info, ops, version = self._info, self._ops, self._version
         pins: dict[str, str] = {}
         for filename in _PIN_FLAGS:
             text = ReleaseTagFile(info.root, f"v{version}", filename, ops=ops).text()
@@ -103,16 +121,7 @@ class Phase8VerifyPypi:
                 f"No {CONSTRAINTS_FILENAME} at v{version} — installing unpinned "
                 "(the project's lock is not applied)"
             )
-
-        # Restore the operator's editable environment even if verification fails.
-        primary: BaseException | None = None
-        try:
-            self._verify_published(f"{package_name}{extras}", pins)
-        except BaseException as exc:
-            primary = exc
-            raise
-        finally:
-            self._restore_editable(extras, primary)
+        return pins
 
     def _dry_run_plan(self, package_name: str, extras: str) -> None:
         info = self._info
@@ -132,7 +141,7 @@ class Phase8VerifyPypi:
         ops.dry("restart the project's declared user service, confirm the PID changed")
         if info.cli_commands:
             ops.dry(f"{info.cli_commands[0]} doctor (if available)")
-        ops.dry(f"uv tool install --force --editable .{extras}")
+        ops.dry(f"uv tool install --force --editable .{extras} (if linked before)")
 
     def _verify_published(self, package_name: str, pins: dict[str, str]) -> None:
         ops = self._ops
@@ -153,19 +162,43 @@ class Phase8VerifyPypi:
 
         self._run_doctor()
 
-    def _restore_editable(self, extras: str, primary: BaseException | None) -> None:
-        """Put the editable install back; never mask the error already in flight.
+    def _linked_checkout(self, package_name: str) -> Path | None:
+        """Return the folder the installed tool is linked to, if it still exists."""
+        listed = self._ops.run(
+            ["uv", "tool", "list", "--show-version-specifiers"],
+            check=False,
+            timeout=UV,
+        )
+        if listed.returncode != 0:
+            self._ops.warn("Could not read how the tool was installed")
+            return None
+        name = re.escape(re.sub(r"[-_.]+", "-", package_name).lower())
+        found = re.search(
+            rf"^{name} v.*\[required: (file://\S+)\]", listed.stdout, re.MULTILINE
+        )
+        if not found:
+            return None
+        folder = Path(url2pathname(urlsplit(found[1]).path))
+        return folder if folder.is_dir() else None
+
+    def _restore_editable(
+        self, checkout: Path | None, extras: str, primary: BaseException | None
+    ) -> None:
+        """Relink *checkout*; never mask the error already in flight.
 
         The restore carries the same extras as the verified install. Report
         restoration failure as secondary when another error is in flight.
         """
         ops = self._ops
-        ops.info("Restoring editable install...")
+        if checkout is None:
+            ops.info("Keeping the published release: no checkout to relink")
+            return
+        ops.info(f"Restoring editable install of {checkout}...")
         failure = f"uv tool install --editable .{extras} failed — see output above"
         try:
             result = ops.run(
                 ["uv", "tool", "install", "--force", "--editable", f".{extras}"],
-                cwd=str(self._info.root),
+                cwd=str(checkout),
                 capture=False,
                 check=False,
                 timeout=UV,

@@ -54,7 +54,13 @@ def test_declared_extras_are_installed_and_restored(tmp_path: Path) -> None:
         match=["uv", "tool", "install", "--force", "--editable", ".[call]"],
         response=CompletedProcessSpec(),
     )
-    ops = fault_ops(rules=[install, restore])
+    linked = FaultRule(
+        match=["uv", "tool", "list"],
+        response=CompletedProcessSpec(
+            stdout=f"test-pkg v0.0.1 [required: {root.as_uri()}]\n"
+        ),
+    )
+    ops = fault_ops(rules=[linked, install, restore])
 
     Phase8VerifyPypi(
         detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)
@@ -82,7 +88,13 @@ def test_an_extra_spelled_another_pep_685_way_is_accepted(tmp_path: Path) -> Non
         match=["uv", "tool", "install", "--force", "--editable", ".[Call]"],
         response=CompletedProcessSpec(),
     )
-    ops = fault_ops(rules=[install, restore])
+    linked = FaultRule(
+        match=["uv", "tool", "list"],
+        response=CompletedProcessSpec(
+            stdout=f"test-pkg v0.0.1 [required: {root.as_uri()}]\n"
+        ),
+    )
+    ops = fault_ops(rules=[linked, install, restore])
 
     Phase8VerifyPypi(
         detect(root), "0.1.0", dry_run=False, ops=ops, skips=SkipRecorder(ops=ops)

@@ -52,6 +52,9 @@ class Machine:
     load_rc: int = 0
     load_stderr: str = ""
     editable_rc: int = 0
+    required: str = ""
+    list_rc: int = 0
+    restored_in: list[str | None] = field(default_factory=list[str | None])
     calls: list[list[str]] = field(default_factory=list[list[str]])
     constraints_seen: list[str] = field(default_factory=list[str])
     overrides_seen: list[str] = field(default_factory=list[str])
@@ -86,7 +89,12 @@ class Machine:
         elif cmd[:2] == ["launchctl", "print"]:
             out = f"service = {{\n\tpid = {self._next_pid()}\n}}"
         elif cmd[-2:] == ["--editable", "."]:
+            self.restored_in.append(cwd)
             return subprocess.CompletedProcess(cmd, self.editable_rc, "", "")
+        elif cmd[:3] == ["uv", "tool", "list"]:
+            found = f"test-pkg v0.1.0 [required: {self.required}]\n- test-pkg\n"
+            out = "other v1.0 [required: file:///]\n" + (found if self.required else "")
+            return subprocess.CompletedProcess(cmd, self.list_rc, out, "")
         elif cmd[:4] == SHOW and "--property=MainPID" in cmd:
             out = str(self._next_pid())
         elif cmd[:3] == ["uv", "tool", "install"]:
@@ -151,6 +159,14 @@ def _released_project(
     return root
 
 
+def _linked(root: Path, **fields: int) -> Machine:
+    """A host whose tool is linked to *root*; the PID changes on restart."""
+    machine = Machine(pids=[100, 200], required=root.as_uri())
+    for name, value in fields.items():
+        setattr(machine, name, value)
+    return machine
+
+
 def _phase8(
     root: Path, machine: Machine, *rules: FaultRule, dry_run: bool = False
 ) -> SkipRecorder:
@@ -198,10 +214,38 @@ def test_phase8_without_constraints_installs_unpinned_and_says_so(
 
 
 def test_phase8_restores_the_editable_install_last(tmp_path: Path) -> None:
-    machine = Machine(pids=[100, 200])
-    _phase8(_released_project(tmp_path, constraints=True), machine)
+    root = _released_project(tmp_path, constraints=True)
+    machine = _linked(root)
+    _phase8(root, machine)
 
     assert machine.uv_installs()[-1][-2:] == ["--editable", "."]
+
+
+def test_phase8_restores_the_checkout_that_was_linked_not_the_release_folder(
+    tmp_path: Path,
+) -> None:
+    daily = tmp_path / "daily checkout"
+    daily.mkdir()
+    machine = _linked(daily)
+    _phase8(_released_project(tmp_path, constraints=True), machine)
+
+    assert machine.restored_in == [str(daily)]
+
+
+@pytest.mark.parametrize(
+    ("required", "list_rc"),
+    [("==0.1.0", 0), ("", 0), ("file:///absent/checkout", 0), ("==0.1.0", 2)],
+    ids=["published", "not-installed", "checkout-gone", "query-failed"],
+)
+def test_phase8_leaves_the_release_when_no_checkout_was_linked(
+    tmp_path: Path, required: str, list_rc: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    machine = Machine(pids=[100, 200], required=required, list_rc=list_rc)
+    _phase8(_released_project(tmp_path, constraints=True), machine)
+
+    assert machine.uv_installs()[-1][-1] == "test-pkg==0.2.0"
+    assert machine.restored_in == []
+    assert "Keeping the published" in flat(capsys.readouterr().out)
 
 
 # --- Phase 8: the daemon restart ---
@@ -225,9 +269,10 @@ def test_phase8_fails_when_the_service_keeps_its_pid(tmp_path: Path) -> None:
 def test_phase8_restores_the_editable_install_even_when_the_restart_fails(
     tmp_path: Path,
 ) -> None:
-    machine = Machine(pids=[100])
+    root = _released_project(tmp_path, constraints=True)
+    machine = Machine(pids=[100], required=root.as_uri())
     with pytest.raises(ReleaseError, match="kept PID 100"):
-        _phase8(_released_project(tmp_path, constraints=True), machine)
+        _phase8(root, machine)
 
     assert machine.uv_installs()[-1][-2:] == ["--editable", "."]
 
@@ -235,14 +280,15 @@ def test_phase8_restores_the_editable_install_even_when_the_restart_fails(
 def test_phase8_restores_the_editable_install_when_the_pypi_install_fails(
     tmp_path: Path,
 ) -> None:
-    machine = Machine(pids=[100, 200])
+    root = _released_project(tmp_path, constraints=True)
+    machine = _linked(root)
     failed = FaultRule(
         match=["uv", "tool", "install", "--force", "--refresh"],
         times=None,
         response=CompletedProcessSpec(returncode=1),
     )
     with pytest.raises(ReleaseError, match="after 10 attempts"):
-        _phase8(_released_project(tmp_path, constraints=True), machine, failed)
+        _phase8(root, machine, failed)
 
     assert machine.uv_installs()[-1][-2:] == ["--editable", "."]
 
@@ -250,9 +296,10 @@ def test_phase8_restores_the_editable_install_when_the_pypi_install_fails(
 def test_phase8_reports_a_failed_restore_as_secondary_without_masking_the_cause(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    machine = Machine(pids=[100], editable_rc=1)
+    root = _released_project(tmp_path, constraints=True)
+    machine = Machine(pids=[100], editable_rc=1, required=root.as_uri())
     with pytest.raises(ReleaseError, match="kept PID 100"):
-        _phase8(_released_project(tmp_path, constraints=True), machine)
+        _phase8(root, machine)
 
     assert "secondary to" in flat(capsys.readouterr().out)
 
@@ -260,9 +307,10 @@ def test_phase8_reports_a_failed_restore_as_secondary_without_masking_the_cause(
 def test_phase8_fails_on_a_failed_restore_when_nothing_else_failed(
     tmp_path: Path,
 ) -> None:
-    machine = Machine(pids=[100, 200], editable_rc=1)
+    root = _released_project(tmp_path, constraints=True)
+    machine = _linked(root, editable_rc=1)
     with pytest.raises(ReleaseError, match="editable . failed"):
-        _phase8(_released_project(tmp_path, constraints=True), machine)
+        _phase8(root, machine)
 
 
 def test_phase8_fails_when_the_service_is_not_running_after_restart(

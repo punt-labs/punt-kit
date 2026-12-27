@@ -52,7 +52,8 @@ from the changelog.
 
 - The CI release workflow (triggered by the tag push) publishes the package.
 - The released version is installable: `uv tool install <package>==X.Y.Z`.
-- The local editable install is restored after verification.
+- A tool linked to a local checkout is relinked to it after verification.
+  Otherwise the published release stays installed.
 
 ## Cross-Repo Propagation
 
