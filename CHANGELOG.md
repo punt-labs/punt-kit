@@ -9,9 +9,12 @@ All notable changes to this project will be documented in this file.
 - The Python cohesion, coupling and module-design rules name the command that
   exists, `oo-ratchet coupling`, not the retired `tools/oo_coupling.py` script
   (PL-2658).
-- The Python rules state the targets `punt-oo-ratchet` 0.15.0 gates.
-  `complexity_excess <= 5` replaces `avg_complexity <= 5.0`, and the module
-  size limit is 400 code lines, not 300. The four ceiling metrics are named:
+- The Python rules state the targets `punt-oo-ratchet` 0.16.1 gates.
+  `complexity_excess <= 5` replaces `avg_complexity <= 5.0` and is counted for
+  each 100 code lines; `max_params <= 5` (the longest signature) replaces
+  `avg_params <= 4.0`; the module size limit is 400 code lines, not 300. The
+  coupling rule gives `__main__.py` and entry-ring modules 20 imports, and a
+  package `__init__.py` that only lists names 100 imports and 100 public names. The four ceiling metrics are named:
   a value at or under its target is neither a regression nor an improvement
   (PL-2658).
 - The workflow standard says how ethos mission records reach git. The leader
