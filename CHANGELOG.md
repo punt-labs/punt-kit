@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- A user interface standard. Every product ships a punt-panel section and at
+  least one Lux applet, with the same state and words in both. Toggles can be
+  pressed and show their command. Products never ask twice. One Wake switch per
+  product covers everything that can start an idle agent.
+
 ### Changed
 
 - The Python cohesion, coupling and module-design rules name the command that
