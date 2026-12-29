@@ -23,12 +23,14 @@ with neither form installed, and that its status command names the missing form.
 
 ## PY-UI-2: Route a press and its command to one operation
 
-**Implements:** UI-7, UI-8, UI-9, UI-10, UI-11, UI-12 · **Gate:** `review` (interface evaluator)
+**Implements:** UI-7, UI-8, UI-9, UI-10, UI-11, UI-12, UI-29 · **Gate:** `review` (interface evaluator)
 
 A press, an applet control and the slash command call one operation. Test that all
 of them save the same value, and that the row shows the current state and an
 installed, prefixed command. No code path asks for confirmation after a press or a
 typed command. Use every applet control with the keyboard alone in a test.
+Take colors from Lux styles and panel tones, not fixed values. Check each applet on
+Dark, on Light, and after a change of theme while it is open.
 
 ## PY-UI-3: Report failure and recover
 

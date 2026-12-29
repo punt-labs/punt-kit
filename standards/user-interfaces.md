@@ -71,6 +71,14 @@ A product does its job when punt-panel or Lux is not installed. Its status or
 doctor command says what is missing and how to add it. It never interrupts the
 person to say so.
 
+### UI-29: Support every theme
+
+**Applies to:** go, python, typescript
+
+Every applet reads well in both Lux themes, Dark and Light, and follows a change of
+theme while it is open. The section reads well in every theme of its host. Text
+reaches a contrast of 4.5 in each, and no state is shown by color alone.
+
 ## Controls
 
 ### UI-7: Make every toggle in the section clickable
