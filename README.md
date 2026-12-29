@@ -237,6 +237,7 @@ One document per topic. Each project's `CLAUDE.md` links to the ones it follows.
 | [Installer selection](standards/install-cli-only.md) | `install.sh --plugins none` installs the core only. [Run shared cases](docs/installer-fixtures.md) with `python3 tools/check_installer.py [--rediscover] [--json] [--case ID] ADAPTER` |
 | [Plugins](standards/plugins.md) | Claude Code plugin structure, marketplace publishing |
 | [Plugins across hosts](standards/host-plugins.md) | Host packages, ownership, lifecycle, delivery, parity evidence and [TypeScript gates](lang-rules/typescript/typescript-plugins.md) |
+| [User interfaces](standards/user-interfaces.md) | A punt-panel section and Lux applets for every product, pressable toggles that show their command, no confirmation steps, and one Wake switch; UI clauses with [Python](lang-rules/python/python-user-interfaces.md), [Go](lang-rules/go/go-user-interfaces.md) and [TypeScript](lang-rules/typescript/typescript-user-interfaces.md) rules |
 | [Hooks](standards/hooks.md) | Claude Code hook events, three-layer dispatch pattern |
 | [MCP Caller Identity](standards/mcp-caller-identity.md) | Which session and agent is calling: hook-stamped `_caller`, engine-owned sessions and handles, no identity on the connection |
 | [Permissions](standards/permissions.md) | Tool allowlists, deny rules, scope management |
