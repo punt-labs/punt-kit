@@ -71,7 +71,7 @@ A product does its job when punt-panel or Lux is not installed. Its status or
 doctor command says what is missing and how to add it. It never interrupts the
 person to say so.
 
-### UI-29: Support every theme
+### UI-7: Support every theme
 
 **Applies to:** go, python, typescript
 
@@ -81,14 +81,14 @@ reaches a contrast of 4.5 in each, and no state is shown by color alone.
 
 ## Controls
 
-### UI-7: Make every toggle in the section clickable
+### UI-8: Make every toggle in the section clickable
 
 **Applies to:** go, python, typescript
 
 A person can click any toggle in the section, on every host that sends clicks. The
 row shows the current state, not what a click would do.
 
-### UI-8: Show the command beside the toggle
+### UI-9: Show the command beside the toggle
 
 **Applies to:** go, python, typescript
 
@@ -97,7 +97,7 @@ names it with its plugin prefix, as in `/biff:wake`. The click and the command
 save the same choice. A command that is not installed is not shown. Where the host
 sends no clicks, the command is the control.
 
-### UI-9: Never ask for confirmation
+### UI-10: Never ask for confirmation
 
 **Applies to:** go, python, typescript
 
@@ -105,33 +105,33 @@ A product never asks a person to confirm what they typed or pressed. Turning a
 feature on is all the consent it needs. A host's own prompts apply only to calls
 the agent chose. A product may ask for a value it lacks.
 
-### UI-10: Need only one switch
+### UI-11: Need only one switch
 
 **Applies to:** go, python, typescript
 
 A feature works as soon as it is turned on. It never waits for a second setting.
 
-### UI-11: Offer a way back
+### UI-12: Offer a way back
 
 **Applies to:** go, python, typescript
 
 Where a mistake would lose something, the product keeps it and offers a way to
 bring it back.
 
-### UI-12: Work from the keyboard
+### UI-13: Work from the keyboard
 
 **Applies to:** go, python, typescript
 
 A person can open an applet and use every control in it without a mouse.
 
-### UI-13: Say what failed
+### UI-14: Say what failed
 
 **Applies to:** go, python, typescript
 
 When a product cannot reach its service, both forms say what failed and what to
 do, without private content. Old state is marked as old.
 
-### UI-14: Recover without being asked
+### UI-15: Recover without being asked
 
 **Applies to:** go, python, typescript
 
@@ -140,7 +140,7 @@ both forms return to normal by themselves.
 
 ## Wake
 
-### UI-15: Give each product one Wake switch
+### UI-16: Give each product one Wake switch
 
 **Applies to:** go, python, typescript
 
@@ -148,7 +148,7 @@ One switch, `/<product>:wake on|off`, covers everything of the product's that ca
 start an idle agent: channels, plugins, extensions, applet clicks and timers. No
 other setting starts an idle agent. A product that never does so has no switch.
 
-### UI-16: Keep Wake to idle agents
+### UI-17: Keep Wake to idle agents
 
 **Applies to:** go, python, typescript
 
@@ -156,7 +156,7 @@ Wake covers starting an idle agent and nothing else. A hook that runs at the end
 of a turn is not Wake, and neither are sounds, spoken notifications or messages
 shown to the person. None of them needs Wake to be on.
 
-### UI-17: Let only the user turn Wake on
+### UI-18: Let only the user turn Wake on
 
 **Applies to:** go, python, typescript
 
@@ -164,26 +164,26 @@ Wake is off until the user turns it on. No agent, message, install or applet
 acting alone can turn it on. A command the user typed counts as the user, even when
 the host runs it through a tool. The tool refuses any other call.
 
-### UI-18: Keep the Wake choice
+### UI-19: Keep the Wake choice
 
 **Applies to:** go, python, typescript
 
 On and off both last through reloads, restarts, upgrades and crashes. It is
 saved for the user in that checkout, so a new conversation there starts with it.
 
-### UI-19: Turn Wake off at once
+### UI-20: Turn Wake off at once
 
 **Applies to:** go, python, typescript
 
 Off takes effect immediately and cancels waiting wakes, even if saving fails.
 
-### UI-20: Keep input that arrives while Wake is off
+### UI-21: Keep input that arrives while Wake is off
 
 **Applies to:** go, python, typescript
 
 The agent can read it later.
 
-### UI-21: Retry only what did not arrive
+### UI-22: Retry only what did not arrive
 
 **Applies to:** go, python, typescript
 
@@ -191,27 +191,27 @@ While Wake is on, a wake that certainly did not arrive is tried again, with
 growing delays up to a limit and no limit on attempts. One that may have arrived
 is not sent again as recovery.
 
-### UI-22: Wake only the right conversation
+### UI-23: Wake only the right conversation
 
 **Applies to:** go, python, typescript
 
 A wake reaches the conversation it is for and no other.
 
-### UI-23: Send no content in a wake
+### UI-24: Send no content in a wake
 
 **Applies to:** go, python, typescript
 
 The text is one fixed line that names the product and the tool to call. It carries
 nothing from the message or the applet.
 
-### UI-24: Limit how often a product wakes the agent
+### UI-25: Limit how often a product wakes the agent
 
 **Applies to:** go, python, typescript
 
 A product joins bursts into one wake and spaces out reminders about unread input.
 It does not wake an agent that is already working.
 
-### UI-25: Show whether Wake works
+### UI-26: Show whether Wake works
 
 **Applies to:** go, python, typescript
 
@@ -219,14 +219,14 @@ In a product with a Wake switch, both forms show it in the same words. They show
 `Wake on` alone only when a wake can arrive. Otherwise they add the reason and the
 fix. When the host does not say whether it can, they say that it is not known.
 
-### UI-26: Say when input is waiting
+### UI-27: Say when input is waiting
 
 **Applies to:** go, python, typescript
 
 When a click in an applet needs an agent and Wake is off, the applet says that the
 input is waiting.
 
-### UI-27: Explain what the host requires
+### UI-28: Explain what the host requires
 
 **Applies to:** go, python, typescript
 
@@ -237,7 +237,7 @@ asks the user least.
 
 ## Proof
 
-### UI-28: Test both forms through their real controls
+### UI-29: Test both forms through their real controls
 
 **Applies to:** go, python, typescript
 

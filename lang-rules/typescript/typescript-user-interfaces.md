@@ -23,7 +23,7 @@ with neither form installed, and that its status command names the missing form.
 
 ## TS-UI-2: Route a press and its command to one operation
 
-**Implements:** UI-7, UI-8, UI-9, UI-10, UI-11, UI-12, UI-29 · **Gate:** `review` (interface evaluator)
+**Implements:** UI-7, UI-8, UI-9, UI-10, UI-11, UI-12, UI-13 · **Gate:** `review` (interface evaluator)
 
 A press, an applet control and the slash command call one operation. Test that all
 of them save the same value, and that the row shows the current state and an
@@ -34,7 +34,7 @@ Dark, on Light, and after a change of theme while it is open.
 
 ## TS-UI-3: Report failure and recover
 
-**Implements:** UI-13, UI-14 · **Gate:** `review` (interface evaluator)
+**Implements:** UI-14, UI-15 · **Gate:** `review` (interface evaluator)
 
 Show the state as unavailable, or label it as last known. Retry with a delay that
 doubles up to a limit, and never stop. Test an outage longer than the limit and the
@@ -43,7 +43,7 @@ private content.
 
 ## TS-UI-4: Check Wake at the point of delivery
 
-**Implements:** UI-15, UI-16, UI-17, UI-18, UI-19, UI-20, UI-21, UI-22, UI-23, UI-24, UI-25, UI-26, UI-27 · **Gate:** `review` (security evaluator)
+**Implements:** UI-16, UI-17, UI-18, UI-19, UI-20, UI-21, UI-22, UI-23, UI-24, UI-25, UI-26, UI-27, UI-28 · **Gate:** `review` (security evaluator)
 
 Send every wake through one function. It reads the saved choice immediately before
 delivery, and joins or delays repeats. Accept on only from a user action: test that
@@ -55,7 +55,7 @@ for the host's permission.
 
 ## TS-UI-5: Drive the real controls in tests
 
-**Implements:** UI-28 · **Gate:** `review` (test evaluator)
+**Implements:** UI-29 · **Gate:** `review` (test evaluator)
 
 Run the installed product. Press each toggle, run its command, and read the state
 back from both forms. Repeat across a restart, a lost service, a failed save, and
