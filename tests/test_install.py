@@ -56,7 +56,7 @@ def test_install_ignores_inherited_git_rewrite(monkeypatch: pytest.MonkeyPatch) 
         "GIT_CONFIG_KEY_2": "url.https://github.com/punt-labs/.insteadOf",
         "GIT_CONFIG_VALUE_2": "ssh://git@github.com/punt-labs/",
         "GIT_CONFIG_KEY_3": "url.https://github.com/punt-labs/.insteadOf",
-        "GIT_CONFIG_VALUE_3": "https://github.com/punt-labs/",
+        "GIT_CONFIG_VALUE_3": "http://github.com/punt-labs/",
     }
     assert env["GIT_CONFIG_COUNT"] == "4"
     assert env["GIT_CONFIG_GLOBAL"] == "/path/to/custom.gitconfig"
@@ -188,11 +188,9 @@ def test_install_rejects_a_marketplace_from_another_repository(
 def test_install_rejects_invalid_claude_output_as_json() -> None:
     with (
         patch("punt_kit.install.shutil.which", return_value="/bin/claude"),
-        patch(
-            "punt_kit.install.subprocess.run",
-            return_value=subprocess.CompletedProcess([], 0, stdout=b"\xff"),
-        ),
+        patch("punt_kit.install.subprocess") as child,
     ):
+        child.run.return_value = subprocess.CompletedProcess([], 0, stdout=b"\xff")
         result = runner.invoke(app, ["install", "--json"])
 
     assert result.exit_code == 1

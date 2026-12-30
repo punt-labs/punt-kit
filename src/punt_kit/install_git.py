@@ -6,17 +6,16 @@ import os
 import subprocess
 from typing import Self
 
+from punt_kit.phases.shared.repo_slug import RepoSlug
+
 _REWRITE = "url.https://github.com/punt-labs/.insteadOf"
 _ADDRESSES = (
     "git@github.com:punt-labs/",
     "ssh://git@github.com/punt-labs/",
+    "http://github.com/punt-labs/",
     "https://github.com/punt-labs/",
 )
-"""Every form is fetched over HTTPS.
-
-The HTTPS form maps to itself: Git takes the longest match, so this wins over a
-user's own rewrite of all GitHub addresses to SSH.
-"""
+"""The forms Git may be given for our repositories."""
 
 
 class InstallError(Exception):
@@ -40,12 +39,47 @@ class MarketplaceGitEnvironment:
         env = {key: self._inherited[key] for key in self._inherited.keys() - command}
         pairs = self._git_settings(command) if command else []
         pairs = [pair for pair in pairs if not self._exclude_setting(pair[0])]
-        pairs.extend((_REWRITE, address) for address in _ADDRESSES)
+        self._put_settings(env, pairs)
+        rewrites = [
+            (_REWRITE, form) for form in _ADDRESSES if self._needs_https(form, env)
+        ]
+        self._put_settings(env, pairs + rewrites)
+        return env
+
+    @staticmethod
+    def _put_settings(env: dict[str, str], pairs: list[tuple[str, str]]) -> None:
         for index, (key, value) in enumerate(pairs):
             env[f"GIT_CONFIG_KEY_{index}"] = key
             env[f"GIT_CONFIG_VALUE_{index}"] = value
         env["GIT_CONFIG_COUNT"] = str(len(pairs))
-        return env
+
+    @staticmethod
+    def _needs_https(form: str, env: dict[str, str]) -> bool:
+        """Return whether Git reaches GitHub by this form without using HTTPS.
+
+        Git may be set to use a mirror instead; that address is left alone.
+        """
+        try:
+            address = subprocess.run(
+                ["git", "ls-remote", "--get-url", f"{form}claude-plugins.git"],
+                env=env,
+                cwd=os.path.abspath(os.sep),
+                capture_output=True,
+                check=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise InstallError(
+                "Could not read your Git address settings; "
+                "check that Git is installed and its config files are valid"
+            ) from exc
+        if address.startswith("https:"):
+            return False
+        try:
+            return RepoSlug.from_remote_url(address) is not None
+        except ValueError:
+            return False
 
     def _command_settings(self) -> dict[str, str]:
         return {
