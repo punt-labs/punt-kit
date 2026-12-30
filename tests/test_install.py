@@ -55,10 +55,8 @@ def test_install_ignores_inherited_git_rewrite(monkeypatch: pytest.MonkeyPatch) 
         "GIT_CONFIG_VALUE_1": "git@github.com:punt-labs/",
         "GIT_CONFIG_KEY_2": "url.https://github.com/punt-labs/.insteadOf",
         "GIT_CONFIG_VALUE_2": "ssh://git@github.com/punt-labs/",
-        "GIT_CONFIG_KEY_3": "url.https://github.com/punt-labs/.insteadOf",
-        "GIT_CONFIG_VALUE_3": "http://github.com/punt-labs/",
     }
-    assert env["GIT_CONFIG_COUNT"] == "4"
+    assert env["GIT_CONFIG_COUNT"] == "3"
     assert env["GIT_CONFIG_GLOBAL"] == "/path/to/custom.gitconfig"
     assert "GIT_CONFIG_PARAMETERS" not in env
 
@@ -161,6 +159,8 @@ esac
         {"source": "git", "url": "https://example.com/punt-labs/claude-plugins.git"},
         {"source": "git", "url": "https://github.com/punt-labs/claude-plugins-old"},
         {"source": "git", "url": "https://github.com/punt-labs"},
+        {"source": "git", "url": "http://github.com/punt-labs/claude-plugins.git"},
+        {"source": "git", "url": "file://github.com/punt-labs/claude-plugins.git"},
         {"source": "git"},
         {"source": "directory", "path": "/src/punt-labs/claude-plugins"},
     ],

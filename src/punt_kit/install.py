@@ -118,6 +118,7 @@ class PluginInstaller:
             if not self._is_ours(marketplace):
                 raise InstallError(
                     f"The {_MARKETPLACE} marketplace is not registered from {_SOURCE}"
+                    " by short name, HTTPS or SSH"
                     "; check 'claude plugin marketplace list --json'"
                 )
             self._claude("marketplace", "update", _MARKETPLACE)
@@ -127,12 +128,15 @@ class PluginInstaller:
 
     @staticmethod
     def _is_ours(marketplace: dict[str, object]) -> bool:
-        """Return whether an entry is our repository, by short name or by URL."""
+        """Return whether an entry is our repository, by short name, HTTPS or SSH."""
         if marketplace.get("source") != "git":
             repo = str(marketplace.get("repo")).lower()
             return marketplace.get("source") == "github" and repo == _SOURCE
+        url = str(marketplace.get("url"))
+        if not url.startswith(("https://", "ssh://", "git@")):
+            return False
         try:
-            slug = RepoSlug.from_remote_url(str(marketplace.get("url")))
+            slug = RepoSlug.from_remote_url(url)
         except ValueError:
             return False
         return str(slug).lower() == _SOURCE

@@ -32,7 +32,7 @@ def test_marketplace_preserves_nonrewrite_git_c_options(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "7"
+    assert env["GIT_CONFIG_COUNT"] == "6"
     assert [env[f"GIT_CONFIG_KEY_{index}"] for index in range(4)] == [
         "http.proxy",
         "http.proxy",
@@ -75,7 +75,7 @@ def test_marketplace_flattens_includes_without_their_rewrites(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "4"
+    assert env["GIT_CONFIG_COUNT"] == "3"
     assert env["GIT_CONFIG_KEY_0"] == "http.proxy"
     assert env["GIT_CONFIG_VALUE_0"] == "http://proxy.invalid:3128"
     assert env["GIT_CONFIG_KEY_1"] == "url.https://github.com/punt-labs/.insteadOf"
@@ -120,7 +120,6 @@ def test_marketplace_does_not_echo_invalid_git_c_options(
         "https://github.com/punt-labs/claude-plugins.git",
         "git@github.com:punt-labs/claude-plugins.git",
         "ssh://git@github.com/punt-labs/claude-plugins.git",
-        "http://github.com/punt-labs/claude-plugins.git",
     ],
 )
 def test_marketplace_is_fetched_over_https_when_git_prefers_ssh(

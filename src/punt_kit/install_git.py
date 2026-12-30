@@ -12,7 +12,6 @@ _REWRITE = "url.https://github.com/punt-labs/.insteadOf"
 _ADDRESSES = (
     "git@github.com:punt-labs/",
     "ssh://git@github.com/punt-labs/",
-    "http://github.com/punt-labs/",
     "https://github.com/punt-labs/",
 )
 """The forms Git may be given for our repositories."""
