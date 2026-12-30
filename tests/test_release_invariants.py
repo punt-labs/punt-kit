@@ -733,6 +733,8 @@ def test_only_repo_slug_reads_an_owner_and_repo_out_of_a_remote() -> None:
         "install_git.py": (
             "url.https://github.com/punt-labs/.insteadOf",
             "git@github.com:punt-labs/",
+            "ssh://git@github.com/punt-labs/",
+            "https://github.com/punt-labs/",
         ),
     }
     parsers = {

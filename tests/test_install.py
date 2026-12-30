@@ -53,8 +53,12 @@ def test_install_ignores_inherited_git_rewrite(monkeypatch: pytest.MonkeyPatch) 
         "GIT_CONFIG_VALUE_0": "http://proxy.invalid:3128",
         "GIT_CONFIG_KEY_1": "url.https://github.com/punt-labs/.insteadOf",
         "GIT_CONFIG_VALUE_1": "git@github.com:punt-labs/",
+        "GIT_CONFIG_KEY_2": "url.https://github.com/punt-labs/.insteadOf",
+        "GIT_CONFIG_VALUE_2": "ssh://git@github.com/punt-labs/",
+        "GIT_CONFIG_KEY_3": "url.https://github.com/punt-labs/.insteadOf",
+        "GIT_CONFIG_VALUE_3": "https://github.com/punt-labs/",
     }
-    assert env["GIT_CONFIG_COUNT"] == "2"
+    assert env["GIT_CONFIG_COUNT"] == "4"
     assert env["GIT_CONFIG_GLOBAL"] == "/path/to/custom.gitconfig"
     assert "GIT_CONFIG_PARAMETERS" not in env
 
@@ -114,10 +118,12 @@ def test_install_confirms_user_scope(installed: bool) -> None:
     "source",
     [
         {"source": "github", "repo": "punt-labs/claude-plugins"},
+        {"source": "github", "repo": "Punt-Labs/claude-plugins"},
         {"source": "git", "url": "https://github.com/punt-labs/claude-plugins.git"},
         {"source": "git", "url": "https://github.com/punt-labs/claude-plugins"},
         {"source": "git", "url": "git@github.com:punt-labs/claude-plugins.git"},
         {"source": "git", "url": "git@github.com:punt-labs/claude-plugins"},
+        {"source": "git", "url": "ssh://git@github.com/punt-labs/claude-plugins.git"},
     ],
 )
 def test_install_updates_the_marketplace_however_it_is_registered(

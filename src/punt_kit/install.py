@@ -129,10 +129,8 @@ class PluginInstaller:
     def _is_ours(marketplace: dict[str, object]) -> bool:
         """Return whether an entry is our repository, by short name or by URL."""
         if marketplace.get("source") != "git":
-            return (marketplace.get("source"), marketplace.get("repo")) == (
-                "github",
-                _SOURCE,
-            )
+            repo = str(marketplace.get("repo")).lower()
+            return marketplace.get("source") == "github" and repo == _SOURCE
         try:
             slug = RepoSlug.from_remote_url(str(marketplace.get("url")))
         except ValueError:

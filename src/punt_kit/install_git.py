@@ -6,6 +6,18 @@ import os
 import subprocess
 from typing import Self
 
+_REWRITE = "url.https://github.com/punt-labs/.insteadOf"
+_ADDRESSES = (
+    "git@github.com:punt-labs/",
+    "ssh://git@github.com/punt-labs/",
+    "https://github.com/punt-labs/",
+)
+"""Every form is fetched over HTTPS.
+
+The HTTPS form maps to itself: Git takes the longest match, so this wins over a
+user's own rewrite of all GitHub addresses to SSH.
+"""
+
 
 class InstallError(Exception):
     """Signal that Claude Code setup did not complete."""
@@ -28,9 +40,7 @@ class MarketplaceGitEnvironment:
         env = {key: self._inherited[key] for key in self._inherited.keys() - command}
         pairs = self._git_settings(command) if command else []
         pairs = [pair for pair in pairs if not self._exclude_setting(pair[0])]
-        pairs.append(
-            ("url.https://github.com/punt-labs/.insteadOf", "git@github.com:punt-labs/")
-        )
+        pairs.extend((_REWRITE, address) for address in _ADDRESSES)
         for index, (key, value) in enumerate(pairs):
             env[f"GIT_CONFIG_KEY_{index}"] = key
             env[f"GIT_CONFIG_VALUE_{index}"] = value

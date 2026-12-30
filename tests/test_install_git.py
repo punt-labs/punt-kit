@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
@@ -29,7 +30,7 @@ def test_marketplace_preserves_nonrewrite_git_c_options(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "5"
+    assert env["GIT_CONFIG_COUNT"] == "7"
     assert [env[f"GIT_CONFIG_KEY_{index}"] for index in range(4)] == [
         "http.proxy",
         "http.proxy",
@@ -71,7 +72,7 @@ def test_marketplace_flattens_includes_without_their_rewrites(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "2"
+    assert env["GIT_CONFIG_COUNT"] == "4"
     assert env["GIT_CONFIG_KEY_0"] == "http.proxy"
     assert env["GIT_CONFIG_VALUE_0"] == "http://proxy.invalid:3128"
     assert env["GIT_CONFIG_KEY_1"] == "url.https://github.com/punt-labs/.insteadOf"
@@ -107,3 +108,33 @@ def test_marketplace_does_not_echo_invalid_git_c_options(
         "check Git options and include paths$",
     ):
         MarketplaceGitEnvironment().prepare()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="requires Git")
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://github.com/punt-labs/claude-plugins.git",
+        "git@github.com:punt-labs/claude-plugins.git",
+        "ssh://git@github.com/punt-labs/claude-plugins.git",
+    ],
+)
+def test_marketplace_is_fetched_over_https_when_git_prefers_ssh(
+    address: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text(
+        '[url "git@github.com:"]\ninsteadOf = https://github.com/\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    fetched = subprocess.run(
+        ["git", "ls-remote", "--get-url", address],
+        env=MarketplaceGitEnvironment().prepare(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert fetched.stdout.strip() == "https://github.com/punt-labs/claude-plugins.git"
