@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
@@ -12,6 +13,9 @@ from typer.testing import CliRunner
 
 from punt_kit.__main__ import app
 from punt_kit.install import InstallError, PluginInstaller
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 runner = CliRunner()
 
@@ -70,7 +74,7 @@ def test_install_confirms_user_scope(installed: bool) -> None:
         else [
             "marketplace",
             "add",
-            "punt-labs/claude-plugins",
+            "https://github.com/punt-labs/claude-plugins.git",
         ]
     )
     outputs = [
@@ -106,8 +110,59 @@ def test_install_confirms_user_scope(installed: bool) -> None:
     ]
 
 
-def test_install_rejects_a_marketplace_from_another_repository() -> None:
-    marketplace = '[{"name":"punt-labs","source":"github","repo":"test/other"}]'
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"source": "github", "repo": "punt-labs/claude-plugins"},
+        {"source": "git", "url": "https://github.com/punt-labs/claude-plugins.git"},
+        {"source": "git", "url": "https://github.com/punt-labs/claude-plugins"},
+        {"source": "git", "url": "git@github.com:punt-labs/claude-plugins.git"},
+        {"source": "git", "url": "git@github.com:punt-labs/claude-plugins"},
+    ],
+)
+def test_install_updates_the_marketplace_however_it_is_registered(
+    source: dict[str, str], tmp_path: Path
+) -> None:
+    listing = json.dumps([{"name": "punt-labs", **source}])
+    log = tmp_path / "calls"
+    claude = tmp_path / "claude"
+    claude.write_text(
+        f"""#!/bin/sh
+echo "$*" >> '{log}'
+case "$*" in
+  "plugin marketplace list --json") echo '{listing}' ;;
+  "plugin list --json") echo '[{{"id":"punt@punt-labs","scope":"user"}}]' ;;
+esac
+""",
+        encoding="utf-8",
+    )
+    claude.chmod(0o755)
+
+    report = PluginInstaller(str(claude)).run()
+
+    assert not report.error
+    assert report.changes[0] == "Refreshed the punt-labs marketplace"
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert "plugin marketplace update punt-labs" in calls
+    assert not [call for call in calls if "marketplace add" in call]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"source": "github", "repo": "test/other"},
+        {"source": "git", "url": "https://github.com/test/claude-plugins.git"},
+        {"source": "git", "url": "https://example.com/punt-labs/claude-plugins.git"},
+        {"source": "git", "url": "https://github.com/punt-labs/claude-plugins-old"},
+        {"source": "git", "url": "https://github.com/punt-labs"},
+        {"source": "git"},
+        {"source": "directory", "path": "/src/punt-labs/claude-plugins"},
+    ],
+)
+def test_install_rejects_a_marketplace_from_another_repository(
+    source: dict[str, str],
+) -> None:
+    marketplace = json.dumps([{"name": "punt-labs", **source}])
     with (
         patch("punt_kit.install.shutil.which", return_value="/bin/claude"),
         patch(
