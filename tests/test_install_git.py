@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,6 +19,7 @@ if TYPE_CHECKING:
 def test_marketplace_preserves_nonrewrite_git_c_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "http.proxy")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "http://default.invalid:3128")
@@ -29,7 +32,7 @@ def test_marketplace_preserves_nonrewrite_git_c_options(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "5"
+    assert env["GIT_CONFIG_COUNT"] == "6"
     assert [env[f"GIT_CONFIG_KEY_{index}"] for index in range(4)] == [
         "http.proxy",
         "http.proxy",
@@ -51,6 +54,7 @@ def test_marketplace_flattens_includes_without_their_rewrites(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, indexed: bool
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     (tmp_path / "outer.gitconfig").write_text(
         "[include]\npath = inner.gitconfig\n", encoding="utf-8"
     )
@@ -71,7 +75,7 @@ def test_marketplace_flattens_includes_without_their_rewrites(
 
     env = MarketplaceGitEnvironment().prepare()
 
-    assert env["GIT_CONFIG_COUNT"] == "2"
+    assert env["GIT_CONFIG_COUNT"] == "3"
     assert env["GIT_CONFIG_KEY_0"] == "http.proxy"
     assert env["GIT_CONFIG_VALUE_0"] == "http://proxy.invalid:3128"
     assert env["GIT_CONFIG_KEY_1"] == "url.https://github.com/punt-labs/.insteadOf"
@@ -107,3 +111,66 @@ def test_marketplace_does_not_echo_invalid_git_c_options(
         "check Git options and include paths$",
     ):
         MarketplaceGitEnvironment().prepare()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="requires Git")
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://github.com/punt-labs/claude-plugins.git",
+        "git@github.com:punt-labs/claude-plugins.git",
+        "ssh://git@github.com/punt-labs/claude-plugins.git",
+    ],
+)
+def test_marketplace_is_fetched_over_https_when_git_prefers_ssh(
+    address: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text(
+        '[url "git@github.com:"]\ninsteadOf = https://github.com/\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    assert _fetched(address) == "https://github.com/punt-labs/claude-plugins.git"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="requires Git")
+@pytest.mark.parametrize(
+    "mirror", ["https://mirror.invalid/github/", "git@mirror.invalid:github/"]
+)
+@pytest.mark.parametrize(
+    "address", ["https://github.com/", "git@github.com:", "ssh://git@github.com/"]
+)
+def test_marketplace_is_fetched_from_the_mirror_git_is_set_to_use(
+    address: str, mirror: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text(f'[url "{mirror}"]\ninsteadOf = {address}\n', encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    repository = "punt-labs/claude-plugins.git"
+
+    assert _fetched(f"{address}{repository}") == f"{mirror}{repository}"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="requires Git")
+def test_marketplace_reports_an_unreadable_git_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text("[broken\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    with pytest.raises(InstallError, match="Could not read your Git address settings"):
+        MarketplaceGitEnvironment().prepare()
+
+
+def _fetched(address: str) -> str:
+    """Return the address Git uses for one it is given."""
+    return subprocess.run(
+        ["git", "ls-remote", "--get-url", address],
+        env=MarketplaceGitEnvironment().prepare(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()

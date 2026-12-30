@@ -10,9 +10,12 @@ from typing import Self, cast
 
 from punt_kit.install_git import InstallError as InstallError
 from punt_kit.install_git import MarketplaceGitEnvironment
+from punt_kit.phases.shared.repo_slug import RepoSlug
 
 _MARKETPLACE = "punt-labs"
 _SOURCE = "punt-labs/claude-plugins"
+_URL = "https://github.com/punt-labs/claude-plugins.git"
+"""What a new registration uses: it clones without an SSH key."""
 _PLUGIN = "punt@punt-labs"
 
 
@@ -112,18 +115,31 @@ class PluginInstaller:
             None,
         )
         if marketplace is not None:
-            if (marketplace.get("source"), marketplace.get("repo")) != (
-                "github",
-                _SOURCE,
-            ):
+            if not self._is_ours(marketplace):
                 raise InstallError(
                     f"The {_MARKETPLACE} marketplace is not registered from {_SOURCE}"
+                    " by short name, HTTPS or SSH"
                     "; check 'claude plugin marketplace list --json'"
                 )
             self._claude("marketplace", "update", _MARKETPLACE)
             return f"Refreshed the {_MARKETPLACE} marketplace"
-        self._claude("marketplace", "add", _SOURCE)
+        self._claude("marketplace", "add", _URL)
         return f"Registered the {_MARKETPLACE} marketplace"
+
+    @staticmethod
+    def _is_ours(marketplace: dict[str, object]) -> bool:
+        """Return whether an entry is our repository, by short name, HTTPS or SSH."""
+        if marketplace.get("source") != "git":
+            repo = str(marketplace.get("repo")).lower()
+            return marketplace.get("source") == "github" and repo == _SOURCE
+        url = str(marketplace.get("url"))
+        if not url.startswith(("https://", "ssh://", "git@")):
+            return False
+        try:
+            slug = RepoSlug.from_remote_url(url)
+        except ValueError:
+            return False
+        return str(slug).lower() == _SOURCE
 
     def _ensure_plugin(self) -> str:
         action = "update" if self._plugin_installed() else "install"

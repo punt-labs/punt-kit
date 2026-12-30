@@ -2995,3 +2995,25 @@ truthy strings would change what existing environment values mean.
 **Outcome.** One entry point takes a list or `none`. Legacy opt-outs remain
 safe during migration. The checker reports mismatched field names without
 printing potentially sensitive adapter output.
+
+## DES-055: punt install registers the marketplace by its HTTPS address
+
+**Date:** 2026-12-30
+
+**Decision.** `punt install` registers the marketplace as
+`https://github.com/punt-labs/claude-plugins.git`, which clones without an SSH
+key. It accepts an existing registration of that repository by short name,
+HTTPS or SSH address, and updates it without registering it again. For the
+Claude Code command it runs, each form of a punt-labs address that Git would
+fetch from GitHub without HTTPS is rewritten to HTTPS. Git set to use another
+host, such as a mirror, keeps using it.
+
+**Alternatives.** Registering again by HTTPS: Claude Code refuses to add a
+marketplace over one of the same name. Rewriting every form to HTTPS whatever
+Git is set to do: it bypassed a user's mirror. Leaving Git's settings alone: a
+user whose Git sends GitHub traffic over SSH, and who has no usable key, could
+not register the marketplace.
+
+**Outcome.** An address with an unusual spelling, such as `Punt-Labs`, is
+accepted but not rewritten, because Git matches addresses by exact case. If Git
+uses SSH for it and there is no key, the update fails with an error.

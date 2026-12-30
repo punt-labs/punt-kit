@@ -32,6 +32,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `punt install` works when the `punt-labs` marketplace was registered by its
+  HTTPS or SSH address, as other Punt Labs installers do. It stopped with "not
+  registered from punt-labs/claude-plugins" before. A new registration uses the
+  HTTPS address, which needs no SSH key; an existing one keeps its address.
+  Git set to use SSH for GitHub no longer stops it, and a mirror Git is set to
+  use is used (PL-2799).
 - `punt release` leaves the published tool installed after its PyPI check. It
   linked the tool to the release folder even when no checkout had been linked,
   so removing that folder broke the tool. A tool that was linked is relinked to
