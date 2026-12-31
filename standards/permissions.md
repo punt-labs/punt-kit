@@ -496,7 +496,8 @@ Principle 3. **The user asks for it.** The installer installs; it does not grant
 land when the user runs `<tool> enable` (or the plugin's own permissions
 command) inside a repo. Installing a plugin is not consent to edit files in
 every repo on the machine. `enable` grants every surface the tool ships, and
-`disable` removes exactly the set `enable` computes, by exact value-match.
+`disable` removes exactly the set `enable` computes, and the retired `ask`
+values of TED-25, by exact value-match.
 A permission value lives in exactly one place: either in the section 3
 baseline or in exactly one tool's `enable` set, never both. That partition
 is what makes exact value-match safe: a value in section 3 is never in an
@@ -513,10 +514,24 @@ ships, with no fleet-wide rule update:
 
 An operation is unsafe, and gets an `ask` rule, when it fails PERM-15
 or [plugins.md](plugins.md) principle 4: it installs or uninstalls
-software, changes permissions or enablement (`enable`, `disable`, an MCP
-tool that runs either), manages credentials or services, deletes data the
-user cannot recover from the repo, or sends something outside the machine
-that the tool's own checks do not gate. Claude Code evaluates deny, then
+software, changes permissions other than through `enable` and `disable`,
+manages credentials, deletes data the user cannot recover from the repo, or
+sends something outside the machine that the tool's own checks do not gate.
+Starting, stopping, restarting or checking the tool's own service is not
+unsafe, nor is clearing its cache.
+
+`enable` and `disable` are not unsafe, in any scope: the CLI verb, the MCP
+tool that runs either, and the skill all run under the broad allow. Asking for
+a change is all the consent it needs, and the other verb undoes it (after
+`--opt-out`, `enable --scope project --clear-opt-out` does). A form of either
+that deletes data the user cannot recover, such as `--purge` where a tool stores
+saved notes, keeps its own `ask` rule, `Bash(<cli> disable *--purge*)`, which
+matches the flag anywhere after the verb. An MCP tool has one rule for all its
+arguments, so it does not offer that form. Both verbs remove the `ask` rules
+that earlier versions wrote
+([TED-25](tool-enable-disable.md#ted-25-edit-settings-files-additively-under-the-shared-lock)).
+
+Claude Code evaluates deny, then
 ask, then allow, so an exact `ask` rule prompts even though the broad
 allow also matches. Carve-outs use `ask`, never `deny`: a deny cannot be
 approved, so it would break the command for the user too. The verb rules
@@ -616,7 +631,7 @@ edit form and it already covers the Write tool.
 | Broad `Edit(*)` | Patterns that match files outside the plugin's domain |
 | `Write(anything)` | Not a working form — use `Edit(...)` |
 | Anything in `~/.claude/settings.json` | Applies in every project the user opens |
-| Bash with side effects | Package installs, process management, system config |
+| Bash with side effects | Package installs, process management, system config. A tool's own `enable`, `disable` and service verbs are the exception ([PERM-14](#perm-14-grant-every-surface-on-enable-with-ask-carve-outs)) |
 
 ### Pattern specificity
 
@@ -729,7 +744,7 @@ by personal-scope `enable`; never to `~/.claude/settings.json`. The tool
 computes a deterministic entry set;
 `enable` adds the missing members in sorted position with the insertion above;
 `disable` recomputes the identical set and removes those exact values with the
-removal pattern above. **Exact value-match is the contract — no tag schema.**
+removal pattern above. Both also remove the tool's retired `ask` values (TED-25). **Exact value-match is the contract — no tag schema.**
 Because the file is shared across tools and invocations, the read-modify-write
 takes an exclusive lock. See
 [tool-enable-disable.md § 2.8](tool-enable-disable.md#28-hooks-and-config).

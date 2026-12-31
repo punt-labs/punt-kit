@@ -131,7 +131,7 @@ a plugin update or a nightly job never enables a tool in a repo where it is
 absent, dormant or opted out; converting a legacy sentinel to the marker
 (§2.12) records an existing enablement and is not enabling. Automation that re-runs `enable` in a repo where
 the tool is already enabled must leave the repo's bytes unchanged (no-op writes,
-below) and skip any tool whose opt-out exists (§2.7). Such a re-run also turns the
+below), except to remove retired `ask` values (TED-25), and skip any tool whose opt-out exists (§2.7). Such a re-run also turns the
 plugin on in its scope (TED-38).
 
 ### TED-7: Enable in a shared or a personal scope
@@ -626,6 +626,12 @@ import-line append.
   tool order produces the same bytes;
   [permissions.md § 6](permissions.md#6-plugin-distributed-permissions) gives
   the `jq` form.
+- Each tool keeps a fixed list of its retired `ask` values: those that an
+  earlier version wrote and its current set does not have. `enable` and
+  `disable` remove them by exact value-match from their own scope's file, and
+  change nothing when none is there. Personal scope does this even when the
+  shared marker is present and it grants nothing. A retired value in the shared
+  file prompts until someone runs either verb with `--scope project`.
 - Personal scope grants the same set in `settings.local.json`. Claude Code
   merges permission arrays across scopes, so personal `disable` removes only
   the personal entries; it cannot withdraw a shared grant.
@@ -651,7 +657,7 @@ import-line append.
   `mcp__<name>__*` for one the tool registers natively), and
   `Skill(<plugin>:*)`, never a `-dev` rule. The table, and what counts as
   unsafe, is in
-  [PERM-14](permissions.md#perm-14-grant-every-surface-on-enable-with-ask-carve-outs). `disable` removes the same `allow` and `ask` values.
+  [PERM-14](permissions.md#perm-14-grant-every-surface-on-enable-with-ask-carve-outs). `disable` removes the same `allow` and `ask` values, and both verbs remove retired `ask` values (TED-25).
 
 Most tools ship hooks through their marketplace plugin (global). Repo-scoped hook
 deposit via `enable` is only for genuinely repo-scoped hook behavior, and only

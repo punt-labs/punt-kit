@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- A tool's `enable` and `disable` run without a permission prompt, from the CLI,
+  MCP and slash commands (PERM-14), and so do the verbs for its own service and
+  cache (PL-2105). A form that deletes unrecoverable data still asks. Both verbs
+  remove the `ask` rules that earlier versions wrote (TED-25).
 - punt-kit pins `punt-oo-ratchet==0.19.0`. Its advisory allowances for coupling
   (32 to 7) and advisory design findings (75 to 72) now match what it measures.
 - The Python cohesion, coupling and module-design rules name the command that
