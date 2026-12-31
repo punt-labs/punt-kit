@@ -584,7 +584,8 @@ to the repo's `.claude/settings.json` by `<tool> enable` and removed by
    stay repo-scoped without exception.
 
 2. **`disable` removes exactly what `enable` added.** Recompute the same rule
-   set and remove those exact values.
+   set and remove those exact values, and the tool's retired `ask` values
+   ([TED-25](tool-enable-disable.md#ted-25-edit-settings-files-additively-under-the-shared-lock)).
 
 3. **Rules must be pattern-specific.** Include the plugin name or a
    domain-specific identifier in every `Edit` pattern. See
@@ -592,7 +593,9 @@ to the repo's `.claude/settings.json` by `<tool> enable` and removed by
    examples.
 
 4. **Dangerous operations stay at the prompt tier.** Never auto-allow `curl`,
-   `rm`, broad file patterns, or commands with side effects.
+   `rm`, broad file patterns, or commands with side effects. A tool's own
+   `enable`, `disable` and service verbs are the exception
+   ([PERM-14](permissions.md#perm-14-grant-every-surface-on-enable-with-ask-carve-outs)).
 
 Pattern: `quarry/src/quarry/claude_permissions.py`.
 
