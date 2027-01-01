@@ -166,10 +166,16 @@ def test_preflight_and_rollback_vectors() -> None:
         assert cases[reason]["expect"] == {"exit": 1, "reason": reason, "writes": []}
     for name in ("unknown", "mixed-none", "legacy-conflict", "empty"):
         assert cases[name]["expect"] == {"exit": 2, "writes": []}
-    for name in ("interrupt", "verification-failed", "lost-attribution"):
-        assert cases[name]["expect"]["restored"] is True
+    for name in (
+        "interrupt",
+        "verification-failed",
+        "lost-attribution",
+        "edited-profile-kept",
+    ):
         assert cases[name]["expect"]["exit"] == 1
-    assert cases["rollback-conflict"]["expect"]["recovery"] is True
+        assert "restored" not in cases[name]["expect"]
+        assert "recovery" not in cases[name]["expect"]
+    assert cases["interrupt"]["expect"]["repaired"] is True
     assert cases["saved-exclusion"]["expect"]["plugins"] == ["claude", "pi"]
     assert cases["override"]["expect"]["plugins"] == ["pi"]
     assert cases["stale-config"]["expect"]["plugins"] == []
